@@ -85,6 +85,20 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   // 1. Read raw body for HMAC
   const rawBody = await req.text();
 
+  // A ASSINATURA PRIMEIRO, antes de ler o corpo e de procurar a loja (auditoria
+  // de 21/11/2026). O segredo é o do APP, igual para todas as lojas. Antes a
+  // rota procurava a empresa pelo `store_id` do corpo e, com a assinatura
+  // errada, gravava a auditoria NA EMPRESA QUE QUEM MANDOU ESCOLHEU — e a
+  // resposta diferente (404 x 401) dizia se a loja estava ligada.
+  const clientSecret = segredoDoApp();
+  if (!clientSecret) return fail("not_found", "integration_not_configured", 404);
+  const sigHeader =
+    req.headers.get("x-linkedstore-hmac-sha256") ?? req.headers.get("X-Linkedstore-Hmac-Sha256");
+  if (!verifyHmacSha256(rawBody, sigHeader, clientSecret)) {
+    logger.warn("[lgpd-customer-data-request] assinatura recusada");
+    return fail("unauthenticated", "invalid_signature", 401);
+  }
+
   // 2. Parse JSON
   let body: NuvemshopCustomerDataRequestPayload;
   try {
@@ -120,21 +134,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   const orgId: string = busca.integracao.organization_id;
 
-  // 4. Verify HMAC with the installation's app secret
-  const clientSecret = segredoDoApp();
-  if (!clientSecret) return fail("not_found", "integration_not_configured", 404);
-  const sigHeader =
-    req.headers.get("x-linkedstore-hmac-sha256") ?? req.headers.get("X-Linkedstore-Hmac-Sha256");
-
-  if (!verifyHmacSha256(rawBody, sigHeader, clientSecret)) {
-    await audit({
-      action: "webhook.hmac_invalid",
-      organizationId: orgId,
-      metadata: { event: "customer/data_request", store_id: storeId },
-    });
-    console.warn(`[lgpd-customer-data-request] HMAC invalid for org=${orgId} store_id=${storeId}`);
-    return fail("unauthenticated", "invalid_signature", 401);
-  }
 
   // 5. Idempotency — use webhook_events_log unique key (org, provider, event_type, external_id)
   const externalEventId =

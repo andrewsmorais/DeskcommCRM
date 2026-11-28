@@ -51,6 +51,22 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   }
 
   const rawBody = await req.text();
+
+  // A ASSINATURA PRIMEIRO, antes de ler o corpo e de procurar a loja (auditoria
+  // de 21/11/2026). O segredo é o do APP, igual para todas as lojas, então dá
+  // para conferir sem saber de quem é a loja. Antes a rota procurava a empresa
+  // pelo `store_id` do corpo — que quem manda escolhe — e, com a assinatura
+  // errada, gravava a auditoria NA EMPRESA ESCOLHIDA: qualquer um enchia o
+  // registro de auditoria de outra empresa e descobria se a loja estava ligada.
+  const clientSecret = segredoDoApp();
+  if (!clientSecret) return ok({ accepted: false, reason: "integration_not_configured" });
+  const sigHeader =
+    req.headers.get("x-linkedstore-hmac-sha256") ?? req.headers.get("X-Linkedstore-Hmac-Sha256");
+  if (!verifyHmac(rawBody, sigHeader, clientSecret)) {
+    logger.warn("[nuvemshop] assinatura recusada", { event });
+    return fail("unauthenticated", "invalid_signature", 401);
+  }
+
   let body: NuvemshopPayload;
   try {
     body = JSON.parse(rawBody) as NuvemshopPayload;
@@ -82,20 +98,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     return ok({ accepted: false, reason: "tenant_not_found" });
   }
   const integration = busca.integracao;
-  const clientSecret = segredoDoApp();
-  if (!clientSecret) return ok({ accepted: false, reason: "integration_not_configured" });
-
-  const sigHeader =
-    req.headers.get("x-linkedstore-hmac-sha256") ?? req.headers.get("X-Linkedstore-Hmac-Sha256");
-  const valid = verifyHmac(rawBody, sigHeader, clientSecret);
-  if (!valid) {
-    await audit({
-      action: "nuvemshop.webhook_invalid_signature",
-      organizationId: integration.organization_id,
-      metadata: { event, store_id: storeId },
-    });
-    return fail("unauthenticated", "invalid_signature", 401);
-  }
 
   const externalId = externalIdFor(event, body);
 

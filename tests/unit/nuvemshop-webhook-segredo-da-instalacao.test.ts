@@ -113,6 +113,26 @@ describe("store/redact da Nuvemshop", () => {
   });
 });
 
+// Auditoria de 21/11/2026: a assinatura era conferida DEPOIS de procurar a loja
+// pelo `store_id` do corpo, e a recusa gravava auditoria na empresa que quem
+// mandou escolheu. Agora a assinatura vem primeiro: sem ela, nada é procurado
+// nem gravado, e a resposta é a mesma com loja ligada ou desconhecida.
+describe("assinatura antes da busca da loja", () => {
+  it("sem assinatura válida: 401 sem auditar nem procurar a loja, igual para loja desconhecida", async () => {
+    const { audit } = await import("@/lib/audit");
+    vi.mocked(audit).mockClear();
+    const ligada = await POST(pedido("assinatura-de-quem-nao-tem-o-segredo"));
+    expect(ligada.status).toBe(401);
+    expect(estado.filtros).toEqual([]);
+    expect(audit).not.toHaveBeenCalled();
+
+    estado.linhas = [];
+    const desconhecida = await POST(pedido("assinatura-de-quem-nao-tem-o-segredo"));
+    expect(desconhecida.status).toBe(ligada.status);
+    expect(await desconhecida.json()).toEqual(await ligada.json());
+  });
+});
+
 describe("store/redact de loja desconectada no CRM", () => {
   it("a busca não filtra status: desconectar guarda os clientes, e o pedido de LGPD tem de chegar", async () => {
     const res = await POST(pedido(SEGREDO_DA_INSTALACAO));
