@@ -311,8 +311,9 @@ const DECISOES: Record<string, Decisao> = {
     razao: "Extrato de pontos (quantidade, reason em vocabulário, idempotency_key): dado do PROGRAMA de fidelidade, e o histórico de saldo precisa fechar. A pessoa por trás já está anônima na cascata.",
   },
   meta_ads_click_refs: {
-    decidida: "manter",
-    razao: "token/utm/query de aterrissagem da Meta, mesmo motivo do gclid: identificador de campanha que só serve enquanto existir — apagar desfaz a atribuição sem proteger texto de ninguém.",
+    decidida: "redigir",
+    caminho: "gatilho",
+    razao: "0569 (auditoria de 21/11/2026): desde a 0567 query_raw.cliente guarda IP e navegador de quem clicou (conversão do Pinterest). fn_clique_redact_contact tira só essa chave na virada de is_anonymized; token/utm ficam, porque são identificador de campanha e apagá-los desfaria a atribuição sem proteger ninguém.",
   },
   send_ledger: {
     decidida: "manter",

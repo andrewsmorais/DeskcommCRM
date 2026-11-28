@@ -120,7 +120,12 @@ class FakeQuery implements PromiseLike<QResult> {
 
   private buildWhere(): string {
     if (!this.filters.length) return "";
-    const clauses = this.filters.map((f) => {
+    // `coluna->>chave` é como o PostgREST filtra dentro de jsonb (a rota de
+    // captação prende o negócio à fonte por `source_metadata->>webhook_source_id`).
+    // Em SQL a chave vai entre aspas simples.
+    const coluna = (c: string) => c.replace(/->>([a-z_][a-z0-9_]*)$/, "->>'$1'");
+    const clauses = this.filters.map((f0) => {
+      const f = { ...f0, col: coluna(f0.col) };
       if (f.op === "is") return `${f.col} is ${f.val === null ? "null" : sqlLiteral(f.val)}`;
       if (f.op === "in") {
         const list = Array.isArray(f.val) ? f.val : [];
