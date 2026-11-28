@@ -6,6 +6,7 @@ import {
   atualizarValorDaAssinatura,
   clienteDaAssinatura,
   criarCobrancaAvulsa,
+  renovacaoPagaDesde,
 } from "@/lib/asaas";
 import { requireRole } from "@/lib/auth/require-role";
 import { getOrganizationBilling, type OrganizationBilling } from "@/lib/billing";
@@ -16,6 +17,9 @@ const banco = vi.hoisted(() => ({
   updates: [] as Array<Record<string, unknown>>,
   filtros: [] as Array<[string, unknown]>,
   linhasAfetadas: 1,
+  // A trava curta (migration 0568) fica à parte: `updates` guarda só as
+  // gravações da troca, que é o que estes casos conferem.
+  travas: [] as Array<Record<string, unknown>>,
 }));
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -26,6 +30,7 @@ vi.mock("@/lib/asaas", () => ({
   atualizarValorDaAssinatura: vi.fn(),
   clienteDaAssinatura: vi.fn(),
   criarCobrancaAvulsa: vi.fn(),
+  renovacaoPagaDesde: vi.fn(),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 const uso = vi.hoisted(() => ({
@@ -75,18 +80,26 @@ vi.mock("@/lib/supabase/admin", () => ({
         };
       }
       const q: Record<string, unknown> = {};
+      let ehTrava = false;
       q.update = (campos: Record<string, unknown>) => {
-        banco.updates.push(campos);
+        ehTrava = Object.keys(campos).length === 1 && "troca_em_curso_ate" in campos;
+        (ehTrava ? banco.travas : banco.updates).push(campos);
         return q;
       };
       q.eq = (col: string, v: unknown) => {
         banco.filtros.push([col, v]);
         return q;
       };
+      q.or = () => q;
       q.select = async () => ({
-        data: Array.from({ length: banco.linhasAfetadas }, () => ({ id: SUB_ID })),
+        data: Array.from({ length: ehTrava ? 1 : banco.linhasAfetadas }, () => ({
+          id: SUB_ID,
+          updated_at: "2026-11-10T12:00:01.000Z",
+        })),
         error: null,
       });
+      // Soltar a trava é `await` direto no update, sem select.
+      q.then = (ok: (v: unknown) => unknown) => ok({ data: null, error: null });
       return q;
     },
   }),
@@ -133,6 +146,7 @@ beforeEach(() => {
   banco.updates = [];
   banco.filtros = [];
   banco.linhasAfetadas = 1;
+  banco.travas = [];
   uso.atual = { whatsapp: 1, pipelines: 1, agentes_ia: 1, chatbots: 1, usuarios: 1 };
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
   vi.mocked(requireRole).mockResolvedValue({
@@ -148,6 +162,7 @@ beforeEach(() => {
   });
   vi.mocked(atualizarValorDaAssinatura).mockResolvedValue(undefined);
   vi.mocked(apagarCobranca).mockResolvedValue(undefined);
+  vi.mocked(renovacaoPagaDesde).mockResolvedValue(false);
 });
 
 describe("POST /api/v1/billing/trocar-plano", () => {
