@@ -7,7 +7,9 @@
  *
  * Contrato de erro: encrypt SEM chave configurada retorna null (o caller
  * decide — rotas de escrita respondem 422 com instrução); decrypt que falha
- * retorna null (o caller aplica o precedente WAHA: hmacSkipped, nunca 500).
+ * retorna null, e o caller decide o que esse null significa. Quem CONFERE
+ * assinatura de entrada (a captação) trata null como "não sei conferir" e
+ * recusa com 503 — nunca como "não há segredo" (auditoria de 21/11/2026).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";

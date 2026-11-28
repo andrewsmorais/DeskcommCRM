@@ -120,6 +120,103 @@ describe("captação: o plano é decidido pelo que o aviso é", () => {
     expect(estado.gravou).toBe(0);
   });
 
+  // Auditoria de 21/11/2026: o plano era decidido pela FORMA do corpo, e quem
+  // envia controla a forma. `?plataforma=cartpanda` sozinho, um campo
+  // escondido no formulário ou um RD Station com o parâmetro passavam como
+  // aviso de loja e davam ao Essencial a captação do Impulso.
+  describe("o atalho pela forma do corpo não dá o recurso do Impulso", () => {
+    const naUrl = (q: string, corpo: string, tipo: string) =>
+      POST(
+        new NextRequest(`http://localhost/api/v1/webhooks/in/token-da-fonte-1${q}`, {
+          method: "POST",
+          headers: { "content-type": tipo },
+          body: corpo,
+        }),
+        { params: Promise.resolve({ token: "token-da-fonte-1" }) },
+      );
+
+    it("formulário comum com ?plataforma=cartpanda, sem evento: 403 `webhooks`", async () => {
+      const res = await naUrl(
+        "?plataforma=cartpanda",
+        JSON.stringify({ name: "Ana Souza", phone: "11999990000", email: "ana@exemplo.com" }),
+        "application/json",
+      );
+      expect(res.status).toBe(403);
+      expect(estado.perguntado).toEqual(["webhooks"]);
+      expect(estado.gravou).toBe(0);
+    });
+
+    it("RD Station com ?plataforma=cartpanda: 403 `webhooks` (é gravado pelo mapeador do RD)", async () => {
+      const res = await naUrl(
+        "?plataforma=cartpanda",
+        JSON.stringify({
+          leads: [
+            {
+              id: "rd-123",
+              name: "Bruno Lima",
+              email: "bruno@exemplo.com",
+              mobile_phone: "+55 (11) 98888-7777",
+              event: "order_paid",
+            },
+          ],
+        }),
+        "application/json",
+      );
+      expect(res.status).toBe(403);
+      expect(estado.perguntado).toEqual(["webhooks"]);
+      expect(estado.gravou).toBe(0);
+    });
+
+    it("formulário HTML com evento_da_venda escondido: 403 `webhooks`", async () => {
+      const res = await naUrl(
+        "",
+        "nome=Carla+Dias&telefone=11977776666&evento_da_venda=carrinho_abandonado",
+        "application/x-www-form-urlencoded",
+      );
+      expect(res.status).toBe(403);
+      expect(estado.perguntado).toEqual(["webhooks"]);
+      expect(estado.gravou).toBe(0);
+    });
+
+    it("CartPanda de verdade (com evento) continua `lojas`", async () => {
+      await expect(
+        naUrl(
+          "?plataforma=cartpanda",
+          JSON.stringify({ event: "order.paid", order: { id: "cp1", phone: "11999990000" } }),
+          "application/json",
+        ),
+      ).rejects.toThrow("parou-no-arquivo");
+      expect(estado.perguntado).toEqual(["lojas"]);
+    });
+
+    it("formato ChatAI em JSON com evento reconhecido continua `lojas` (decisão do dono)", async () => {
+      await expect(
+        bater({ nome: "Zé", telefone: "11999998888", evento_da_venda: "carrinho_abandonado" }),
+      ).rejects.toThrow("parou-no-arquivo");
+      expect(estado.perguntado).toEqual(["lojas"]);
+    });
+
+    it("WooCommerce sem evento (rascunho do checkout) continua `lojas`", async () => {
+      await expect(
+        bater(
+          { id: 7, status: "checkout-draft", billing: { phone: "11999990000" } },
+          { "x-wc-webhook-topic": "order.updated" },
+        ),
+      ).rejects.toThrow("parou-no-arquivo");
+      expect(estado.perguntado).toEqual(["lojas"]);
+    });
+
+    it("Shopify checkout já concluído (sem evento) continua `lojas`", async () => {
+      await expect(
+        bater(
+          { phone: "11999990000", completed_at: "2026-11-21T10:00:00Z", line_items: [] },
+          { "x-shopify-topic": "checkouts/update" },
+        ),
+      ).rejects.toThrow("parou-no-arquivo");
+      expect(estado.perguntado).toEqual(["lojas"]);
+    });
+  });
+
   it("Impulso: formulário comum passa", async () => {
     estado.noPlano = new Set(["lojas", "webhooks"]);
     await expect(bater({ nome: "Ana", telefone: "11999990000" })).rejects.toThrow(
