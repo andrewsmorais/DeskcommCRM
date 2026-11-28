@@ -105,6 +105,33 @@ export async function criarCobrancaAvulsa(p: {
   return { id, link };
 }
 
+const PAGA = new Set(["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"]);
+
+/**
+ * Alguma cobrança DA RECORRÊNCIA com vencimento a partir de `desde` (AAAA-MM-DD)
+ * já foi paga? Usada para travar a desistência de uma descida de plano cuja
+ * renovação, já com o preço menor, foi paga (auditoria de 21/11/2026). Falha
+ * FECHADA: leitura que não fecha (erro, página que não termina) lança.
+ */
+export async function renovacaoPagaDesde(id: string, desde: string): Promise<boolean> {
+  if (!ID_DE_ASSINATURA.test(id) || !/^\d{4}-\d{2}-\d{2}$/.test(desde))
+    throw new Error("asaas_unavailable");
+  const r = await chamar("GET", `/v3/subscriptions/${id}/payments?limit=100`);
+  const lista = r.dados?.data;
+  if (!r.ok || !Array.isArray(lista)) throw new Error("asaas_subscription_unreadable");
+  const achou = lista.some((c) => {
+    const cobranca = c as Record<string, unknown>;
+    return (
+      typeof cobranca.status === "string" &&
+      PAGA.has(cobranca.status) &&
+      typeof cobranca.dueDate === "string" &&
+      cobranca.dueDate >= desde
+    );
+  });
+  if (!achou && r.dados?.hasMore === true) throw new Error("asaas_subscription_unreadable");
+  return achou;
+}
+
 /** Apaga uma cobrança ainda não paga. Cobrança já recebida o Asaas recusa. */
 export async function apagarCobranca(id: string) {
   if (!ID_DE_COBRANCA.test(id)) throw new Error("asaas_unavailable");

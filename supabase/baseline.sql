@@ -52448,3 +52448,9 @@ update public.plans set
   features = '["2 números de WhatsApp","1 agente de IA","1 chatbot","CRM com 2 funis","Agendamento pela IA e pelo chatbot","Agenda com Google Meet e aviso no seu WhatsApp","Chatbot completo com modelos prontos","Recuperação de carrinho e Pix das lojas (Shopify, Yampi, Kiwify…)","Respostas rápidas com foto e áudio","Caixa de entrada compartilhada e chat da equipe","Radar de conversas e painel ao vivo","Base de conhecimento para a IA","IA que entende áudio e foto","IA passa a conversa para o atendente","Chat no site e aplicativo no celular","Relatórios essenciais"]'::jsonb
 where slug = 'essencial';
 
+
+-- ---- trava curta da troca de plano (migration 0568) ----
+alter table public.subscriptions
+  add column if not exists troca_em_curso_ate timestamptz;
+comment on column public.subscriptions.troca_em_curso_ate is
+  'Trava curta da troca de plano: enquanto no futuro, outro pedido de troca ou desistência é recusado (409) antes de mexer no Asaas. Vazio ou vencido = livre. Ver app/api/v1/billing/trocar-plano/route.ts.';

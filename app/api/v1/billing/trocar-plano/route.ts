@@ -24,6 +24,7 @@ import {
   atualizarValorDaAssinatura,
   clienteDaAssinatura,
   criarCobrancaAvulsa,
+  renovacaoPagaDesde,
 } from "@/lib/asaas";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
@@ -43,6 +44,70 @@ import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * TRAVA CURTA antes de mexer no Asaas (auditoria de 21/11/2026, migration 0568).
+ *
+ * As duas rotas mudam a recorrência no Asaas ANTES de gravar no banco e
+ * desfazem quando o banco recusa. Sem trava, dois pedidos ao mesmo tempo
+ * mexiam os dois no Asaas e o desfazer do perdedor — com o valor que ELE leu —
+ * sobrescrevia o vencedor. Agora só quem reivindica a linha mexe no Asaas: a
+ * reivindicação exige o `updated_at` que o pedido leu e a trava livre, e o
+ * `updated_at` que ela devolve é a condição da gravação final. O prazo cobre
+ * as chamadas ao Asaas (15 s cada, até duas) com folga; um processo que morre
+ * no meio não prende a assinatura, porque o prazo vence sozinho.
+ */
+const PRAZO_DA_TRAVA_MS = 90_000;
+
+type Trava = { updatedAt: string; ate: string };
+
+async function reivindicar(
+  admin: ReturnType<typeof createAdminClient>,
+  orgId: string,
+  b: OrganizationBilling,
+  filtroDaTroca?: { tipo: string; plano: string; pagamentoId: string | null },
+): Promise<Trava | null> {
+  const agora = new Date();
+  const ate = new Date(agora.getTime() + PRAZO_DA_TRAVA_MS).toISOString();
+  let q = admin
+    .from("subscriptions")
+    .update({ troca_em_curso_ate: ate })
+    .eq("organization_id", orgId)
+    .eq("id", b.subscription_id!)
+    .eq("updated_at", b.updated_at!)
+    .or(`troca_em_curso_ate.is.null,troca_em_curso_ate.lt.${agora.toISOString()}`);
+  if (filtroDaTroca) {
+    q = q.eq("troca_tipo", filtroDaTroca.tipo).eq("troca_plano", filtroDaTroca.plano);
+    if (filtroDaTroca.pagamentoId) q = q.eq("troca_pagamento_id", filtroDaTroca.pagamentoId);
+  }
+  const { data, error } = await q.select("updated_at");
+  const linha = Array.isArray(data) && data.length === 1 ? (data[0] as { updated_at?: unknown }) : null;
+  if (error || !linha || typeof linha.updated_at !== "string") return null;
+  return { updatedAt: linha.updated_at, ate };
+}
+
+/** Solta a trava SÓ se ainda for a nossa (o prazo gravado é a assinatura dela). */
+async function soltar(
+  admin: ReturnType<typeof createAdminClient>,
+  orgId: string,
+  subscriptionId: string,
+  trava: Trava,
+): Promise<void> {
+  await admin
+    .from("subscriptions")
+    .update({ troca_em_curso_ate: null })
+    .eq("organization_id", orgId)
+    .eq("id", subscriptionId)
+    .eq("troca_em_curso_ate", trava.ate);
+}
+
+const ocupada = (requestId: string) =>
+  fail(
+    "billing_conflict",
+    "Outra alteração da sua assinatura está em andamento. Espere um instante e atualize a página.",
+    409,
+    { requestId },
+  );
 
 const Pedido = z.object({ plano: z.enum(PLANOS_TROCAVEIS) }).strict();
 
@@ -258,14 +323,26 @@ export async function POST(req: Request) {
       b.plan_type && b.plan_type !== atual
         ? { plan_type: atual, plan_id: precos.get(atual)!.id }
         : {};
+    let trava: Trava | null = null;
     const gravar = (campos: Record<string, unknown>) =>
       admin
         .from("subscriptions")
-        .update({ ...consolidar, ...campos, updated_at: new Date().toISOString() })
+        .update({
+          ...consolidar,
+          ...campos,
+          troca_em_curso_ate: null,
+          updated_at: new Date().toISOString(),
+        })
         .eq("organization_id", orgId)
         .eq("id", b.subscription_id!)
-        .eq("updated_at", b.updated_at!)
+        .eq("updated_at", trava!.updatedAt)
         .select("id");
+    // Desfazer no Asaas só depois de soltar a trava NOSSA; ninguém mais mexeu
+    // no Asaas enquanto ela valia, então o valor que lemos é o certo.
+    const desfazer = async (acao: () => Promise<unknown>) => {
+      await acao().catch(() => undefined);
+      if (trava) await soltar(admin, orgId, b.subscription_id!, trava).catch(() => undefined);
+    };
     const recusaDoBanco = () =>
       fail(
         "billing_conflict",
@@ -277,7 +354,14 @@ export async function POST(req: Request) {
     if (decisao.aplicarAgora) {
       // Teste (ou diferença abaixo do mínimo de cobrança): a recorrência passa
       // a cobrar o plano novo, e o plano vale já.
-      await atualizarValorDaAssinatura(subId, decisao.novoValorDoCicloCents);
+      trava = await reivindicar(admin, orgId, b);
+      if (!trava) return ocupada(requestId);
+      try {
+        await atualizarValorDaAssinatura(subId, decisao.novoValorDoCicloCents);
+      } catch (e) {
+        await desfazer(async () => undefined);
+        throw e;
+      }
       const { data, error } = await gravar({
         plan_id: precos.get(novo)!.id,
         plan_type: novo,
@@ -289,7 +373,7 @@ export async function POST(req: Request) {
         limites_personalizados: null,
       });
       if (error || data?.length !== 1) {
-        await atualizarValorDaAssinatura(subId, precoAtualDoCiclo).catch(() => undefined);
+        await desfazer(() => atualizarValorDaAssinatura(subId, precoAtualDoCiclo));
         return recusaDoBanco();
       }
       void audit({
@@ -322,14 +406,22 @@ export async function POST(req: Request) {
           422,
           { requestId },
         );
-      const cliente = await clienteDaAssinatura(subId);
-      const cobranca = await criarCobrancaAvulsa({
+      trava = await reivindicar(admin, orgId, b);
+      if (!trava) return ocupada(requestId);
+      let cobranca: { id: string; link: string };
+      try {
+        const cliente = await clienteDaAssinatura(subId);
+        cobranca = await criarCobrancaAvulsa({
         cliente,
         valorCents: decisao.valorCents,
         vencimento,
         descricao: `Troca para o plano ${PLANOS_COMERCIAIS[novo].nome}: diferença proporcional aos ${decisao.diasRestantes} dias restantes do período (${reais(decisao.valorCents)}).`,
         referencia: `troca:${b.subscription_id}`,
-      });
+        });
+      } catch (e) {
+        await desfazer(async () => undefined);
+        throw e;
+      }
       const { data, error } = await gravar({
         troca_plano: novo,
         troca_tipo: "upgrade",
@@ -340,7 +432,7 @@ export async function POST(req: Request) {
         troca_pedida_em: agora.toISOString(),
       });
       if (error || data?.length !== 1) {
-        await apagarCobranca(cobranca.id).catch(() => undefined);
+        await desfazer(() => apagarCobranca(cobranca.id));
         return recusaDoBanco();
       }
       await avisarTrocaPedida(admin, {
@@ -372,7 +464,14 @@ export async function POST(req: Request) {
 
     // Downgrade: o período pago segue no plano atual; a próxima cobrança (já
     // gerada ou não) sai com o valor menor.
-    await atualizarValorDaAssinatura(subId, decisao.novoValorDoCicloCents);
+    trava = await reivindicar(admin, orgId, b);
+    if (!trava) return ocupada(requestId);
+    try {
+      await atualizarValorDaAssinatura(subId, decisao.novoValorDoCicloCents);
+    } catch (e) {
+      await desfazer(async () => undefined);
+      throw e;
+    }
     const { data, error } = await gravar({
       troca_plano: novo,
       troca_tipo: "downgrade",
@@ -383,7 +482,7 @@ export async function POST(req: Request) {
       troca_pedida_em: agora.toISOString(),
     });
     if (error || data?.length !== 1) {
-      await atualizarValorDaAssinatura(subId, precoAtualDoCiclo).catch(() => undefined);
+      await desfazer(() => atualizarValorDaAssinatura(subId, precoAtualDoCiclo));
       return recusaDoBanco();
     }
     await avisarTrocaPedida(admin, {
@@ -441,11 +540,52 @@ export async function DELETE() {
     const admin = createAdminClient();
     let desfazerNoAsaas: (() => Promise<void>) | null = null;
 
+    // DESCIDA COM A RENOVAÇÃO JÁ PAGA NÃO SE DESFAZ (auditoria de 21/11/2026).
+    // A renovação do período da descida sai com o preço MENOR. Se ela já foi paga
+    // — inclusive paga adiantada, antes da data da troca —, desistir agora
+    // devolveria o plano maior por um período pago pelo preço menor. Duas
+    // provas, e qualquer uma basta: o período creditado já começa na data da
+    // troca, ou o Asaas mostra cobrança da recorrência paga com vencimento a
+    // partir dela. Sem conseguir ler o Asaas, recusa (nunca desiste no escuro).
+    if (troca.tipo === "downgrade" && troca.efetiva_em) {
+      const desde = troca.efetiva_em.slice(0, 10);
+      const periodoJaEDaDescida =
+        typeof b.current_period_start === "string" && b.current_period_start.slice(0, 10) >= desde;
+      let renovacaoPaga = periodoJaEDaDescida;
+      if (!renovacaoPaga) {
+        if (!b.asaas_subscription_id)
+          return fail(
+            "billing_unavailable",
+            "Não foi possível confirmar sua renovação. Tente novamente.",
+            503,
+            { requestId },
+          );
+        renovacaoPaga = await renovacaoPagaDesde(b.asaas_subscription_id, desde);
+      }
+      if (renovacaoPaga)
+        return fail(
+          "troca_ja_paga",
+          "A renovação com o plano novo já foi paga, então a mudança não pode mais ser desfeita. Para voltar ao plano anterior, peça a subida de plano.",
+          409,
+          { requestId },
+        );
+    }
+
+    // Só quem reivindica a linha mexe no Asaas (ver `reivindicar`).
+    const trava = await reivindicar(admin, orgId, b, {
+      tipo: troca.tipo,
+      plano: troca.plano,
+      pagamentoId: troca.pagamento_id ?? null,
+    });
+    if (!trava) return ocupada(requestId);
+    const soltarATrava = () => soltar(admin, orgId, b.subscription_id!, trava).catch(() => undefined);
+
     if (troca.tipo === "upgrade") {
       if (troca.pagamento_id) {
         try {
           await apagarCobranca(troca.pagamento_id);
         } catch {
+          await soltarATrava();
           return fail(
             "troca_ja_paga",
             "Não foi possível cancelar a cobrança da diferença — se ela já foi paga, o plano novo entra em instantes. Atualize a página para conferir.",
@@ -460,17 +600,24 @@ export async function DELETE() {
       const destino = planoComercial(troca.plano);
       const precos =
         atual && destino ? await precosDoCatalogo(atual === destino ? [atual] : [atual, destino]) : null;
-      if (!atual || !destino || !precos || !b.asaas_subscription_id || !cicloValido(b.billing_cycle))
+      if (!atual || !destino || !precos || !b.asaas_subscription_id || !cicloValido(b.billing_cycle)) {
+        await soltarATrava();
         return fail(
           "billing_unavailable",
           "Não foi possível confirmar o valor do seu plano. Tente novamente.",
           503,
           { requestId },
         );
-      await atualizarValorDaAssinatura(
-        b.asaas_subscription_id,
-        precoDoCiclo(precos.get(atual)!, b.billing_cycle),
-      );
+      }
+      try {
+        await atualizarValorDaAssinatura(
+          b.asaas_subscription_id,
+          precoDoCiclo(precos.get(atual)!, b.billing_cycle),
+        );
+      } catch (e) {
+        await soltarATrava();
+        throw e;
+      }
       // Se o banco recusar a desistência logo abaixo, a recorrência volta ao
       // valor da troca que continua valendo (nunca plano menor cobrado maior).
       desfazerNoAsaas = () =>
@@ -480,17 +627,16 @@ export async function DELETE() {
         ).then(() => undefined);
     }
 
-    let consulta = admin
+    const { data, error } = await admin
       .from("subscriptions")
-      .update({ ...LIMPA_TROCA, updated_at: new Date().toISOString() })
+      .update({ ...LIMPA_TROCA, troca_em_curso_ate: null, updated_at: new Date().toISOString() })
       .eq("organization_id", orgId)
       .eq("id", b.subscription_id!)
-      .eq("troca_tipo", troca.tipo)
-      .eq("troca_plano", troca.plano);
-    if (troca.pagamento_id) consulta = consulta.eq("troca_pagamento_id", troca.pagamento_id);
-    const { data, error } = await consulta.select("id");
+      .eq("updated_at", trava.updatedAt)
+      .select("id");
     if (error || data?.length !== 1) {
       if (desfazerNoAsaas) await desfazerNoAsaas().catch(() => undefined);
+      await soltarATrava();
       return fail(
         "billing_conflict",
         "A assinatura mudou enquanto a desistência era registrada. Atualize a página para conferir.",
