@@ -236,7 +236,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                   <p className="font-medium text-text">Wix</p>
                   <p>
                     {t(
-                      "No Wix: Automações › Criar automação, escolha o gatilho da loja e a ação “Enviar solicitação HTTP” (POST) para o endereço acima, com estrutura personalizada: evento_da_venda (carrinho_abandonado, aguardando_pagamento ou compra_aprovada), nome, telefone, email, produto, valor e link_checkout.",
+                      "No Wix: Automações › Criar automação, escolha o gatilho da loja e a ação “Enviar solicitação HTTP” (POST) para o endereço acima, com estrutura personalizada: evento_da_venda (carrinho_abandonado, aguardando_pagamento ou compra_aprovada), nome, telefone, email, produto, valor, link_checkout e id_do_pedido (o número do pedido, para cada compra virar um negócio só dela).",
                     )}
                   </p>
                 </div>
