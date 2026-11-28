@@ -38,7 +38,7 @@ function payload(): ExportPayload {
     sales: [],
     proposals: [],
     tasks: [],
-    webhook_captures: [],
+    webhook_captures: [], ad_clicks: [],
     audit_log_extract: [],
     meeting_deliveries: [
       {

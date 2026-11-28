@@ -287,6 +287,21 @@ export interface TaskRow {
  * zera — inclusive `remote_ip` e `user_agent`, que a LGPD trata como dado
  * pessoal e que a organização guarda a respeito do titular.
  */
+/**
+ * Clique no link rastreável que virou este contato (`meta_ads_click_refs`).
+ * Desde a 0567 a linha guarda o IP e o navegador de quem clicou (o Pinterest
+ * pede os dois), e a anonimização os tira (0569). O que se apaga a pedido da
+ * pessoa é o que se entrega a ela.
+ */
+export interface ClickRefRow {
+  id: string;
+  utm: unknown;
+  cliente_ip: string | null;
+  cliente_user_agent: string | null;
+  created_at: string;
+  matched_at: string | null;
+}
+
 export interface CaptureRow {
   id: string;
   source_name: string | null;
@@ -598,6 +613,7 @@ export interface ExportPayload {
   proposals: ProposalRow[];
   tasks: TaskRow[];
   webhook_captures: CaptureRow[];
+  ad_clicks: ClickRefRow[];
   audit_log_extract: AuditRow[];
   meeting_deliveries: MeetingDeliveryRow[];
   appointment_notices: AppointmentNoticeRow[];
@@ -1657,6 +1673,37 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
     }
   }
 
+  // Cliques do link rastreável: a anonimização tira deles IP e navegador (0569).
+  let ad_clicks: ClickRefRow[] = [];
+  if (contactId) {
+    const { data, error } = await admin
+      .from("meta_ads_click_refs")
+      .select("id, utm, query_raw, created_at, matched_at")
+      .eq("organization_id", organizationId)
+      .eq("contact_id", contactId)
+      .order("created_at", { ascending: false })
+      .limit(500);
+    if (error) {
+      logger.warn("[lgpd-export-worker] ad clicks load failed", {
+        request_id: requestId,
+        error: error.message,
+      });
+    } else if (data) {
+      ad_clicks = (data as Array<Record<string, unknown>>).map((r) => {
+        const bruto = r.query_raw as Record<string, unknown> | null;
+        const cliente = (bruto?.cliente ?? null) as Record<string, unknown> | null;
+        return {
+          id: String(r.id),
+          utm: r.utm,
+          cliente_ip: typeof cliente?.ip === "string" ? cliente.ip : null,
+          cliente_user_agent: typeof cliente?.user_agent === "string" ? cliente.user_agent : null,
+          created_at: String(r.created_at),
+          matched_at: typeof r.matched_at === "string" ? r.matched_at : null,
+        };
+      });
+    }
+  }
+
   // Propostas de campo do contato: a anonimização as APAGA, e o valor proposto é
   // dado do titular. Mesmo escopo da função que apaga, com os ids internos fora.
   //
@@ -2113,6 +2160,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
     proposals,
     tasks,
     webhook_captures,
+    ad_clicks,
     audit_log_extract,
     reply_drafts,
     meeting_deliveries,
@@ -2171,6 +2219,7 @@ function emptyPayload(
     proposals: [],
     tasks: [],
     webhook_captures: [],
+    ad_clicks: [],
     audit_log_extract: [],
     meeting_deliveries: [],
     appointment_notices: [],

@@ -71,7 +71,7 @@ function payload(patch: Partial<ExportPayload> = {}): ExportPayload {
     sales: [],
     proposals: [],
     tasks: [],
-    webhook_captures: [],
+    webhook_captures: [], ad_clicks: [],
     audit_log_extract: [],
     meeting_deliveries: [],
     voice_calls: [],

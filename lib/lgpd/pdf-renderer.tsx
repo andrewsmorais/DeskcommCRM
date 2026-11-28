@@ -476,6 +476,25 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
           </View>
         ) : null}
 
+        {/* Cliques no link de anúncio: o IP e o navegador que a plataforma de
+            anúncio pede para atribuir a venda (0567). */}
+        {(data.ad_clicks ?? []).length > 0 ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Cliques em links de anúncio</Text>
+            {data.ad_clicks.map((c) => (
+              <View key={c.id} style={styles.itemBlock}>
+                <Text style={styles.small}>
+                  Clique em {fmtDate(c.created_at)}
+                  {c.cliente_ip ? ` · IP ${c.cliente_ip}` : ""}
+                </Text>
+                {c.cliente_user_agent ? (
+                  <Text style={styles.small}>Navegador: {c.cliente_user_agent.slice(0, 160)}</Text>
+                ) : null}
+              </View>
+            ))}
+          </View>
+        ) : null}
+
         {/* Audit */}
         {data.audit_log_extract.length > 0 ? (
           <View style={styles.section}>

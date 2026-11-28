@@ -33,9 +33,9 @@ beforeAll(() => {
       ('${OUTRO}', '${ORG}', 'João Clique');
     insert into public.meta_ads_click_refs (organization_id, token, utm, query_raw, contact_id, matched_at) values
       ('${ORG}', 'TKALVO', '{"utm_source":"pinterest"}',
-       '{"epik":"e1","cliente":{"ip":"203.0.113.7","userAgent":"Mozilla/5.0"}}', '${ALVO}', now()),
+       '{"epik":"e1","cliente":{"ip":"203.0.113.7","user_agent":"Mozilla/5.0"}}', '${ALVO}', now()),
       ('${ORG}', 'TKOUTRO', '{"utm_source":"pinterest"}',
-       '{"epik":"e2","cliente":{"ip":"198.51.100.9","userAgent":"Mozilla/5.0"}}', '${OUTRO}', now());
+       '{"epik":"e2","cliente":{"ip":"198.51.100.9","user_agent":"Mozilla/5.0"}}', '${OUTRO}', now());
   `);
 });
 
