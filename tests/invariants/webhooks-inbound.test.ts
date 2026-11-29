@@ -1741,6 +1741,28 @@ describe("Nuvemshop — pedido e carrinho pela Captação", () => {
     expect(r).toMatchObject({ status: "skipped", detail: "loja_trocada" });
   });
 
+  // Revisão independente (29/11/2026): a herança dos negócios da fonte apagada
+  // saiu da rota pública (que a dava a qualquer fonte) e mora aqui, onde a loja
+  // sabe qual era a fonte antiga.
+  it("fonte guardada que foi apagada: a nova fonte nasce e HERDA os negócios da antiga", async () => {
+    const { lojaDaOrganizacao, fonteDaLoja } = await import("@/lib/nuvemshop/captacao");
+    const apagada = "0f0f0f0f-0000-4000-8000-0000000000aa";
+    sql(`
+      update public.tenant_integrations
+         set store_metadata = jsonb_set(store_metadata, '{fonte_id}', '"${apagada}"')
+       where id = '${NUVEMSHOP_INTEGRACAO}';
+      update public.crm_leads
+         set source_metadata = jsonb_set(source_metadata, '{webhook_source_id}', '"${apagada}"')
+       where id = '${leadDoCarrinho}';
+    `);
+    const admin = createAdminClient();
+    const loja = await lojaDaOrganizacao(admin, GOV_ORG);
+    const fonte = await fonteDaLoja(admin, loja!);
+    expect(fonte?.id).toBeTruthy();
+    expect(fonte?.id).not.toBe(apagada);
+    expect(lead(leadDoCarrinho).source_metadata).toMatchObject({ webhook_source_id: fonte!.id });
+  });
+
   it("sem fonte guardada, a primeira venda cria a fonte 'Nuvemshop' (visível em Receber dados) e a guarda", async () => {
     const { lojaDaOrganizacao, fonteDaLoja } = await import("@/lib/nuvemshop/captacao");
     sql(

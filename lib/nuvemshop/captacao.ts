@@ -167,6 +167,35 @@ async function destinoPadrao(
   return etapa ? { pipelineId: funil.id, stageId: etapa.id } : null;
 }
 
+/** Repõe a procedência dos negócios de `antiga` (apagada) para `nova`, por páginas. */
+async function herdarNegociosDaFonteApagada(
+  admin: SupabaseClient,
+  organizationId: string,
+  antiga: string,
+  nova: string,
+): Promise<void> {
+  for (let pagina = 0; pagina < 200; pagina += 1) {
+    const { data, error } = await admin
+      .from("crm_leads")
+      .select("id, source_metadata")
+      .eq("organization_id", organizationId)
+      .eq("source", "webhook")
+      .eq("source_metadata->>webhook_source_id", antiga)
+      .limit(200);
+    if (error) throw new Error(`crm_leads: ${error.message}`);
+    const linhas = (data ?? []) as Array<{ id: string; source_metadata: Record<string, unknown> | null }>;
+    for (const l of linhas) {
+      await admin
+        .from("crm_leads")
+        .update({ source_metadata: { ...(l.source_metadata ?? {}), webhook_source_id: nova } })
+        .eq("organization_id", organizationId)
+        .eq("id", l.id)
+        .eq("source_metadata->>webhook_source_id", antiga);
+    }
+    if (linhas.length < 200) return;
+  }
+}
+
 /**
  * A fonte "Nuvemshop" desta loja. Na primeira venda ela nasce no funil padrão;
  * depois disso o dono a ajusta em Webhooks › Receber dados. Se ele a apagar,
@@ -207,6 +236,13 @@ export async function fonteDaLoja(admin: SupabaseClient, loja: LojaConectada): P
     .single();
   if (error || !criada) throw new Error(`webhook_sources: ${error?.message ?? "insert_failed"}`);
   const fonte = criada as unknown as Fonte;
+  // Os negócios da fonte APAGADA passam para a nova, AQUI, no servidor — quem
+  // sabe qual era a fonte antiga é a loja (`fonte_id`). Antes a rota pública de
+  // captação fazia isso por conta própria e entregava o negócio a QUALQUER fonte
+  // da empresa que mandasse a chave primeiro, até a de um formulário sem
+  // segredo (revisão independente, 29/11/2026). Agora a rota recusa e só esta
+  // troca, que conhece as duas pontas, herda.
+  if (guardada) await herdarNegociosDaFonteApagada(admin, loja.organizationId, guardada, fonte.id);
   await gravarNaLoja(admin, loja, { fonte_id: fonte.id });
   await audit({
     action: "webhook.source_created",

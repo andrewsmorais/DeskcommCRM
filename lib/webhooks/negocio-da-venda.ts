@@ -59,7 +59,7 @@ export async function atualizarNegocioDaVenda(
   leadId: string,
   venda: AvisoDeVenda,
   etapas: Etapa[],
-): Promise<{ movido: boolean }> {
+): Promise<{ movido: boolean; falhou?: true }> {
   const handlerCtx = {
     organization_id: ctx.organizationId,
     actor: { type: "webhook_source" as const, id: ctx.webhookSourceId },
@@ -73,7 +73,8 @@ export async function atualizarNegocioDaVenda(
     .maybeSingle();
   // Sem saber o estado do negócio, não mexe nele (falha fechada): mesclar
   // campos num negócio ganho é justamente o defeito que esta guarda fecha.
-  if (erroDaLeitura || !atual) return { movido: false };
+  if (erroDaLeitura) return { movido: false, falhou: true };
+  if (!atual) return { movido: false };
   const negocio = atual as { stage_id?: string; status?: string };
   if (negocio.status === "won" && (venda.evento === null || !EVENTOS_DE_POS_VENDA.has(venda.evento))) {
     logger.info("[webhooks.venda] aviso ignorado: o negócio já foi ganho", {

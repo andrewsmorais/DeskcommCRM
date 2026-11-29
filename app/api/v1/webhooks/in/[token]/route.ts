@@ -60,11 +60,7 @@ import {
   ehPingDaWooCommerce,
   mapearAvisoDaLoja,
 } from "@/lib/webhooks/lojas";
-import {
-  atualizarNegocioDaVenda,
-  etapasDoFunil,
-  EVENTOS_DE_POS_VENDA,
-} from "@/lib/webhooks/negocio-da-venda";
+import { atualizarNegocioDaVenda, etapasDoFunil } from "@/lib/webhooks/negocio-da-venda";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -104,7 +100,31 @@ function findRawPhoneIfUnnormalized(
   return null;
 }
 
+/**
+ * Uma leitura do banco falhou num ponto em que "não achei" e "não consegui
+ * ler" levariam a desfechos diferentes. Vira 503 com Retry-After: a loja tenta
+ * de novo, em vez de receber um 200 que ela nunca reenvia.
+ */
+class LeituraIndisponivel extends Error {
+  constructor() {
+    super("leitura_indisponivel");
+  }
+}
+
 export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextResponse> {
+  try {
+    return await receber(req, ctx);
+  } catch (e) {
+    if (e instanceof LeituraIndisponivel) {
+      return fail("unavailable", "capture_temporarily_unavailable", 503, {
+        headers: { "Retry-After": "30" },
+      });
+    }
+    throw e;
+  }
+}
+
+async function receber(req: NextRequest, ctx: RouteCtx): Promise<NextResponse> {
   const requestId = randomUUID();
   const { token } = await ctx.params;
   if (!token || token.length < 8) {
@@ -203,7 +223,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       // loja de verdade a faz desligar o webhook, e os avisos de venda que
       // viriam depois se perdem. 200 sem gravar nada: nada é captado, e a loja
       // segue mandando (revisão independente, 29/11/2026).
-      if (soPeloParametroDaUrl && !isForm && acessoDoPlano.code === "billing_feature") {
+      if (soPeloParametroDaUrl && !ehAvisoDeVenda && !isForm && acessoDoPlano.code === "billing_feature") {
         return ok({ accepted: false, reason: "store_notice_without_sale_event" }, { requestId });
       }
       return fail(
@@ -371,7 +391,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     contactId: string | null;
   } | null> => {
     if (!externalId) return null;
-    const { data } = await admin
+    const { data, error } = await admin
       .from("crm_leads")
       .select("id, contact_id")
       .eq("organization_id", source.organization_id)
@@ -384,6 +404,9 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       .eq("source_metadata->>webhook_source_id", source.id)
       .eq("external_id", externalId)
       .maybeSingle();
+    // Erro de leitura NÃO é "não existe": confundir os dois recusava (com 200,
+    // que a loja não reenvia) o aviso de um negócio desta própria fonte.
+    if (error) throw new LeituraIndisponivel();
     if (!data) return null;
     return { id: data.id as string, contactId: (data.contact_id as string | null) ?? null };
   };
@@ -423,47 +446,30 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
 
   let deduped = await findLeadByExternalId();
 
-  // A CHAVE JÁ É DE OUTRA FONTE? (revisão independente, 29/11/2026.) Com a busca
-  // presa à fonte, o negócio de outra fonte não é achado, a criação bate no
-  // índice único e a rota respondia 500 — e loja que recebe 5xx reenvia para
-  // sempre (a Shopify e a WooCommerce acabam desligando o webhook). Duas saídas:
-  //   * a fonte dona foi APAGADA (a Nuvemshop recria a dela: apagar a fonte não
-  //     pode fazer pedido sumir) → esta fonte herda o negócio;
-  //   * a dona existe, ou não há dona (negócio anonimizado tem a procedência
-  //     limpa) → o aviso é recusado com 200, fica visível no histórico da
-  //     fonte, e nada muda. Na dúvida (erro de leitura), recusa.
+  // A CHAVE JÁ É DE OUTRA FONTE? (revisões independentes, 29/11/2026.) Com a
+  // busca presa à fonte, o negócio de outra fonte não é achado, a criação bate
+  // no índice único e a rota respondia 500 — e loja que recebe 5xx reenvia para
+  // sempre. Agora o aviso é recusado com 200 e fica visível no histórico da
+  // fonte. NUNCA herda aqui: herdar pela rota pública entregava o negócio de
+  // uma fonte apagada a qualquer fonte da empresa que mandasse a chave
+  // primeiro, até um formulário sem segredo. Quem herda é a ponte da Nuvemshop,
+  // que conhece a fonte antiga (`fonteDaLoja`). Leitura que falha não decide:
+  // 503, e a loja tenta de novo.
   let chaveDeOutraFonte = false;
   if (!deduped && externalId) {
-    const { data: alheio } = await admin
+    const { data: alheio, error: erroDoAlheio } = await admin
       .from("crm_leads")
-      .select("id, contact_id, source_metadata")
+      .select("id, source_metadata")
       .eq("organization_id", source.organization_id)
       .eq("source", "webhook")
       .eq("external_id", externalId)
       .maybeSingle();
+    if (erroDoAlheio) throw new LeituraIndisponivel();
     if (alheio) {
       const procedencia = (alheio.source_metadata ?? {}) as Record<string, unknown>;
-      const dona = typeof procedencia.webhook_source_id === "string" ? procedencia.webhook_source_id : null;
-      let donaApagada = false;
-      if (dona) {
-        const { data: fonteDona, error: erroDaDona } = await admin
-          .from("webhook_sources")
-          .select("id")
-          .eq("organization_id", source.organization_id)
-          .eq("id", dona)
-          .maybeSingle();
-        donaApagada = !erroDaDona && !fonteDona;
-      }
-      if (donaApagada) {
-        await admin
-          .from("crm_leads")
-          .update({ source_metadata: { ...procedencia, webhook_source_id: source.id } })
-          .eq("organization_id", source.organization_id)
-          .eq("id", alheio.id)
-          .eq("source_metadata->>webhook_source_id", dona!);
-        deduped = await findLeadByExternalId();
-      }
-      if (!deduped) chaveDeOutraFonte = true;
+      // É desta fonte e a busca presa não achou? Só pode ser leitura instável.
+      if (procedencia.webhook_source_id === source.id) throw new LeituraIndisponivel();
+      chaveDeOutraFonte = true;
     }
   }
   if (chaveDeOutraFonte) {
@@ -474,7 +480,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       outcome: "recusado",
       rejectReason: "negocio_de_outra_fonte",
     });
-    return ok({ accepted: false, reason: "external_id_owned_by_another_source" }, { requestId });
+    return ok({ accepted: false, reason: "not_applied" }, { requestId });
   }
 
   // A compra herda o negócio do carrinho abandonado da mesma pessoa e produto:
@@ -514,8 +520,10 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     deduped &&
     vendaMapped &&
     externalId?.includes(":carrinho:") &&
-    vendaMapped.evento !== null &&
-    !EVENTOS_DE_POS_VENDA.has(vendaMapped.evento)
+    // Só um CARRINHO NOVO abre negócio novo. Aviso atrasado da mesma compra
+    // (Pix vencido depois de pagar no cartão, "aguardando pagamento") não pode
+    // abrir negócio para cobrar quem já pagou.
+    vendaMapped.evento === "carrinho_abandonado"
   ) {
     const { data: estado } = await admin
       .from("crm_leads")
@@ -526,7 +534,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     if ((estado as { status?: string } | null)?.status === "won") {
       const { error: erroDaTroca } = await admin
         .from("crm_leads")
-        .update({ external_id: `${externalId}:ganho:${deduped.id}`.slice(0, 255) })
+        .update({ external_id: `${externalId.slice(0, 255 - 43)}:ganho:${deduped.id}` })
         .eq("organization_id", source.organization_id)
         .eq("source_metadata->>webhook_source_id", source.id)
         .eq("id", deduped.id)
@@ -538,7 +546,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   if (deduped && vendaMapped) {
     // Aviso novo de um pedido que já tem negócio: o negócio anda de etapa
     // (e a automação de "lead mudou de etapa" manda o chatbot).
-    const { movido } = await atualizarNegocioDaVenda(
+    const { movido, falhou } = await atualizarNegocioDaVenda(
       admin,
       { organizationId: source.organization_id, webhookSourceId: source.id, requestId },
       deduped.id,
@@ -549,6 +557,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
         source.default_pipeline_id as string | null,
       ),
     );
+    // Não leu o estado do negócio: não mexeu nele. Que a loja reenvie.
+    if (falhou) throw new LeituraIndisponivel();
     await registrarCaptacao(admin, {
       ...fonteDaCaptacao,
       ...origemDaCaptacao,
@@ -872,7 +882,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
           outcome: "recusado",
           rejectReason: "negocio_de_outra_fonte",
         });
-        return ok({ accepted: false, reason: "external_id_owned_by_another_source" }, { requestId });
+        return ok({ accepted: false, reason: "not_applied" }, { requestId });
       }
       await registrarCaptacao(admin, {
         ...fonteDaCaptacao,

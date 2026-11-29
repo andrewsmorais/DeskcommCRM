@@ -219,17 +219,23 @@ describe("captação: negócio preso à fonte que se autenticou", () => {
     expect(estado.trocas).toHaveLength(0);
   });
 
-  it("a fonte dona foi APAGADA: esta fonte herda o negócio e segue o aviso", async () => {
-    estado.alheio = { id: "lead-da-fonte-apagada", contact_id: null, source_metadata: { webhook_source_id: "fonte-apagada", utm_source: "x" } };
+  // Segunda revisão (29/11/2026): herdar pela rota pública entregava o negócio
+  // de uma fonte apagada a QUALQUER fonte da empresa — até um formulário sem
+  // segredo. Quem herda agora é só a ponte da Nuvemshop (`fonteDaLoja`).
+  it("a fonte dona foi APAGADA: a rota pública NÃO herda — recusa com 200", async () => {
+    estado.alheio = { id: "lead-da-fonte-apagada", contact_id: null, source_metadata: { webhook_source_id: "fonte-apagada" } };
     estado.donaExiste = false;
-    await expect(bater()).rejects.toThrow("parou-no-negocio");
-    expect(estado.trocas[0]!.campos).toEqual({
-      source_metadata: { webhook_source_id: "fonte-sem-segredo", utm_source: "x" },
-    });
-    expect(estado.trocas[0]!.filtros).toContainEqual([
-      "source_metadata->>webhook_source_id",
-      "fonte-apagada",
-    ]);
+    const res = await bater();
+    expect(res.status).toBe(200);
+    expect(estado.trocas).toHaveLength(0);
+  });
+
+  it("negócio DESTA fonte que a busca presa não achou (leitura instável): 503, a loja reenvia", async () => {
+    estado.alheio = { id: "lead-meu", contact_id: null, source_metadata: { webhook_source_id: "fonte-sem-segredo" } };
+    const res = await bater();
+    expect(res.status).toBe(503);
+    expect(res.headers.get("retry-after")).toBe("30");
+    expect(estado.captacoes).toHaveLength(0);
   });
 });
 
