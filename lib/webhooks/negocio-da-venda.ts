@@ -28,7 +28,7 @@ import { logger } from "@/lib/logger";
 import { etapaDoEvento, type AvisoDeVenda, type EventoDaVenda } from "./plataformas-de-venda";
 
 /** O que ainda vale para um negócio já ganho: o que acontece DEPOIS da venda. */
-const EVENTOS_DE_POS_VENDA: ReadonlySet<EventoDaVenda> = new Set<EventoDaVenda>([
+export const EVENTOS_DE_POS_VENDA: ReadonlySet<EventoDaVenda> = new Set<EventoDaVenda>([
   "compra_aprovada",
   "reembolso",
   "chargeback",
@@ -65,14 +65,17 @@ export async function atualizarNegocioDaVenda(
     actor: { type: "webhook_source" as const, id: ctx.webhookSourceId },
     requestId: ctx.requestId,
   };
-  const { data: atual } = await admin
+  const { data: atual, error: erroDaLeitura } = await admin
     .from("crm_leads")
     .select("stage_id, status")
     .eq("organization_id", ctx.organizationId)
     .eq("id", leadId)
     .maybeSingle();
-  const negocio = atual as { stage_id?: string; status?: string } | null;
-  if (negocio?.status === "won" && (venda.evento === null || !EVENTOS_DE_POS_VENDA.has(venda.evento))) {
+  // Sem saber o estado do negócio, não mexe nele (falha fechada): mesclar
+  // campos num negócio ganho é justamente o defeito que esta guarda fecha.
+  if (erroDaLeitura || !atual) return { movido: false };
+  const negocio = atual as { stage_id?: string; status?: string };
+  if (negocio.status === "won" && (venda.evento === null || !EVENTOS_DE_POS_VENDA.has(venda.evento))) {
     logger.info("[webhooks.venda] aviso ignorado: o negócio já foi ganho", {
       organizationId: ctx.organizationId,
       leadId,
@@ -87,7 +90,7 @@ export async function atualizarNegocioDaVenda(
 
   const destino = etapaDoEvento(venda.evento, etapas);
   if (!destino) return { movido: false };
-  if (negocio?.stage_id === destino) return { movido: false };
+  if (negocio.stage_id === destino) return { movido: false };
   try {
     await moveLeadHandler(admin, handlerCtx, leadId, {
       to_stage_id: destino,

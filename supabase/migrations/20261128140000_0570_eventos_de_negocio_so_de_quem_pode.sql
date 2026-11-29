@@ -149,7 +149,13 @@ begin
   --     `lead.stage_changed` exige que a etapa do payload seja a etapa GRAVADA.
   --     As rotas da tela emitem logo depois do proprio UPDATE, entao passam.
   -- O servidor (service role) segue como antes.
-  if auth.uid() is not null and (
+  --
+  -- SO A CHAMADA DIRETA. Dentro de gatilho (`pg_trigger_depth() > 0`) o
+  -- `auth.uid()` ainda e o da sessao, mas o evento NASCE de uma escrita que a
+  -- RLS ja autorizou: ganhar um negocio pela tela faz o UPDATE com a sessao do
+  -- atendente, e `fn_emit_event_on_lead_change` emite o `lead.won` dela. Sem
+  -- esta condicao, ninguem ganhava nem perdia negocio pela tela.
+  if auth.uid() is not null and pg_trigger_depth() = 0 and (
     p_event_type in (
       'lead.won','lead.lost','contact.birthday','lead.date_field_due',
       'lead.silent_for','lead.stage_stale','voice_call.missed','message.group_received'
@@ -158,13 +164,23 @@ begin
   ) then
     raise exception 'reserved_server_event' using errcode='42501';
   end if;
-  if auth.uid() is not null and p_event_type in (
-    'lead.created','lead.stage_changed','lead.tag_added','contact.tag_added'
+  if auth.uid() is not null and pg_trigger_depth() = 0 and p_event_type in (
+    'lead.created','lead.stage_changed','lead.tag_added','contact.tag_added','message.failed'
   ) then
     if not public.fn_role_at_least(v_org_id, 'agent') then
       raise exception 'business_event_forbidden' using errcode='42501';
     end if;
-    if p_event_type = 'contact.tag_added' then
+    if p_event_type = 'message.failed' then
+      -- A falha de envio que a tela avisa vem logo depois de a linha virar
+      -- `failed`; um aviso de falha de mensagem que nao falhou e invencao.
+      if p_entity_kind is distinct from 'message'
+         or p_entity_id is null
+         or not exists (select 1 from public.messages m
+                         where m.organization_id = v_org_id and m.id = p_entity_id
+                           and m.status = 'failed') then
+        raise exception 'business_event_mismatch' using errcode='42501';
+      end if;
+    elsif p_event_type = 'contact.tag_added' then
       if p_entity_kind is distinct from 'contact'
          or p_entity_id is null
          or not exists (select 1 from public.contacts c

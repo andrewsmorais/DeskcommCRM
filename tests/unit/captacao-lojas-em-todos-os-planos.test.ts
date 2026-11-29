@@ -135,13 +135,17 @@ describe("captação: o plano é decidido pelo que o aviso é", () => {
         { params: Promise.resolve({ token: "token-da-fonte-1" }) },
       );
 
-    it("formulário comum com ?plataforma=cartpanda, sem evento: 403 `webhooks`", async () => {
+    // Sem evento, `?plataforma=cartpanda` não vale como aviso de loja: nada é
+    // captado. A resposta é 200 (e não 403) porque uma CartPanda DE VERDADE manda
+    // aviso de status sem venda (enviado, entregue), e 403 a faria desligar o webhook.
+    it("formulário comum com ?plataforma=cartpanda, sem evento: nada captado, `webhooks` perguntado", async () => {
       const res = await naUrl(
         "?plataforma=cartpanda",
         JSON.stringify({ name: "Ana Souza", phone: "11999990000", email: "ana@exemplo.com" }),
         "application/json",
       );
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { data: { accepted: boolean } }).data.accepted).toBe(false);
       expect(estado.perguntado).toEqual(["webhooks"]);
       expect(estado.gravou).toBe(0);
     });

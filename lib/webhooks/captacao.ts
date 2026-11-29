@@ -28,6 +28,7 @@ export type MotivoDaRecusa =
   | "sem_campo_mapeavel"
   | "assinatura_invalida"
   | "segredo_indisponivel"
+  | "negocio_de_outra_fonte"
   | "erro_ao_criar_lead";
 
 /** O que a tela mostra para cada motivo, em português de gente. */
@@ -36,6 +37,8 @@ export const MOTIVO_DA_RECUSA_LABEL: Record<MotivoDaRecusa, string> = {
     "O envio não trazia nome, telefone nem e-mail reconhecíveis — confira os nomes dos campos do formulário.",
   assinatura_invalida:
     "A assinatura não conferiu. Quem enviou não usou o segredo configurado nesta fonte.",
+  negocio_de_outra_fonte:
+    "O pedido deste aviso já é um negócio de outra fonte desta empresa, então ele não foi aplicado aqui. Se for o mesmo pedido, ele segue sendo atualizado pela fonte que o criou.",
   segredo_indisponivel:
     "O segredo desta fonte não pôde ser lido agora, então o envio não foi aceito sem conferir a assinatura. Quem enviou vai tentar de novo; se continuar, confira a chave de cifragem da instalação.",
   erro_ao_criar_lead:

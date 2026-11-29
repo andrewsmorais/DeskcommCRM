@@ -532,6 +532,7 @@ export async function DELETE() {
   if (!authz.ok) return authz.response;
   const orgId = authz.org.orgId;
   const userId = authz.user.id;
+  let soltarNoErro: (() => Promise<unknown>) | null = null;
   try {
     const b = await lerAssinatura(orgId, requestId);
     if (b instanceof Response) return b;
@@ -579,6 +580,9 @@ export async function DELETE() {
     });
     if (!trava) return ocupada(requestId);
     const soltarATrava = () => soltar(admin, orgId, b.subscription_id!, trava).catch(() => undefined);
+    // Qualquer erro daqui para baixo (inclusive ler o catálogo) solta a trava no
+    // catch de fora — senão a desistência seguinte esperaria o prazo vencer.
+    soltarNoErro = soltarATrava;
 
     if (troca.tipo === "upgrade") {
       if (troca.pagamento_id) {
@@ -656,6 +660,7 @@ export async function DELETE() {
     });
     return ok({ desistiu: true }, { requestId });
   } catch (err) {
+    if (soltarNoErro) await soltarNoErro();
     logger.warn("[billing] desistência da troca de plano não concluída", {
       erro: err instanceof Error ? err.message : "desconhecido",
     });

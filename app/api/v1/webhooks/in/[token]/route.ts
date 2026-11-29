@@ -60,7 +60,11 @@ import {
   ehPingDaWooCommerce,
   mapearAvisoDaLoja,
 } from "@/lib/webhooks/lojas";
-import { atualizarNegocioDaVenda, etapasDoFunil } from "@/lib/webhooks/negocio-da-venda";
+import {
+  atualizarNegocioDaVenda,
+  etapasDoFunil,
+  EVENTOS_DE_POS_VENDA,
+} from "@/lib/webhooks/negocio-da-venda";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -194,6 +198,14 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       ehAvisoDeVenda ? "lojas" : "webhooks",
     );
     if (!acessoDoPlano.ok) {
+      // A CartPanda manda aviso de status que não é venda (enviado, entregue).
+      // Sem evento, ele não vale como aviso de loja — mas responder 403 a uma
+      // loja de verdade a faz desligar o webhook, e os avisos de venda que
+      // viriam depois se perdem. 200 sem gravar nada: nada é captado, e a loja
+      // segue mandando (revisão independente, 29/11/2026).
+      if (soPeloParametroDaUrl && !isForm && acessoDoPlano.code === "billing_feature") {
+        return ok({ accepted: false, reason: "store_notice_without_sale_event" }, { requestId });
+      }
       return fail(
         acessoDoPlano.code,
         !ehAvisoDeVenda && acessoDoPlano.code === "billing_feature"
@@ -411,6 +423,60 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
 
   let deduped = await findLeadByExternalId();
 
+  // A CHAVE JÁ É DE OUTRA FONTE? (revisão independente, 29/11/2026.) Com a busca
+  // presa à fonte, o negócio de outra fonte não é achado, a criação bate no
+  // índice único e a rota respondia 500 — e loja que recebe 5xx reenvia para
+  // sempre (a Shopify e a WooCommerce acabam desligando o webhook). Duas saídas:
+  //   * a fonte dona foi APAGADA (a Nuvemshop recria a dela: apagar a fonte não
+  //     pode fazer pedido sumir) → esta fonte herda o negócio;
+  //   * a dona existe, ou não há dona (negócio anonimizado tem a procedência
+  //     limpa) → o aviso é recusado com 200, fica visível no histórico da
+  //     fonte, e nada muda. Na dúvida (erro de leitura), recusa.
+  let chaveDeOutraFonte = false;
+  if (!deduped && externalId) {
+    const { data: alheio } = await admin
+      .from("crm_leads")
+      .select("id, contact_id, source_metadata")
+      .eq("organization_id", source.organization_id)
+      .eq("source", "webhook")
+      .eq("external_id", externalId)
+      .maybeSingle();
+    if (alheio) {
+      const procedencia = (alheio.source_metadata ?? {}) as Record<string, unknown>;
+      const dona = typeof procedencia.webhook_source_id === "string" ? procedencia.webhook_source_id : null;
+      let donaApagada = false;
+      if (dona) {
+        const { data: fonteDona, error: erroDaDona } = await admin
+          .from("webhook_sources")
+          .select("id")
+          .eq("organization_id", source.organization_id)
+          .eq("id", dona)
+          .maybeSingle();
+        donaApagada = !erroDaDona && !fonteDona;
+      }
+      if (donaApagada) {
+        await admin
+          .from("crm_leads")
+          .update({ source_metadata: { ...procedencia, webhook_source_id: source.id } })
+          .eq("organization_id", source.organization_id)
+          .eq("id", alheio.id)
+          .eq("source_metadata->>webhook_source_id", dona!);
+        deduped = await findLeadByExternalId();
+      }
+      if (!deduped) chaveDeOutraFonte = true;
+    }
+  }
+  if (chaveDeOutraFonte) {
+    await registrarCaptacao(admin, {
+      ...fonteDaCaptacao,
+      ...origemDaCaptacao,
+      ...dadosDaCaptacao,
+      outcome: "recusado",
+      rejectReason: "negocio_de_outra_fonte",
+    });
+    return ok({ accepted: false, reason: "external_id_owned_by_another_source" }, { requestId });
+  }
+
   // A compra herda o negócio do carrinho abandonado da mesma pessoa e produto:
   // a chave do negócio passa a ser a do pedido, e daqui em diante é ele que anda.
   if (!deduped && vendaMapped?.chaveDoCarrinho && externalId) {
@@ -433,6 +499,39 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
         id: carrinho.id as string,
         contactId: (carrinho.contact_id as string | null) ?? null,
       };
+    }
+  }
+
+  // CARRINHO NOVO DEPOIS DE UMA COMPRA SEM NÚMERO DE PEDIDO (revisão
+  // independente, 29/11/2026). No formato do Wix sem `id_do_pedido` a compra
+  // herda a chave do carrinho (`<loja>:carrinho:<pessoa>:<produto>`), e o
+  // negócio GANHO fica com ela. Um carrinho abandonado novo da mesma pessoa e
+  // produto caía nele — e, com a guarda do negócio ganho, sumia sem negócio nem
+  // recuperação. Agora o negócio ganho sai da chave do carrinho e o carrinho
+  // novo vira um negócio novo. Só para chave de CARRINHO: pedido com número é
+  // um pedido só, e aviso atrasado dele não abre negócio.
+  if (
+    deduped &&
+    vendaMapped &&
+    externalId?.includes(":carrinho:") &&
+    vendaMapped.evento !== null &&
+    !EVENTOS_DE_POS_VENDA.has(vendaMapped.evento)
+  ) {
+    const { data: estado } = await admin
+      .from("crm_leads")
+      .select("status")
+      .eq("organization_id", source.organization_id)
+      .eq("id", deduped.id)
+      .maybeSingle();
+    if ((estado as { status?: string } | null)?.status === "won") {
+      const { error: erroDaTroca } = await admin
+        .from("crm_leads")
+        .update({ external_id: `${externalId}:ganho:${deduped.id}`.slice(0, 255) })
+        .eq("organization_id", source.organization_id)
+        .eq("source_metadata->>webhook_source_id", source.id)
+        .eq("id", deduped.id)
+        .eq("status", "won");
+      if (!erroDaTroca) deduped = null;
     }
   }
 
@@ -763,6 +862,17 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
           });
           return respondWithLead(vencedor.id);
         }
+        // A chave é de outra fonte (corrida com a criação dela): nunca 500, que a
+        // loja reenvia para sempre — recusa visível, com 200.
+        await registrarCaptacao(admin, {
+          ...fonteDaCaptacao,
+          ...origemDaCaptacao,
+          ...dadosDaCaptacao,
+          contactId: contactId ?? null,
+          outcome: "recusado",
+          rejectReason: "negocio_de_outra_fonte",
+        });
+        return ok({ accepted: false, reason: "external_id_owned_by_another_source" }, { requestId });
       }
       await registrarCaptacao(admin, {
         ...fonteDaCaptacao,
