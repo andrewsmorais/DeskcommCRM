@@ -1,0 +1,478 @@
+{
+ "run_id": "chataionline-2026-11-20-run-1",
+ "repo": "ChatAI Online (fork DeskcommCRM andrewsmorais/DeskcommCRM + página de vendas andrewsmorais/Qwen)",
+ "target": "/home/claude",
+ "source_ref": {
+  "wt-seguranca": {
+   "commit": "9e5420005528b5f6b9f680e1fd0f4f554a371ec7",
+   "branch": "chataionline/seguranca-auditoria",
+   "dirty": false,
+   "scope_base": "9db213918^"
+  },
+  "wt-qwen-geo": {
+   "commit": "7835191fe49171035a067bccb7fcf5bf13195980",
+   "branch": "chataionline/escala-no-checkout",
+   "dirty": false,
+   "scope_base": "976a4430"
+  }
+ },
+ "profile": "standard",
+ "scope_paths": [
+  "wt-seguranca/app/actions/settings/updateAdPlatformConnection.ts",
+  "wt-seguranca/app/actions/settings/updateGoogleAdsConnection.ts",
+  "wt-seguranca/app/api/v1/admin/tenants/[id]/plano/route.ts",
+  "wt-seguranca/app/api/v1/ai/followup-flows/[id]/publish/route.ts",
+  "wt-seguranca/app/api/v1/ai/jev/route.ts",
+  "wt-seguranca/app/api/v1/ai/voz/preview/route.ts",
+  "wt-seguranca/app/api/v1/ai/voz/route.ts",
+  "wt-seguranca/app/api/v1/automation-rules/[id]/route.ts",
+  "wt-seguranca/app/api/v1/automation-rules/route.ts",
+  "wt-seguranca/app/api/v1/billing/cancel/route.ts",
+  "wt-seguranca/app/api/v1/billing/trocar-plano/route.ts",
+  "wt-seguranca/app/api/v1/calls/route.ts",
+  "wt-seguranca/app/api/v1/channel-sessions/[id]/groups/route.ts",
+  "wt-seguranca/app/api/v1/cold-call/resultado/route.ts",
+  "wt-seguranca/app/api/v1/cold-call/route.ts",
+  "wt-seguranca/app/api/v1/cron/nuvemshop-checkouts/route.ts",
+  "wt-seguranca/app/api/v1/cron/troca-de-plano-vencida/route.ts",
+  "wt-seguranca/app/api/v1/integrations/nuvemshop/callback/route.ts",
+  "wt-seguranca/app/api/v1/prospecting/agents/chat/route.ts",
+  "wt-seguranca/app/api/v1/prospecting/agents/prepare/route.ts",
+  "wt-seguranca/app/api/v1/prospecting/agents/route.ts",
+  "wt-seguranca/app/api/v1/prospecting/agents/session/route.ts",
+  "wt-seguranca/app/api/v1/prospecting/importar/route.ts",
+  "wt-seguranca/app/api/v1/prospecting/route.ts",
+  "wt-seguranca/app/api/v1/rastreio/[id]/route.ts",
+  "wt-seguranca/app/api/v1/team/[user_id]/telefone/route.ts",
+  "wt-seguranca/app/api/v1/voice/calls/[id]/accept/route.ts",
+  "wt-seguranca/app/api/v1/voice/calls/[id]/webrtc/route.ts",
+  "wt-seguranca/app/api/v1/voice/calls/route.ts",
+  "wt-seguranca/app/api/v1/voice/sessions/pair/route.ts",
+  "wt-seguranca/app/api/v1/voip/trunk/route.ts",
+  "wt-seguranca/app/api/v1/webhooks/in/[token]/route.ts",
+  "wt-seguranca/app/api/v1/webhooks/nuvemshop/[event]/route.ts",
+  "wt-seguranca/app/app/ads/campanhas/page.tsx",
+  "wt-seguranca/app/app/ai/followups/_components/AvisoFollowupPeloChatbot.tsx",
+  "wt-seguranca/app/app/integrations/nuvemshop/page.tsx",
+  "wt-seguranca/app/app/settings/billing/page.tsx",
+  "wt-seguranca/app/app/settings/conversoes/_formOutrasPlataformas.tsx",
+  "wt-seguranca/app/app/settings/conversoes/_linksRastreaveis.tsx",
+  "wt-seguranca/app/app/settings/conversoes/page.tsx",
+  "wt-seguranca/app/app/webhooks/_components/SourceDetail.tsx",
+  "wt-seguranca/components/admin/tenants/PlanoDoTenant.tsx",
+  "wt-seguranca/components/app/TrocarPlano.tsx",
+  "wt-seguranca/docker/scheduler/entrypoint.sh",
+  "wt-seguranca/hooks/webhooks/useWebhookSources.ts",
+  "wt-seguranca/lib/agent-engine/agent/voz-do-turno.ts",
+  "wt-seguranca/lib/agent-engine/edge/crm/drain.ts",
+  "wt-seguranca/lib/agent-engine/edge/crm/send-message.ts",
+  "wt-seguranca/lib/ai/decisao/ponto.ts",
+  "wt-seguranca/lib/ajuda/manual/analise.ts",
+  "wt-seguranca/lib/ajuda/manual/canais.ts",
+  "wt-seguranca/lib/ajuda/manual/guias.ts",
+  "wt-seguranca/lib/ajuda/manual/organizacao.ts",
+  "wt-seguranca/lib/ajuda/prompt.ts",
+  "wt-seguranca/lib/audit/actions.ts",
+  "wt-seguranca/lib/automation/engine.ts",
+  "wt-seguranca/lib/billing.ts",
+  "wt-seguranca/lib/billing/acesso.ts",
+  "wt-seguranca/lib/billing/automacao-do-plano.ts",
+  "wt-seguranca/lib/billing/catalogo.ts",
+  "wt-seguranca/lib/billing/extras.ts",
+  "wt-seguranca/lib/billing/followup-pelo-chatbot.ts",
+  "wt-seguranca/lib/billing/limite-no-banco.ts",
+  "wt-seguranca/lib/billing/troca-de-plano.ts",
+  "wt-seguranca/lib/billing/uso-do-plano.ts",
+  "wt-seguranca/lib/channels/pos-entrada.ts",
+  "wt-seguranca/lib/chatbot/executar.ts",
+  "wt-seguranca/lib/conversoes/envio.handler.ts",
+  "wt-seguranca/lib/conversoes/leitura-da-atribuicao.ts",
+  "wt-seguranca/lib/emails-transacionais/aplicar.ts",
+  "wt-seguranca/lib/emails-transacionais/db.ts",
+  "wt-seguranca/lib/emails-transacionais/decisao.ts",
+  "wt-seguranca/lib/emails-transacionais/handler.ts",
+  "wt-seguranca/lib/emails-transacionais/modelos.ts",
+  "wt-seguranca/lib/event-log/register-handlers.ts",
+  "wt-seguranca/lib/followup/campos-no-texto.ts",
+  "wt-seguranca/lib/followup/engine.ts",
+  "wt-seguranca/lib/leads/nascimento-do-lead.ts",
+  "wt-seguranca/lib/leads/origem-do-site.ts",
+  "wt-seguranca/lib/navigation/catalogo.ts",
+  "wt-seguranca/lib/nuvemshop/api-client.ts",
+  "wt-seguranca/lib/nuvemshop/captacao.ts",
+  "wt-seguranca/lib/nuvemshop/config.ts",
+  "wt-seguranca/lib/nuvemshop/pedido.handler.ts",
+  "wt-seguranca/lib/nuvemshop/state.ts",
+  "wt-seguranca/lib/nuvemshop/venda.ts",
+  "wt-seguranca/lib/operacao/entradas-automaticas.ts",
+  "wt-seguranca/lib/plataformas-de-anuncio/captura-de-clique.ts",
+  "wt-seguranca/lib/plataformas-de-anuncio/credenciais.ts",
+  "wt-seguranca/lib/plataformas-de-anuncio/envio-http.ts",
+  "wt-seguranca/lib/plataformas-de-anuncio/google/atribuicao.ts",
+  "wt-seguranca/lib/plataformas-de-anuncio/google/captura-de-clique.ts",
+  "wt-seguranca/lib/plataformas-de-anuncio/google/conversions.ts",
+  "wt-seguranca/lib/plataformas-de-anuncio/meta/captura-de-clique.ts",
+  "wt-seguranca/lib/plataformas-de-anuncio/meta/conversions.ts",
+  "wt-seguranca/lib/plataformas-de-anuncio/pagina-de-captura.ts",
+  "wt-seguranca/lib/plataformas-de-anuncio/pinterest/conversions.ts",
+  "wt-seguranca/lib/plataformas-de-anuncio/rastreio/clique-da-plataforma.ts",
+  "wt-seguranca/lib/plataformas-de-anuncio/rastreio/contrato.ts",
+  "wt-seguranca/lib/plataformas-de-anuncio/rastreio/links.ts",
+  "wt-seguranca/lib/plataformas-de-anuncio/registry.ts",
+  "wt-seguranca/lib/plataformas-de-anuncio/taboola/conversions.ts",
+  "wt-seguranca/lib/plataformas-de-anuncio/tiktok/conversions.ts",
+  "wt-seguranca/lib/plataformas-de-anuncio/types.ts",
+  "wt-seguranca/lib/plataformas-de-anuncio/vendas-por-campanha.ts",
+  "wt-seguranca/lib/prospecting/worker.ts",
+  "wt-seguranca/lib/routing/worker.ts",
+  "wt-seguranca/lib/webhooks/inbound.ts",
+  "wt-seguranca/lib/webhooks/lojas.ts",
+  "wt-seguranca/lib/webhooks/plataformas-de-venda.ts",
+  "wt-seguranca/lib/webhooks/secrets.ts",
+  "wt-seguranca/supabase/migrations/20261119140000_0562_planos_escala_no_checkout_e_extras.sql",
+  "wt-seguranca/supabase/migrations/20261119180000_0563_limites_do_plano_no_banco.sql",
+  "wt-seguranca/supabase/migrations/20261119230000_0564_eventos_de_cobranca_so_do_servidor.sql",
+  "wt-seguranca/supabase/migrations/20261120090000_0565_recuperacao_de_carrinho_no_essencial.sql",
+  "wt-seguranca/supabase/migrations/20261120150000_0566_vendas_por_campanha.sql",
+  "wt-seguranca/supabase/migrations/20261120210000_0567_conversoes_tiktok_pinterest_taboola.sql",
+  "wt-seguranca/workers/voice-agent/index.ts",
+  "wt-qwen-geo/src/app/api/asaas/check-payment/[payment_id]/route.ts",
+  "wt-qwen-geo/src/app/api/asaas/create-payment/route.ts",
+  "wt-qwen-geo/src/app/api/asaas/tokenize-card/route.ts",
+  "wt-qwen-geo/src/app/api/asaas/webhook/route.ts",
+  "wt-qwen-geo/src/components/Pricing.tsx",
+  "wt-qwen-geo/src/components/checkout/CheckoutModal.tsx",
+  "wt-qwen-geo/src/lib/asaas/client.ts",
+  "wt-qwen-geo/src/lib/asaas/origem-cartao.ts",
+  "wt-qwen-geo/src/lib/asaas/types.ts",
+  "wt-qwen-geo/src/lib/ciclo-assinatura.ts",
+  "wt-qwen-geo/src/lib/oferta.ts",
+  "wt-qwen-geo/src/lib/planos.ts",
+  "wt-qwen-geo/src/lib/protecao-do-checkout.ts",
+  "wt-qwen-geo/src/lib/recontratar.ts",
+  "wt-qwen-geo/src/lib/teste-gratis.ts",
+  "wt-qwen-geo/src/lib/troca-de-plano.ts",
+  "wt-qwen-geo/src/proxy.ts"
+ ],
+ "scope_note": "Escopo pedido pelo dono em 20/11/2026: planos e cobranca (catalogo, travas, limites no banco, troca de plano, checkout/teste gratis), integracoes de lojas (Shopify, Yampi, WooCommerce, CartPanda, Wix, Nuvemshop, recuperacao pelo follow-up) e anuncios (links rastreaveis, Vendas por campanha, conversoes Meta/Google/TikTok/Pinterest/Taboola). CRM: diff 9db213918^..HEAD (migrations 0562-0567) + arquivos de conversao/atribuicao ligados. Pagina de vendas: checkout Asaas e regras de plano/teste.",
+ "budget": 60,
+ "agent_models": {
+  "reconhecimento_e_criticos": "sonnet",
+  "cacadores_e_verificadores": "opus"
+ },
+ "execution_policy": "sandboxed-source-and-local-only",
+ "sandbox": {
+  "script": "/var/tmp/audit/sandbox.sh",
+  "controles": [
+   "unshare -n (rede propria, sem interface externa)",
+   "raiz remontada somente-leitura",
+   "/dev/shm somente-leitura",
+   "so o scratch do agente gravavel (bind)",
+   "env -i com lista: PATH, HOME=scratch, TMPDIR=scratch/tmp, NODE_ENV=test, CI=1, TZ=UTC",
+   "ulimit -t 300 -v 6000000 -u 512 -f 200000",
+   "timeout 600"
+  ],
+  "limitacao": "Postgres nao sobe dentro da caixa (precisa de usuario do sistema e porta): testes de banco nao rodam nela; o que depender de banco vira needs_validation ou fonte."
+ },
+ "promotion": {
+  "script": "/var/tmp/audit/promover.py",
+  "notas": "descida O_NOFOLLOW por descritor, folha regular com 1 link, limite por arquivo e total, destino O_EXCL"
+ },
+ "companions": [
+  "PROTOCOLS-RPC-AND-MESSAGING.md",
+  "DATA-ISOLATION-AND-LIFECYCLE.md",
+  "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md",
+  "WEB-PROTOCOL-AND-AUTH.md"
+ ],
+ "prior_runs": [
+  "wt-seguranca/docs/audits/2026-11-14-auditoria-pos-umbler-registros",
+  "wt-seguranca/docs/audits/2026-11-18-auditoria-da-planilha-registros"
+ ],
+ "prior_runs_note": "Ledgers e findings lidos. Nenhum registro anterior tem a mesma causa nos caminhos do escopo; os arquivos compartilhados (pos-entrada, register-handlers, webhooks/in, automation/engine, prospecting) mudaram desde entao, entao as unidades atuais sao novas. Achados anteriores fora deste escopo nao foram reverificados aqui.",
+ "shared_file_owner": "parent",
+ "run_status": "in_progress",
+ "agents_spent": 52,
+ "hunter_prompt_note": "Cada prompt de caçador contém o preâmbulo e manda ler dois pacotes que são cópias verbatim (geradas por script a partir dos arquivos da skill) de architecture.md, método, promoção, regras, contrato, ramos do schema e blocos selecionados/excluídos — em vez de colar o texto inteiro no prompt.",
+ "budget_history": [
+  {
+   "budget": 32,
+   "set_by": "parent (proposta inicial; o dono não fixou orçamento)",
+   "when": "2026-11-20"
+  },
+  {
+   "budget": 45,
+   "set_by": "parent",
+   "when": "2026-11-21",
+   "reason": "A onda 1 voltou com 19 candidatos únicos. 32 não cobre validação independente de cada um (fase 3) + revisão final por registro (fase 5) + os dois críticos obrigatórios. O dono pediu auditoria completa; a fase 3 agrupa candidatos da mesma área por verificador novo (Opus) e a fase 5 usa um verificador por registro em Sonnet para conter custo."
+  },
+  {
+   "budget": 55,
+   "set_by": "parent",
+   "when": "2026-11-22",
+   "reason": "O crítico pós-onda 2 aceitou 2 unidades novas (onda 3). O dono pediu para fazer tudo o que falta com Opus. 45 não cobriria onda 3 + 2 críticos + fase 3 (7-8 verificadores) + fase 5 (um por registro)."
+  },
+  {
+   "budget": 60,
+   "set_by": "parent",
+   "when": "2026-11-22",
+   "reason": "Crítico pós-onda 3 aceitou mais 2 unidades (onda 4). Se a onda 4 trouxer mais trabalho, o pai para cedo: marca como deferred e informa no relatório."
+  }
+ ],
+ "agent_log": [
+  {
+   "id": "critico-onda1",
+   "role": "post-wave coverage critic",
+   "model": "sonnet"
+  },
+  {
+   "id": "cacador-eventos-onda2",
+   "role": "hunter wave 2",
+   "model": "opus"
+  },
+  {
+   "id": "cacador-followup-onda2",
+   "role": "hunter wave 2",
+   "model": "opus"
+  },
+  {
+   "id": "cacador-rastreio-deps-onda2",
+   "role": "hunter wave 2",
+   "model": "opus"
+  },
+  {
+   "id": "critico-onda2",
+   "role": "post-wave coverage critic (wave 2)",
+   "model": "opus"
+  },
+  {
+   "id": "cacador-atribuicao-onda3",
+   "role": "hunter wave 3",
+   "model": "opus"
+  },
+  {
+   "id": "cacador-ordem-avisos-onda3",
+   "role": "hunter wave 3",
+   "model": "opus"
+  },
+  {
+   "id": "critico-onda3",
+   "role": "post-wave coverage critic (wave 3)",
+   "model": "opus"
+  },
+  {
+   "id": "cacador-chave-carrinho-onda4",
+   "role": "hunter wave 4",
+   "model": "opus"
+  },
+  {
+   "id": "cacador-teste-cartao-onda4",
+   "role": "hunter wave 4",
+   "model": "opus"
+  },
+  {
+   "id": "critico-onda4",
+   "role": "post-wave coverage critic (wave 4)",
+   "model": "opus"
+  },
+  {
+   "id": "verif-captacao-a",
+   "role": "phase 3 candidate verifier (grouped by area)",
+   "model": "opus"
+  },
+  {
+   "id": "verif-captacao-b",
+   "role": "phase 3 candidate verifier (grouped by area)",
+   "model": "opus"
+  },
+  {
+   "id": "verif-eventos",
+   "role": "phase 3 candidate verifier (grouped by area)",
+   "model": "opus"
+  },
+  {
+   "id": "verif-followup-rastreio",
+   "role": "phase 3 candidate verifier (grouped by area)",
+   "model": "opus"
+  },
+  {
+   "id": "verif-cobranca-crm",
+   "role": "phase 3 candidate verifier (grouped by area)",
+   "model": "opus"
+  },
+  {
+   "id": "verif-checkout-a",
+   "role": "phase 3 candidate verifier (grouped by area)",
+   "model": "opus"
+  },
+  {
+   "id": "verif-checkout-b",
+   "role": "phase 3 candidate verifier (grouped by area)",
+   "model": "opus"
+  },
+  {
+   "id": "verif-lojas-atribuicao",
+   "role": "phase 3 candidate verifier (grouped by area)",
+   "model": "opus"
+  },
+  {
+   "id": "final-01",
+   "role": "phase 5 final record verifier",
+   "model": "opus",
+   "fingerprint": "captacao:decrypt-failure-skips-source-signature"
+  },
+  {
+   "id": "final-02",
+   "role": "phase 5 final record verifier",
+   "model": "opus",
+   "fingerprint": "captacao:path-token-readable-by-every-member-via-rls"
+  },
+  {
+   "id": "final-03",
+   "role": "phase 5 final record verifier",
+   "model": "opus",
+   "fingerprint": "captacao:plano-lojas-pela-forma-do-corpo:ehAvisoDeVenda"
+  },
+  {
+   "id": "final-04",
+   "role": "phase 5 final record verifier",
+   "model": "opus",
+   "fingerprint": "captacao:unbounded-capture-body-persisted-raw-and-in-lead"
+  },
+  {
+   "id": "final-05",
+   "role": "phase 5 final record verifier",
+   "model": "opus",
+   "fingerprint": "captacao:venda-lookup-org-wide-not-bound-to-authenticating-source"
+  },
+  {
+   "id": "final-06",
+   "role": "phase 5 final record verifier",
+   "model": "opus",
+   "fingerprint": "lgpd-redact:meta-ads-click-refs/query-raw.cliente-ip-ua-retido"
+  },
+  {
+   "id": "final-07",
+   "role": "phase 5 final record verifier",
+   "model": "opus",
+   "fingerprint": "rastreio:ads-click-refs/linha-por-get-anonimo-sem-teto-agregado-nem-expurgo"
+  },
+  {
+   "id": "final-08",
+   "role": "phase 5 final record verifier",
+   "model": "opus",
+   "fingerprint": "wt-qwen-geo/src/app/api/asaas/create-payment/route.ts:createUser-email_confirm-true-without-proof"
+  },
+  {
+   "id": "final-09",
+   "role": "phase 5 final record verifier",
+   "model": "opus",
+   "fingerprint": "wt-qwen-geo/src/app/api/asaas/tokenize-card/route.ts:anonymous-card-validation-bounded-only-by-per-address-memory-limit-turnstile-optional"
+  },
+  {
+   "id": "final-10",
+   "role": "phase 5 final record verifier",
+   "model": "opus",
+   "fingerprint": "wt-qwen-geo/src/app/api/asaas/webhook/route.ts:downgrade-renewal-paid-early-credits-current-plan"
+  },
+  {
+   "id": "final-11",
+   "role": "phase 5 final record verifier",
+   "model": "opus",
+   "fingerprint": "wt-qwen-geo/src/lib/asaas/client.ts:findOrCreateCustomer-resolves-by-unverified-cpf-cnpj"
+  },
+  {
+   "id": "final-12",
+   "role": "phase 5 final record verifier",
+   "model": "opus",
+   "fingerprint": "wt-qwen-geo/src/lib/protecao-do-checkout.ts:global-bucket-when-origin-header-unset"
+  },
+  {
+   "id": "final-13",
+   "role": "phase 5 final record verifier",
+   "model": "opus",
+   "fingerprint": "wt-qwen-geo/src/lib/teste-gratis.ts:trial-eligibility-keyed-on-unverified-cpf-not-card"
+  },
+  {
+   "id": "final-14",
+   "role": "phase 5 final record verifier",
+   "model": "opus",
+   "fingerprint": "wt-seguranca/app/api/v1/billing/trocar-plano/route.ts:desfazer-no-asaas-com-valor-lido-antes-da-trava"
+  },
+  {
+   "id": "final-15",
+   "role": "phase 5 final record verifier",
+   "model": "opus",
+   "fingerprint": "wt-seguranca/app/api/v1/webhooks/nuvemshop/event-route:audit-for-body-store-id-before-hmac"
+  },
+  {
+   "id": "final-16",
+   "role": "phase 5 final record verifier",
+   "model": "opus",
+   "fingerprint": "wt-seguranca/lib/billing/permissoes-avancadas:estado-gravavel-pelo-admin-via-postgrest"
+  },
+  {
+   "id": "final-17",
+   "role": "phase 5 final record verifier",
+   "model": "opus",
+   "fingerprint": "wt-seguranca/lib/webhooks/negocio-da-venda.ts:atualizarNegocioDaVenda:no-terminal-or-event-order-guard"
+  },
+  {
+   "id": "final-18",
+   "role": "phase 5 final record verifier",
+   "model": "opus",
+   "fingerprint": "wt-seguranca/supabase/baseline.sql:emit_event:eventos-de-fato-aceitos-de-qualquer-membro"
+  },
+  {
+   "id": "final-19",
+   "role": "phase 5 final record verifier",
+   "model": "opus",
+   "fingerprint": "wt-seguranca/supabase/migrations/0563:fn-cota-do-plano-na-escrita:organization-id-fora-da-lista-de-colunas"
+  }
+ ],
+ "resume_note": "Os 8 caçadores pararam no limite de 5 h e foram retomados (SendMessage) com o mesmo contexto; retomada não conta como invocação nova. Os 3 caçadores da onda 2 também pararam no limite e foram retomados em 22/11.",
+ "critic_log": [
+  {
+   "id": "critico-onda1",
+   "missing_units_aceitas": 4,
+   "fora_de_escopo": 3,
+   "reassign_ids": 0,
+   "stop": false
+  },
+  {
+   "id": "critico-onda2",
+   "missing_units_aceitas": 2,
+   "fora_de_escopo": 0,
+   "reassign_ids": 0,
+   "stop": false,
+   "nota": "anuncios/meta|google [org] tratados pelo crítico como variante do candidato de cliques sem teto"
+  },
+  {
+   "id": "critico-onda3",
+   "missing_units_aceitas": 2,
+   "fora_de_escopo": 0,
+   "reassign_ids": 0,
+   "stop": false
+  },
+  {
+   "id": "critico-onda4",
+   "missing_units_aceitas": 1,
+   "stop": false,
+   "decisao_do_pai": "parada antecipada da cobertura: a unidade aceita ficou deferred (limite de uso de 5 h batido três vezes; o dono pediu para terminar as fases restantes). Sem crítico final limpo: a cobertura é declarada INCOMPLETA no relatório."
+  }
+ ],
+ "model_policy": "22/11: o dono pediu Opus em todas as etapas restantes (críticos, verificadores da fase 3 e da fase 5).",
+ "coverage_early_stop": true,
+ "fase5_mapa_extra": {
+  "final-03b": "ac444e3ed26405c53",
+  "final-13b": "a4debf80ad96cc0c8"
+ },
+ "phase5": {
+  "status": "complete",
+  "records_checked": 19,
+  "replacements_applied": [
+   "final-03 (material, re-verified by final-03b)",
+   "final-11 (non-material)",
+   "final-13 (re-verified by final-13b)"
+  ]
+ }
+}
