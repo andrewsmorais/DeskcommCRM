@@ -2,6 +2,8 @@
 
 Relatório em português simples. O detalhe técnico de cada achado está em `FINDINGS-DETAIL.md`, e o que ainda depende de teste no Asaas ou na instalação real está em `NEEDS-VALIDATION.md`.
 
+> **Atualização de 30/11/2026:** três dos itens "a validar" (leitor vendo o endereço secreto da Captação, permissões avançadas fora do Escala e cota de usuários furada ao mover vínculo de empresa) foram provados no banco, **confirmados e corrigidos** (migrations 0574 a 0576). Também entraram os três reforços opcionais (migrations 0571 a 0573). Ficam 7 itens que só o dono consegue testar.
+
 ## Em uma frase
 
 Foram achados **9 problemas reais, e os 9 já foram corrigidos e testados**. Outros **10 pontos não puderam ser confirmados aqui** e dependem de testar no Asaas ou numa instalação de verdade. **5 suspeitas foram descartadas** depois de conferidas.

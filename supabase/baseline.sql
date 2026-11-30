@@ -49006,6 +49006,95 @@ begin
   return new;
 end$$;
 
+-- ---- o endereço da Captação só para gerente (migration 0574) ----
+-- O endereço secreto da Captação só para quem administra a Captação (item a
+-- validar V6 da auditoria de segurança de 21/11/2026, confirmado no banco em
+-- 30/11/2026).
+--
+-- A tela de Webhooks e as rotas `/api/v1/webhook-sources` exigem gerente, mas a
+-- policy de leitura de `webhook_sources` só pedia ser membro da organização:
+-- um leitor, com a própria sessão, lia `path_token` pela API do banco. Para as
+-- fontes de loja sem segredo (a CartPanda, por exemplo), o endereço sozinho
+-- autoriza avisos de venda — o leitor passava a poder criar e mover negócios.
+--
+-- A leitura passa a exigir gerente (o mesmo papel da escrita e da tela). Quem
+-- lê com papel menor hoje é só o servidor (service role, MCP, captação),
+-- que ignora a RLS. Idempotente.
+
+drop policy if exists "webhook_sources_select" on public.webhook_sources;
+create policy "webhook_sources_select" on public.webhook_sources
+  for select using (
+    public.fn_is_platform_admin()
+    or ((organization_id in (select public.fn_user_org_ids()))
+        and public.fn_role_at_least(organization_id, 'manager'))
+  );
+
+-- ---- permissões avançadas só no plano que as inclui (migration 0575) ----
+-- "Permissões avançadas" (telefone oculto e interface por membro) só no plano
+-- que as inclui, também na escrita direta (item a validar V9 da auditoria de
+-- segurança de 21/11/2026, confirmado no banco em 30/11/2026).
+--
+-- As rotas `/api/v1/team/[user_id]/telefone` e `/interface` conferem o plano,
+-- mas o estado mora em `user_organizations.ocultar_telefone` e
+-- `.interface_settings`, que o admin da organização grava direto pela API do
+-- banco (a policy de UPDATE é de admin). Medido: num Essencial ativo, o admin
+-- ligou `ocultar_telefone` de um atendente e `fn_eu_oculto_telefone` passou a
+-- mascarar os telefones dele — um recurso do Escala sem pagar.
+--
+-- O gatilho só olha a escrita DIRETA da sessão (`current_user` authenticated
+-- ou anon: a função do gatilho NÃO é security definer, então dentro de uma
+-- função do servidor o `current_user` é o dono dela e nada muda). Só LIGAR
+-- é barrado: desligar e voltar a interface para o padrão continuam livres, e
+-- quem desce de plano não fica preso. Sem assinatura nenhuma (instalação sem
+-- cobrança), `fn_plano_alcanca` libera, como em todo o resto.
+--
+-- `fn_minha_org_alcanca_plano` existe porque `fn_plano_alcanca` é só da
+-- service role: a versão para a sessão responde só sobre organização de que
+-- quem pergunta é membro (para outra, `false`), e não vaza o plano de ninguém.
+-- Idempotente.
+
+create or replace function public.fn_minha_org_alcanca_plano(p_org uuid, p_minimo text)
+returns boolean language plpgsql stable security definer set search_path = public as $$
+begin
+  if not exists (
+    select 1 from public.user_organizations m
+     where m.organization_id = p_org and m.user_id = auth.uid() and m.revoked_at is null
+  ) then
+    return false;
+  end if;
+  return public.fn_plano_alcanca(p_org, p_minimo);
+end;
+$$;
+revoke execute on function public.fn_minha_org_alcanca_plano(uuid, text) from public, anon;
+grant execute on function public.fn_minha_org_alcanca_plano(uuid, text) to authenticated, service_role;
+
+create or replace function public.fn_permissoes_avancadas_pelo_plano()
+returns trigger language plpgsql set search_path = public, pg_temp as $$
+begin
+  if current_user not in ('authenticated', 'anon') then
+    return new;
+  end if;
+  if public.fn_is_platform_admin() then
+    return new;
+  end if;
+  if (coalesce(new.ocultar_telefone, false)
+        and (tg_op = 'INSERT' or not coalesce(old.ocultar_telefone, false)))
+     or (new.interface_settings is distinct from '{"preset":"completa"}'::jsonb
+        and (tg_op = 'INSERT' or new.interface_settings is distinct from old.interface_settings)) then
+    if not public.fn_minha_org_alcanca_plano(new.organization_id, 'escala') then
+      raise exception 'plano_sem_recurso:permissoes_avancadas' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.fn_permissoes_avancadas_pelo_plano() from public, anon;
+
+drop trigger if exists trg_permissoes_avancadas_pelo_plano on public.user_organizations;
+create trigger trg_permissoes_avancadas_pelo_plano
+  before insert or update of ocultar_telefone, interface_settings on public.user_organizations
+  for each row execute function public.fn_permissoes_avancadas_pelo_plano();
+
 
 
 -- ---- marcas do contato só pela rota; telefone do aviso só ao admin (migration 0556) ----
@@ -53128,6 +53217,52 @@ create trigger trg_cota_do_plano before insert or update of revoked_at, role on 
 drop trigger if exists trg_cota_do_plano on public.channel_sessions;
 create trigger trg_cota_do_plano before insert or update of archived_at, provider on public.channel_sessions
   for each row execute function public.fn_cota_do_plano_na_escrita();
+
+-- ---- linha contada no plano não muda de empresa pela sessão (migration 0576) ----
+-- Fica DEPOIS dos gatilhos da 0563: chatbot_flows e channel_sessions nascem tarde no arquivo.
+-- Linha contada no plano não muda de empresa pela sessão (item a validar V10
+-- da auditoria de segurança de 21/11/2026, confirmado no banco em 30/11/2026).
+--
+-- A 0563 barra, na escrita direta, o que passa do limite do plano: chatbots
+-- ligados, funis, agentes, pessoas da equipe e números de WhatsApp. Mas o
+-- gatilho dela olha só as colunas de estado, e `organization_id` não estava na
+-- lista. Medido: com um Essencial no limite de 2 usuários, o admin de duas
+-- organizações inseriu um vínculo na outra (sem plano, sem limite) e o MOVEU
+-- para o Essencial com um UPDATE de `organization_id` — 4 usuários ativos, com
+-- login funcionando.
+--
+-- Nenhuma tela move estas linhas de empresa. Para a escrita DIRETA da sessão
+-- (`current_user` authenticated ou anon — a função não é security definer,
+-- então dentro de uma função do servidor nada muda), trocar `organization_id`
+-- é recusado. O servidor segue livre. Idempotente.
+
+create or replace function public.fn_linha_nao_muda_de_empresa()
+returns trigger language plpgsql set search_path = public, pg_temp as $$
+begin
+  if current_user in ('authenticated', 'anon')
+     and new.organization_id is distinct from old.organization_id then
+    raise exception 'organizacao_imutavel' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.fn_linha_nao_muda_de_empresa() from public, anon;
+
+drop trigger if exists trg_linha_nao_muda_de_empresa on public.chatbot_flows;
+create trigger trg_linha_nao_muda_de_empresa before update of organization_id on public.chatbot_flows
+  for each row execute function public.fn_linha_nao_muda_de_empresa();
+drop trigger if exists trg_linha_nao_muda_de_empresa on public.crm_pipelines;
+create trigger trg_linha_nao_muda_de_empresa before update of organization_id on public.crm_pipelines
+  for each row execute function public.fn_linha_nao_muda_de_empresa();
+drop trigger if exists trg_linha_nao_muda_de_empresa on public.ai_agents;
+create trigger trg_linha_nao_muda_de_empresa before update of organization_id on public.ai_agents
+  for each row execute function public.fn_linha_nao_muda_de_empresa();
+drop trigger if exists trg_linha_nao_muda_de_empresa on public.user_organizations;
+create trigger trg_linha_nao_muda_de_empresa before update of organization_id on public.user_organizations
+  for each row execute function public.fn_linha_nao_muda_de_empresa();
+drop trigger if exists trg_linha_nao_muda_de_empresa on public.channel_sessions;
+create trigger trg_linha_nao_muda_de_empresa before update of organization_id on public.channel_sessions
+  for each row execute function public.fn_linha_nao_muda_de_empresa();
 
 -- ---- recuperação de carrinho e Pix das lojas no card do Essencial (migration 0565) ----
 update public.plans set

@@ -2,6 +2,8 @@
 
 Estes pontos têm um caminho claro no código, mas um fato que decide se a falha existe mora fora do repositório: o Asaas, a instalação real, o Supabase de produção ou o proxy. **Não têm gravidade atribuída**: ainda não são falhas confirmadas, e também não foram descartados.
 
+> **Atualização de 30/11/2026:** V6, V9 e V10 foram provados num banco de teste e **se confirmaram**. Os três já foram corrigidos (migrations 0574, 0575 e 0576, com o teste `tests/invariants/itens-validados-auditoria-21-11.test.ts`). Continuam pendentes os outros 7 (V1 a V5, V7 e V8), que dependem do Asaas Sandbox, do `.env` da página de vendas ou de uma instalação de teste.
+
 Regras para qualquer teste daqui:
 - **Asaas: só no Sandbox, nunca em produção.**
 - Conta, e-mail, cartão e CPF/CNPJ de teste. Nada de dado de cliente real.
