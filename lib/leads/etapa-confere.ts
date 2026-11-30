@@ -20,8 +20,9 @@
  *
  * `stage_changed_at` é carimbado pelo gatilho `trg_stamp_stage_changed_at`
  * quando `stage_id` muda, com o relógio do banco — o mesmo do `created_at` do
- * `event_log`. As rotas emitem o aviso DEPOIS do próprio UPDATE, então o aviso
- * verdadeiro nasce sempre depois do carimbo.
+ * `event_log` — e desde a 0573 a sessão não consegue gravá-lo à mão. As rotas
+ * emitem o aviso DEPOIS do próprio UPDATE, então o aviso verdadeiro nasce
+ * sempre depois do carimbo.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -31,13 +32,27 @@ export interface EtapaDoNegocio {
   stage_changed_at: string | null;
 }
 
+/**
+ * Folga da comparação "mudou depois do aviso".
+ *
+ * `stage_changed_at` é o relógio do INÍCIO da transação que moveu o card, e o
+ * aviso nasce numa chamada separada, depois de a rota gravar a atividade e reler
+ * o negócio (no lote, depois de N atividades). Se outra mão move o card para a
+ * etapa seguinte NESSA janela, o carimbo dela fica um pouco ANTES do aviso
+ * verdadeiro — e sem folga a conversão, o follow-up e a regra dessa etapa se
+ * perderiam (achado da revisão independente). Trinta segundos cobrem a janela
+ * com sobra; o aviso inventado, que a régua existe para recusar, descreve um
+ * negócio parado há mais tempo que isso.
+ */
+export const FOLGA_DA_CONFERENCIA_MS = 30_000;
+
 function mudouDepoisDoAviso(negocio: EtapaDoNegocio, avisoEm: string | null | undefined): boolean {
   const mudou = Date.parse(negocio.stage_changed_at ?? "");
   const aviso = Date.parse(avisoEm ?? "");
   // Sem uma das duas datas não há como provar que o negócio passou pela etapa
   // depois: a conferência fica com o que o banco diz agora.
   if (!Number.isFinite(mudou) || !Number.isFinite(aviso)) return false;
-  return mudou > aviso;
+  return mudou > aviso - FOLGA_DA_CONFERENCIA_MS;
 }
 
 /** O negócio ENTROU na etapa que o aviso diz? */

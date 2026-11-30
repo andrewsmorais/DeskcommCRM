@@ -61,6 +61,15 @@ describe("a régua (lib/leads/etapa-confere.ts)", () => {
     expect(entradaNaEtapaConfere(negocio(ETAPA_C, DEPOIS), ETAPA_B, AVISO_EM)).toBe(true);
   });
 
+  it("entrada: a etapa mudou SEGUNDOS antes do aviso (corrida entre duas mãos) → confere", () => {
+    // O carimbo é o início da transação que moveu o card; o aviso nasce depois.
+    // Se outra mão move para a etapa seguinte nessa janela, o carimbo dela fica
+    // um pouco antes do aviso verdadeiro (achado da revisão independente).
+    expect(entradaNaEtapaConfere(negocio(ETAPA_C, "2026-11-30T11:59:55.000Z"), ETAPA_B, AVISO_EM)).toBe(
+      true,
+    );
+  });
+
   it("entrada: sem a data do aviso ou do carimbo, vale só o que o banco diz agora", () => {
     expect(entradaNaEtapaConfere(negocio(ETAPA_C, DEPOIS), ETAPA_B, undefined)).toBe(false);
     expect(entradaNaEtapaConfere({ stage_id: ETAPA_C, stage_changed_at: null }, ETAPA_B, AVISO_EM)).toBe(

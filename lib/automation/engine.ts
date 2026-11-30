@@ -457,7 +457,13 @@ export async function runAutomationForEvent(
   // nenhum momento sustenta — o negócio está noutra etapa e não se mexeu desde
   // que o aviso nasceu — não roda regra nenhuma. O movimento rápido legítimo
   // passa (`lib/leads/etapa-confere.ts`).
-  if (row.event_type === "lead.stage_changed" && context.lead) {
+  if (row.event_type === "lead.stage_changed") {
+    // Sem o negócio no contexto (apagado, ou a leitura de `buildContext` falhou),
+    // não há como conferir: a regra não roda com base só no payload — o mesmo
+    // lado que os outros consumidores escolhem.
+    if (!context.lead) {
+      return { consumer_key: AUTOMATION_CONSUMER_KEY, status: "skipped", detail: "negocio_nao_lido" };
+    }
     const lead = context.lead as { stage_id?: unknown; stage_changed_at?: unknown };
     const destino = row.payload?.to_stage_id;
     const confere =

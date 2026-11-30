@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { AUTOMATION_CONSUMER_KEY, runAutomationForEvent } from "@/lib/automation/engine";
 import { registerAction } from "@/lib/automation/actions";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { GOV_LEAD, GOV_ORG, seedGov, sql, lastLine } from "./gov-helpers";
+import { GOV_LEAD, GOV_ORG, GOV_STAGE, seedGov, sql, lastLine } from "./gov-helpers";
 
 /**
  * Task 8 (spec webhooks/automação 2026-07-17) — engine do motor de regras.
@@ -141,9 +141,15 @@ function fakeAdminClient(): SupabaseClient {
   return { from: (table: string) => new FakeQuery(table) } as unknown as SupabaseClient;
 }
 
-function emitRealEvent(eventType: string, entityKind: string, entityId: string, org = GOV_ORG): string {
+function emitRealEvent(
+  eventType: string,
+  entityKind: string,
+  entityId: string,
+  org = GOV_ORG,
+  payload: Record<string, unknown> = {},
+): string {
   const out = sql(
-    `select public.emit_event(${sqlString(eventType)}, ${sqlString(entityKind)}, ${sqlString(entityId)}, '{}'::jsonb, '{}'::jsonb, ${sqlString(org)});`,
+    `select public.emit_event(${sqlString(eventType)}, ${sqlString(entityKind)}, ${sqlString(entityId)}, ${sqlString(JSON.stringify(payload))}::jsonb, '{}'::jsonb, ${sqlString(org)});`,
   );
   return lastLine(out);
 }
@@ -310,12 +316,18 @@ describe("runAutomationForEvent — motor de regras (Task 8)", () => {
     // foi o defeito que originou esta entrega inteira.
     const okBefore = fakeOkCalls;
     const antes = runsForRule(R5).length;
-    const eventId = emitRealEvent("lead.stage_changed", "crm_lead", GOV_LEAD);
+    // O aviso diz a etapa em que o negócio ESTÁ: desde o reforço da auditoria
+    // de 21/11 o motor confere a etapa gravada antes de rodar a regra, e um
+    // aviso sem `to_stage_id` não descreve mudança nenhuma.
+    const eventId = emitRealEvent("lead.stage_changed", "crm_lead", GOV_LEAD, GOV_ORG, {
+      to_stage_id: GOV_STAGE,
+    });
     const row = baseRow({
       id: eventId,
       event_type: "lead.stage_changed",
       entity_kind: "crm_lead",
       entity_id: GOV_LEAD,
+      payload: { to_stage_id: GOV_STAGE },
     });
 
     const result = await runAutomationForEvent(fakeAdminClient(), row);

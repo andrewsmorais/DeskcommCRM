@@ -239,6 +239,46 @@ describe("0572 · um aviso por entrada na etapa", () => {
     ).toBe("business_event_replayed");
   });
 
+  it("ir e voltar (A→B→A→B): cada entrada tem o seu aviso", () => {
+    sql(`update public.crm_leads set stage_id = '${ETAPA_B}' where id = '${LEAD}';`);
+    expect(
+      emitirComo(ATENDENTE, "lead.stage_changed", "crm_lead", LEAD, {
+        from_stage_id: ETAPA_A,
+        to_stage_id: ETAPA_B,
+      }),
+    ).toBe("ok");
+    sql(`update public.crm_leads set stage_id = '${ETAPA_A}' where id = '${LEAD}';`);
+    sql(`update public.crm_leads set stage_id = '${ETAPA_B}' where id = '${LEAD}';`);
+    expect(
+      emitirComo(ATENDENTE, "lead.stage_changed", "crm_lead", LEAD, {
+        from_stage_id: ETAPA_A,
+        to_stage_id: ETAPA_B,
+      }),
+    ).toBe("ok");
+  });
+
+  // 0573 — achado da revisão independente: a sessão gravava `stage_changed_at`
+  // no futuro e, daí em diante, a regra acima nunca mais recusava nada.
+  it("a sessão não move o carimbo da entrada na etapa (0573)", () => {
+    const antes = sql(`select stage_changed_at from public.crm_leads where id = '${LEAD}';`).trim();
+    sql(`
+      set role authenticated;
+      select set_config('request.jwt.claims', '{"sub":"${ATENDENTE}","role":"authenticated"}', false);
+      update public.crm_leads set stage_changed_at = '2099-01-01', title = 'carimbo-0573'
+       where id = '${LEAD}';
+    `);
+    // Controle positivo: a escrita da sessão PASSOU pela RLS (o título mudou);
+    // só o carimbo é que ficou como estava.
+    expect(sql(`select title from public.crm_leads where id = '${LEAD}';`).trim()).toBe("carimbo-0573");
+    expect(sql(`select stage_changed_at from public.crm_leads where id = '${LEAD}';`).trim()).toBe(antes);
+    expect(
+      emitirComo(ATENDENTE, "lead.stage_changed", "crm_lead", LEAD, {
+        from_stage_id: ETAPA_A,
+        to_stage_id: ETAPA_B,
+      }),
+    ).toBe("business_event_replayed");
+  });
+
   it("o servidor (service role) não passa por esta regra", () => {
     expect(
       emitirComo(null, "lead.stage_changed", "crm_lead", LEAD, { to_stage_id: ETAPA_A }),
