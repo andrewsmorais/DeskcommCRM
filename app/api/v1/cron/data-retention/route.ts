@@ -60,6 +60,7 @@ import {
   RETENCAO_AUDITORIA_DIAS_PISO,
   RETENCAO_CANDIDATOS_GOLDEN_DIAS_PADRAO,
   RETENCAO_CANDIDATOS_GOLDEN_DIAS_PISO,
+  RETENCAO_CLIENTE_DO_CLIQUE_DIAS_PADRAO,
   RETENCAO_AVISO_DE_CASO_DIAS_PADRAO,
   RETENCAO_AVISO_DE_CASO_DIAS_PISO,
   RETENCAO_CONVERSA_DO_CASO_DIAS_PADRAO,
@@ -151,6 +152,15 @@ export interface ResultadoDaRetencao {
   lotes_candidatos_do_golden: number;
   candidatos_do_golden_tem_resto: boolean;
   /**
+   * O IP e o navegador de clique que nunca virou contato (migration 0571,
+   * reforço da auditoria de 21/11/2026). Não apaga linha: tira só a chave
+   * `cliente` de `meta_ads_click_refs.query_raw` — por isso "limpos".
+   */
+  cliques_sem_contato_limpos: number;
+  lotes_cliques_sem_contato: number;
+  cliques_sem_contato_tem_resto: boolean;
+  retencao_cliente_do_clique_dias: number;
+  /**
    * A MÍDIA de mensagem vencida enfileirada para remoção (migration 0552,
    * issue #1534) — `vencidas + orfas` do `fn_enfileirar_midia_vencida`, a mesma
    * leitura do cron `media-retention`. Os dois crons chamam a MESMA função: a
@@ -197,7 +207,8 @@ export interface PodaDb {
       | "fn_expurgar_avisos_de_agendamento_vencidos"
       | "fn_expurgar_prospeccao_vencida"
       | "fn_expurgar_observacoes_do_jev"
-      | "fn_expurgar_candidatos_do_golden",
+      | "fn_expurgar_candidatos_do_golden"
+      | "fn_expurgar_cliente_de_cliques_sem_contato",
     args: { p_retencao_dias: number; p_limite: number },
   ): Promise<{ data: number | null; error: { message: string } | null }>;
   /**
@@ -242,7 +253,8 @@ async function drenar(
     | "fn_expurgar_avisos_de_agendamento_vencidos"
     | "fn_expurgar_prospeccao_vencida"
     | "fn_expurgar_observacoes_do_jev"
-    | "fn_expurgar_candidatos_do_golden",
+    | "fn_expurgar_candidatos_do_golden"
+    | "fn_expurgar_cliente_de_cliques_sem_contato",
   dias: number,
 ): Promise<{ apagadas: number; lotes: number; temResto: boolean }> {
   let apagadas = 0;
@@ -480,6 +492,16 @@ export async function podarHistorico(
   // do corpo da função —, então o que este laço decide é só QUANTO drenar por
   // rodada: lotes de 1000, teto de 20, parando no primeiro incompleto.
   const midiaDrenada = await drenarMidia(db);
+  // Décima terceira poda (migration 0571, reforço da auditoria de 21/11/2026): o
+  // IP e o navegador de clique que NUNCA virou contato. A anonimização (0569)
+  // só alcança clique com contato; este sem dono guardava o par para sempre.
+  // Sem knob de ambiente — o prazo é fixo (90) e o piso de 30 mora no CORPO da
+  // função, como nas irmãs. Não apaga a linha: a contagem de cliques fica.
+  const cliquesSemContato = await drenar(
+    db,
+    "fn_expurgar_cliente_de_cliques_sem_contato",
+    RETENCAO_CLIENTE_DO_CLIQUE_DIAS_PADRAO,
+  );
 
   return {
     jobs_apagados: jobs.apagadas,
@@ -520,6 +542,10 @@ export async function podarHistorico(
     midia_expurgada: midiaDrenada.expurgada,
     lotes_midia: midiaDrenada.lotes,
     midia_tem_resto: midiaDrenada.temResto,
+    cliques_sem_contato_limpos: cliquesSemContato.apagadas,
+    lotes_cliques_sem_contato: cliquesSemContato.lotes,
+    cliques_sem_contato_tem_resto: cliquesSemContato.temResto,
+    retencao_cliente_do_clique_dias: RETENCAO_CLIENTE_DO_CLIQUE_DIAS_PADRAO,
     retencao_fila_dias: fila.dias,
     retencao_auditoria_dias: auditoria.dias,
     retencao_espelho_dias: espelho.dias,
@@ -601,7 +627,10 @@ export function houveEfeito(resultado: ResultadoDaRetencao): boolean {
     // mutação, e uma rodada que só fez isso não pode ser indistinguível de uma
     // que não fez nada.
     resultado.midia_enfileirada > 0 ||
-    resultado.midia_expurgada > 0
+    resultado.midia_expurgada > 0 ||
+    // A décima terceira (0571): tirar o IP de um clique é mudar dado pessoal, e
+    // uma rodada que só fez isso não pode sumir da trilha.
+    resultado.cliques_sem_contato_limpos > 0
   );
 }
 

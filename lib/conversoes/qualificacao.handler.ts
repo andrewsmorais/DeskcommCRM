@@ -21,6 +21,7 @@
 import { z } from "zod";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { entradaNaEtapaConfere, lerEtapaDoNegocio } from "@/lib/leads/etapa-confere";
 import type { NomeDoEvento } from "@/lib/plataformas-de-anuncio/types";
 import { processarConversao } from "./envio.handler";
 import { lerRegistro } from "./registro-de-envio";
@@ -102,6 +103,16 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       .maybeSingle();
     if (erroEtapa) throw erroEtapa;
     if (!etapa) return ignorar("etapa_invalida");
+
+    // O payload é PISTA; o negócio gravado é a VERDADE (reforço da auditoria de
+    // 21/11/2026). Um aviso que nenhum momento sustenta — o negócio está noutra
+    // etapa e não se mexeu desde que o aviso nasceu — não vira conversão no
+    // Google. O movimento rápido legítimo (A→B→C antes do dreno) passa: a etapa
+    // mudou DEPOIS do aviso. Ver `lib/leads/etapa-confere.ts`.
+    const negocio = await lerEtapaDoNegocio(admin, row.organization_id, row.entity_id);
+    if (!negocio) return ignorar("lead_inexistente");
+    if (!entradaNaEtapaConfere(negocio, etapaId.data, row.created_at))
+      return ignorar("negocio_fora_da_etapa");
 
     if (regra.channel !== "todos") {
       const canal = await canalDoLead(admin, row.organization_id, row.entity_id);

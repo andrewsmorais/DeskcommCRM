@@ -14,6 +14,7 @@ import {
   RETENCAO_AUDITORIA_DIAS_PISO,
   RETENCAO_CANDIDATOS_GOLDEN_DIAS_PADRAO,
   RETENCAO_CANDIDATOS_GOLDEN_DIAS_PISO,
+  RETENCAO_CLIENTE_DO_CLIQUE_DIAS_PADRAO,
   RETENCAO_AVISO_DE_CASO_DIAS_PADRAO,
   RETENCAO_CONVERSA_DO_CASO_DIAS_PADRAO,
   RETENCAO_ESPELHO_AGENDA_DIAS_PADRAO,
@@ -448,6 +449,11 @@ describe("houveEfeito — as duas direções", () => {
     lotes_midia: 0,
     midia_tem_resto: false,
     retencao_midia_dias: RETENCAO_MIDIA_DIAS_PISO,
+    // Décima terceira poda (migration 0571): o IP do clique que nunca virou contato.
+    cliques_sem_contato_limpos: 0,
+    lotes_cliques_sem_contato: 0,
+    cliques_sem_contato_tem_resto: false,
+    retencao_cliente_do_clique_dias: RETENCAO_CLIENTE_DO_CLIQUE_DIAS_PADRAO,
     avisos: [] as string[],
   };
 
@@ -524,6 +530,12 @@ describe("houveEfeito — as duas direções", () => {
     // parar de auditar —, e um efeito novo que não entra em `houveEfeito` é
     // exatamente o silêncio que ela proíbe.
     expect(houveEfeito({ ...base, espelho_apagado: 1 })).toBe(true);
+  });
+
+  it("...e tirou o IP de clique sem contato → TAMBÉM audita (migration 0571)", () => {
+    // Tirar o IP de um clique é mudar dado pessoal. Uma rodada que só fez isso
+    // e não entrasse em `houveEfeito` sumiria da trilha.
+    expect(houveEfeito({ ...base, cliques_sem_contato_limpos: 1 })).toBe(true);
   });
 });
 

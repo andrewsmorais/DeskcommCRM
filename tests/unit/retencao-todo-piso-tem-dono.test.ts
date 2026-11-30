@@ -69,6 +69,9 @@ const DONO_NO_SQL: Record<string, string> = {
   OBSERVACOES_DO_JEV: "fn_expurgar_observacoes_do_jev",
   // migration 0428 — os candidatos ao golden set (issue #1695).
   CANDIDATOS_GOLDEN: "fn_expurgar_candidatos_do_golden",
+  // migration 0571 — o IP do clique que nunca virou contato (reforço da
+  // auditoria de 21/11/2026). Entra no MESMO commit da migration.
+  CLIENTE_DO_CLIQUE: "fn_expurgar_cliente_de_cliques_sem_contato",
 };
 
 /**

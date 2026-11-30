@@ -26,6 +26,7 @@ import { acessoPeloPlanoDaOrganizacao, recursoNegadoAoMotor } from "@/lib/billin
 import { regraUsaAutomacaoAvancada } from "@/lib/billing/automacao-do-plano";
 import { logger } from "@/lib/logger";
 import { horasDoIntervaloNaConfig } from "@/lib/automation/limite-por-contato";
+import { entradaNaEtapaConfere } from "@/lib/leads/etapa-confere";
 
 export const AUTOMATION_CONSUMER_KEY = "automation-rules";
 
@@ -447,6 +448,32 @@ export async function runAutomationForEvent(
   }
 
   const context = await buildContext(admin, row);
+
+  // ═══ O AVISO DE ETAPA É PISTA; O NEGÓCIO GRAVADO É A VERDADE ═══
+  //
+  // Reforço da auditoria de segurança de 21/11/2026. Uma regra de "mudou de
+  // etapa" manda mensagem ao cliente, chama webhook de fora e move o card. O
+  // negócio já está no contexto (lido do banco em `buildContext`): um aviso que
+  // nenhum momento sustenta — o negócio está noutra etapa e não se mexeu desde
+  // que o aviso nasceu — não roda regra nenhuma. O movimento rápido legítimo
+  // passa (`lib/leads/etapa-confere.ts`).
+  if (row.event_type === "lead.stage_changed" && context.lead) {
+    const lead = context.lead as { stage_id?: unknown; stage_changed_at?: unknown };
+    const destino = row.payload?.to_stage_id;
+    const confere =
+      typeof destino === "string" &&
+      entradaNaEtapaConfere(
+        {
+          stage_id: typeof lead.stage_id === "string" ? lead.stage_id : null,
+          stage_changed_at: typeof lead.stage_changed_at === "string" ? lead.stage_changed_at : null,
+        },
+        destino,
+        row.created_at,
+      );
+    if (!confere) {
+      return { consumer_key: AUTOMATION_CONSUMER_KEY, status: "skipped", detail: "negocio_fora_da_etapa" };
+    }
+  }
 
   // Limite por contato: a pergunta ao banco é feita UMA vez por regra, antes do
   // filtro (que é síncrono). Sem contato resolvível a regra segue (fail-open).

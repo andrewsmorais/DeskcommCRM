@@ -31,6 +31,9 @@ function fakeAdmin(t: {
   locale?: string;
   erroNaEtapa?: boolean;
   erroNoInsert?: boolean;
+  /** A etapa gravada do negócio (padrão: a do aviso) e quando ela mudou. */
+  etapaGravada?: string;
+  mudouEm?: string;
 }) {
   return {
     from(tabela: string) {
@@ -49,7 +52,12 @@ function fakeAdmin(t: {
                 ? { name: "Pedido confirmado", avisar_na_central: t.avisar }
                 : tabela === "organizations"
                   ? { locale: t.locale ?? "es" }
-                  : null,
+                  : tabela === "crm_leads"
+                    ? {
+                        stage_id: t.etapaGravada ?? ETAPA,
+                        stage_changed_at: t.mudouEm ?? new Date(Date.now() - 60_000).toISOString(),
+                      }
+                    : null,
             error: null,
           };
         },
@@ -153,6 +161,31 @@ describe("aviso na Central ao entrar numa etapa marcada", () => {
     const gravacao = await avisoDeEtapaHandler.handle(evento({ to_stage_id: ETAPA }));
     expect(gravacao.status).toBe("error");
     expect(gravacao.detail).toContain("aviso não entrou na Central");
+  });
+});
+
+describe("o aviso é pista; o negócio gravado é a verdade (reforço da auditoria de 21/11)", () => {
+  it("negócio noutra etapa, parado desde antes do aviso: ninguém é chamado", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(
+      fakeAdmin({ avisar: true, etapaGravada: "outra-etapa" }) as never,
+    );
+    const r = await avisoDeEtapaHandler.handle(evento({ from_stage_id: "x", to_stage_id: ETAPA }));
+    expect(r).toMatchObject({ status: "skipped", detail: "negocio_fora_da_etapa" });
+    expect(inseridos).toHaveLength(0);
+    expect(filtros).toContainEqual(["crm_leads", "organization_id", ORG]);
+  });
+
+  it("negócio que já seguiu para outra etapa DEPOIS do aviso: o aviso era verdade, abre", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(
+      fakeAdmin({
+        avisar: true,
+        etapaGravada: "outra-etapa",
+        mudouEm: new Date(Date.now() + 60_000).toISOString(),
+      }) as never,
+    );
+    const r = await avisoDeEtapaHandler.handle(evento({ from_stage_id: "x", to_stage_id: ETAPA }));
+    expect(r.status).toBe("ok");
+    expect(inseridos).toHaveLength(1);
   });
 });
 

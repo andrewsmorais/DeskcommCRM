@@ -62,6 +62,7 @@ import { EVENTO_DE_ETAPA } from "./gatilho-etapa";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
+import { lerEtapaDoNegocio, saidaDaEtapaConfere, type EtapaDoNegocio } from "@/lib/leads/etapa-confere";
 import { triggerConfigSchema } from "./api-schemas";
 import type { EnrollmentPatch } from "./engine";
 import type { EnrollmentStatus } from "./node-handlers";
@@ -122,6 +123,13 @@ export interface SaidaDaEtapaDb {
   carregaPointersDaEtapa(orgId: string, stageId: string): Promise<PointerDaSaida[]>;
   /** `contact_id` do negócio — `null` quando o negócio não tem contato. */
   carregaContatoDoNegocio(orgId: string, leadId: string): Promise<string | null>;
+  /**
+   * A etapa GRAVADA do negócio, para conferir o aviso (reforço da auditoria de
+   * 21/11/2026, `lib/leads/etapa-confere.ts`). `null` = negócio inexistente.
+   * O adapter de produção sempre a implementa; um dublê de teste que não a
+   * declara mede só a regra de cancelamento, como antes.
+   */
+  carregaEtapaDoNegocio?(orgId: string, leadId: string): Promise<EtapaDoNegocio | null>;
   /** Inscrições dos pointers armados, para este contato, ainda nos status que morrem. */
   carregaInscricoesVivas(
     orgId: string,
@@ -159,6 +167,11 @@ export interface SaidaDaEtapaSummary {
    * é indistinguível de "não havia o que cancelar".
    */
   proprio_ator: number;
+  /**
+   * O aviso diz que o negócio saiu da etapa, e o negócio gravado continua nela
+   * sem ter se mexido desde então: nada é cancelado. Contado, nunca calado.
+   */
+  fora_da_etapa: number;
 }
 
 export interface SaidaDaEtapaDeps {
@@ -179,6 +192,7 @@ function vazio(): SaidaDaEtapaSummary {
     ja_encerradas: 0,
     sem_contato: 0,
     proprio_ator: 0,
+    fora_da_etapa: 0,
   };
 }
 
@@ -219,6 +233,18 @@ export async function aplicaSaidaDaEtapa(
   // A esmagadora maioria das mudanças de etapa não tem fluxo armado na origem:
   // sai ANTES de consultar o negócio.
   if (armados.length === 0) return summary;
+
+  // O aviso é PISTA; o negócio gravado é a VERDADE. Um "saiu da etapa" que o
+  // banco desmente — o negócio continua nela e não se mexeu desde que o aviso
+  // nasceu — não cancela o follow-up de ninguém. Sair e voltar antes do dreno
+  // passa: a etapa mudou DEPOIS do aviso (`lib/leads/etapa-confere.ts`).
+  if (deps.db.carregaEtapaDoNegocio) {
+    const negocio = await deps.db.carregaEtapaDoNegocio(row.organization_id, negocioId);
+    if (!negocio || !saidaDaEtapaConfere(negocio, etapaDeOrigem, row.created_at)) {
+      summary.fora_da_etapa = 1;
+      return summary;
+    }
+  }
 
   const contatoId = await deps.db.carregaContatoDoNegocio(row.organization_id, negocioId);
   if (!contatoId) {
@@ -322,6 +348,10 @@ export function createSupabaseSaidaDaEtapaDb(admin: SupabaseClient): SaidaDaEtap
         .maybeSingle();
       if (error) throw new Error(error.message);
       return data?.contact_id ?? null;
+    },
+
+    async carregaEtapaDoNegocio(orgId, leadId) {
+      return lerEtapaDoNegocio(admin, orgId, leadId);
     },
 
     async carregaInscricoesVivas(orgId, contatoId, pointerIds) {

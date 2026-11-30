@@ -294,6 +294,30 @@ export const RETENCAO_MIDIA_DIAS_PADRAO = 365;
  */
 export const RETENCAO_MIDIA_DIAS_PISO = 30;
 
+/**
+ * 90 dias para o IP e o navegador de um clique que NUNCA virou contato
+ * (`meta_ads_click_refs.query_raw.cliente` com `contact_id` vazio, migration
+ * 0571 — reforço da auditoria de segurança de 21/11/2026).
+ *
+ * A 0567 guarda os dois porque o Pinterest os pede na conversão, e a 0569 os
+ * tira quando o contato é anonimizado. Faltava o clique que nunca casou: quem
+ * clicou e não mandou mensagem não tem contato, então nenhuma anonimização o
+ * alcança, e o par ficava guardado para sempre. O clique casa quando a primeira
+ * mensagem chega com o ref — em minutos, quase sempre. Depois de três meses sem
+ * casar, ele não vai mais virar conversão; o IP só servia a isso.
+ *
+ * Não apaga a LINHA: a contagem de cliques por link rastreável e a campanha
+ * (`utm`) continuam. Sai só a chave `cliente`.
+ *
+ * Quem aplica é `fn_expurgar_cliente_de_cliques_sem_contato`, em lotes pelo
+ * cron `data-retention`, com o piso no CORPO da função, como as irmãs. Não há
+ * knob de ambiente: o prazo é fixo, e o piso protege só um caso — alguém
+ * passando 1 por `psql` e apagando o IP de um clique que ainda podia casar.
+ */
+export const RETENCAO_CLIENTE_DO_CLIQUE_DIAS_PADRAO = 90;
+/** Piso de 30 dias: a janela de atribuição de clique mais longa das plataformas. */
+export const RETENCAO_CLIENTE_DO_CLIQUE_DIAS_PISO = 30;
+
 export interface RetencaoInterpretada {
   /** Dias a pedir ao banco. Nunca abaixo do piso, nunca `NaN`. */
   readonly dias: number;

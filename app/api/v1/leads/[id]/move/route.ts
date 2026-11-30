@@ -316,23 +316,30 @@ export async function POST(
   const finalLead = fresh ?? lead;
 
   // Emit domain event (fire-and-forget; trigger NEVER does HTTP — workers do).
-  await supabase
-    .rpc("emit_event", {
-      p_event_type: "lead.stage_changed",
-      p_entity_kind: "crm_lead",
-      p_entity_id: leadId,
-      p_payload: {
-        from_stage_id: lead.stage_id,
-        to_stage_id: input.stage_id,
-        position_in_stage: input.position_in_stage,
-        status: finalLead.status,
-      },
-      p_metadata: { request_id: requestId, actor_user_id: user.id },
-      p_organization_id: lead.organization_id,
-    })
-    .then(({ error }) => {
-      if (error) console.error("[lead.move] emit_event failed", error.message);
-    });
+  //
+  // Só quando a ETAPA mudou. Reordenar o card dentro da mesma coluna não é
+  // mudança de etapa, e o aviso rearmava follow-up de etapa e regras de
+  // automação de "mudou de etapa". Desde a 0572 o banco também recusa o
+  // segundo aviso da mesma entrada (`business_event_replayed`).
+  if (!mesmaEtapa) {
+    await supabase
+      .rpc("emit_event", {
+        p_event_type: "lead.stage_changed",
+        p_entity_kind: "crm_lead",
+        p_entity_id: leadId,
+        p_payload: {
+          from_stage_id: lead.stage_id,
+          to_stage_id: input.stage_id,
+          position_in_stage: input.position_in_stage,
+          status: finalLead.status,
+        },
+        p_metadata: { request_id: requestId, actor_user_id: user.id },
+        p_organization_id: lead.organization_id,
+      })
+      .then(({ error }) => {
+        if (error) console.error("[lead.move] emit_event failed", error.message);
+      });
+  }
 
   await audit({
     action: "lead.moved",

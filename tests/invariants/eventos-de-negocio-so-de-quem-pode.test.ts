@@ -203,3 +203,45 @@ describe("0570 · eventos de negócio só de quem pode", () => {
     ).toBe("ok");
   });
 });
+
+/**
+ * 0572 — um aviso de mudança de etapa por ENTRADA na etapa (reforço da
+ * auditoria de 21/11/2026). Depois da 0570 o atendente só emitia
+ * `lead.stage_changed` para a etapa gravada, mas podia repeti-lo quantas vezes
+ * quisesse: cada cópia rearmava follow-up, automação e webhook de saída.
+ *
+ * Roda depois do bloco da 0570 (mesmo arquivo, em ordem): o LEAD está na etapa
+ * B, e o aviso dessa entrada já foi emitido pela sessão do atendente.
+ */
+describe("0572 · um aviso por entrada na etapa", () => {
+  it("o mesmo aviso de novo, sem o negócio ter mudado de etapa, é recusado", () => {
+    expect(
+      emitirComo(ATENDENTE, "lead.stage_changed", "crm_lead", LEAD, {
+        from_stage_id: ETAPA_A,
+        to_stage_id: ETAPA_B,
+      }),
+    ).toBe("business_event_replayed");
+  });
+
+  it("voltar o card para a etapa é uma entrada NOVA: o aviso dela passa, uma vez", () => {
+    sql(`update public.crm_leads set stage_id = '${ETAPA_A}' where id = '${LEAD}';`);
+    expect(
+      emitirComo(ATENDENTE, "lead.stage_changed", "crm_lead", LEAD, {
+        from_stage_id: ETAPA_B,
+        to_stage_id: ETAPA_A,
+      }),
+    ).toBe("ok");
+    expect(
+      emitirComo(ATENDENTE, "lead.stage_changed", "crm_lead", LEAD, {
+        from_stage_id: ETAPA_B,
+        to_stage_id: ETAPA_A,
+      }),
+    ).toBe("business_event_replayed");
+  });
+
+  it("o servidor (service role) não passa por esta regra", () => {
+    expect(
+      emitirComo(null, "lead.stage_changed", "crm_lead", LEAD, { to_stage_id: ETAPA_A }),
+    ).toBe("ok");
+  });
+});
