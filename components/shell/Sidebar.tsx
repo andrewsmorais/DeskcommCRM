@@ -12,7 +12,7 @@ import { ContadorDeCasos } from "@/components/shell/ContadorDeCasos";
 import { ContadorDaFila } from "@/components/shell/ContadorDaFila";
 import { VersionFooter } from "@/components/shell/VersionFooter";
 import { LogotipoDoProduto, SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
-import { marcaEhADoProduto } from "@/lib/branding";
+import { DEFAULT_APP_NAME, marcaEhADoProduto } from "@/lib/branding";
 import { useMarcaDaInstalacao } from "@/lib/branding/contexto";
 import { GRUPO_NO_RODAPE, sidebarGroups } from "@/lib/navigation/registry";
 
@@ -123,8 +123,14 @@ export function SidebarContent({
         : brand.logoDarkUrl;
   // Só quando NINGUÉM — nem a instalação, nem a organização — pôs marca própria:
   // é a condição de `lib/branding.ts`, avaliada sobre o que a barra vai mostrar.
+  //
+  // O nome sozinho não basta: com o nome padrão e um logo ENVIADO pela tela, o
+  // logo enviado é que vale — antes o `nome === "ChatAI Online" ||` ignorava o
+  // upload. `/logo.png` é o próprio logo do ChatAI Online (`APP_LOGO_URL` de
+  // instalação nossa), e com ele o desenho do produto continua.
   const marcaDoProduto =
-    nome === "ChatAI Online" || marcaEhADoProduto({ name: nome, logoUrl: logo ?? null });
+    marcaEhADoProduto({ name: nome, logoUrl: logo ?? null }) ||
+    (nome === DEFAULT_APP_NAME && (!logo || logo === "/logo.png"));
 
   return (
     <div className="flow-sidebar flex min-h-0 flex-1 flex-col">

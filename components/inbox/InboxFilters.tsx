@@ -331,8 +331,13 @@ export function InboxFilters({ value, onChange }: Props) {
   return (
     <div className="border-b border-border bg-background">
       <div className="space-y-2 px-3 pt-3 pb-2">
-        <div className="flex items-center gap-2">
-          <div className="relative min-w-0 flex-1">
+        {/* `flex-wrap` + largura mínima da busca: com os três filtros ao lado
+            (Não lidos, Grupos, Ocultas) a coluna da lista não comporta tudo numa
+            linha, e a busca encolhia a quase zero e transbordava POR CIMA do
+            "Não lidos" — o clique caía na busca (medido no e2e, 01/12/2026).
+            Agora os filtros descem para a linha de baixo quando não cabem. */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[12rem] flex-1">
             <MagnifyingGlass
               size={15}
               weight="regular"
