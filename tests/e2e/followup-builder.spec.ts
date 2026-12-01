@@ -28,6 +28,8 @@ interface Creds {
   password: string;
   users: Record<string, { email: string }>;
   admin_totp?: { factor_id: string; secret: string };
+  /** O `e2e-dono` (super-admin), que o seed também grava. */
+  dono_totp?: { factor_id: string; secret: string };
   followup_agent_fixtures?: { credential_id: string; channel_session_id: string };
 }
 
@@ -898,7 +900,10 @@ test.describe("followup flow selector no editor do agente (Task 7.2)", () => {
       creds.followup_agent_fixtures,
       "seed-e2e-followup-agent.ts deve gravar followup_agent_fixtures",
     ).toBeTruthy();
-    await loginWithTotp(page, creds.users.admin!.email, creds.admin_totp!.secret);
+    // No ChatAI Online provedor, modelo e chave da IA são configuração técnica
+    // que só o super-admin da plataforma vê e grava (lib/ai/agents/config-tecnica.ts).
+    // O `e2e-dono` é esse super-admin e também `admin` da organização de teste.
+    await loginWithTotp(page, creds.users.dono!.email, creds.dono_totp!.secret);
 
     // --- 1. publica um fluxo mínimo trigger→end via API ---
     const stamp = Date.now();

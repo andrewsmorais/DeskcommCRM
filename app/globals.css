@@ -39,8 +39,10 @@
 
   /* Text (light) */
   --color-text: #0f172a;
-  --color-text-muted: #64748b;
-  --color-text-subtle: #64748b;
+  /* #64748b ficava a 4,2:1 sobre o fundo #eef1f6 (axe, WCAG AA pede 4,5:1).
+     #5e6b80 é o mesmo cinza-azulado, um passo mais escuro: 4,77:1. */
+  --color-text-muted: #5e6b80;
+  --color-text-subtle: #5e6b80;
 
   /* Borders (light) */
   --color-border: #e9edf4;
@@ -263,8 +265,10 @@
   --color-surface-elevated: #f6f8fc;
   --color-overlay: rgba(15, 23, 42, 0.42);
   --color-text: #0f172a;
-  --color-text-muted: #64748b;
-  --color-text-subtle: #64748b;
+  /* #64748b ficava a 4,2:1 sobre o fundo #eef1f6 (axe, WCAG AA pede 4,5:1).
+     #5e6b80 é o mesmo cinza-azulado, um passo mais escuro: 4,77:1. */
+  --color-text-muted: #5e6b80;
+  --color-text-subtle: #5e6b80;
   --color-border: #e9edf4;
   --color-border-strong: #cbd5e1;
   --color-accent: var(--color-accent-600);

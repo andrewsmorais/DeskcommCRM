@@ -37,6 +37,8 @@ interface Creds {
   password: string;
   users: Record<string, { email: string }>;
   admin_totp?: { factor_id: string; secret: string };
+  /** O `e2e-dono` (super-admin), que o seed também grava. */
+  dono_totp?: { factor_id: string; secret: string };
 }
 
 function loadCreds(): Creds {
@@ -298,11 +300,14 @@ const CENARIOS = [
  * pensa é do dono.
  */
 async function login(page: Page): Promise<void> {
-  const secret = creds.admin_totp?.secret;
-  expect(secret, "o seed precisa gravar admin_totp em .e2e-creds.json").toBeTruthy();
+  // No ChatAI Online provedor, modelo e chave da IA são configuração técnica
+  // que só o super-admin da plataforma vê e grava (lib/ai/agents/config-tecnica.ts).
+  // O `e2e-dono` é esse super-admin e também `admin` da organização de teste.
+  const secret = creds.dono_totp?.secret;
+  expect(secret, "o seed precisa gravar dono_totp em .e2e-creds.json").toBeTruthy();
 
   await page.goto(`${APP_URL}/login`);
-  await page.locator("#email").fill(creds.users.admin!.email);
+  await page.locator("#email").fill(creds.users.dono!.email);
   await page.locator("#password").fill(creds.password);
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await page.waitForURL(/\/login\/mfa/);

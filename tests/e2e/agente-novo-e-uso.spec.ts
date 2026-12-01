@@ -27,7 +27,7 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-import { loginComoAdmin, lerCreds, type CredsE2E } from "./helpers/login-admin";
+import { loginComoDono, lerCreds, type CredsE2E } from "./helpers/login-admin";
 
 const EVIDENCIA = path.join(process.cwd(), "evidence", "ia-360-w1");
 
@@ -42,7 +42,9 @@ test.describe.configure({ timeout: 240_000 });
 
 test.beforeEach(async ({ page }) => {
   fs.mkdirSync(EVIDENCIA, { recursive: true });
-  creds = await loginComoAdmin(page, creds);
+  // Provedor, modelo e chave da IA só aparecem para o super-admin no ChatAI Online
+  // (lib/ai/agents/config-tecnica.ts); o `e2e-dono` é ele e é admin da organização.
+  creds = await loginComoDono(page, creds);
 });
 
 test.describe("Criar um agente pela tela", () => {

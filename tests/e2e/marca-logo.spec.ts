@@ -627,7 +627,7 @@ async function provarTamanhosNaFachada(browser: Browser): Promise<void> {
       });
       try {
         await contexto.addInitScript(
-          (valor) => localStorage.setItem("deskcomm-theme", valor),
+          (valor) => localStorage.setItem("ChatAI Online-theme", valor),
           tema,
         );
         const pagina = await contexto.newPage();

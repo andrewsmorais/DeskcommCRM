@@ -26,7 +26,12 @@ export function LogotipoDoProduto({ nome, className, decorativo = false }: Props
         aria-hidden={decorativo}
         className="shrink-0 object-contain h-full w-auto rounded-xl"
       />
-      <span className="font-bold text-[22px] tracking-tight leading-none text-foreground">
+      {/* `translate="no"`: nome próprio — nem a interface em espanhol nem o
+          tradutor do navegador podem virar "Online" em outra palavra. */}
+      <span
+        translate="no"
+        className="font-bold text-[22px] tracking-tight leading-none text-foreground"
+      >
         Chat<span className="text-[#6D28D9]">AI</span> <span className="font-medium text-muted-foreground">Online</span>
       </span>
     </div>

@@ -99,7 +99,11 @@ export default async function Page() {
   const grupos = ORDEM.map((g) => ({
     ...g,
     linhas: linhas.filter((l) => l.definicao.grupo === g.grupo),
-  })).filter((g) => g.linhas.length > 0);
+    // Grupo com PONTEIRO fica mesmo sem chave aqui. No ChatAI Online o
+    // `SUPPORT_EMAIL` foi para "Ajuda e suporte", e o grupo E-mail ficou sem
+    // linha nenhuma: o filtro antigo o tirava da tela e, com ele, o caminho para
+    // `/admin/email` — justamente o que falta em toda instalação nova.
+  })).filter((g) => g.linhas.length > 0 || g.ponteiro !== undefined);
 
   return (
     <div className="space-y-6">

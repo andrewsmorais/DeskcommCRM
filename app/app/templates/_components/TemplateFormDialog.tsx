@@ -381,7 +381,10 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      {/* Com os campos do ChatAI Online o formulário passa da altura de uma
+          tela de notebook (720px), e o botão "Criar" ficava fora da tela, sem
+          rolagem para alcançá-lo. Mesmo padrão dos outros diálogos longos. */}
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{isEdit ? t("Editar resposta rápida") : t("Nova resposta rápida")}</DialogTitle>
           <DialogDescription>

@@ -372,7 +372,7 @@ test.describe("ciclo de vida do convite (ponta a ponta + adversarial)", () => {
     await page.goto(`/signup?invite=${encodeURIComponent(valid)}`);
     await expect(page.getByLabel("Nome da empresa")).toHaveCount(0);
     await expect(page.getByLabel("Seu nome")).toBeVisible();
-    const email = page.getByLabel("Email");
+    const email = page.getByLabel(/^E-?mail$/i);
     await expect(email).toHaveValue(inv.invitee_email);
     await expect(email).toHaveAttribute("readonly", /.*/);
   });

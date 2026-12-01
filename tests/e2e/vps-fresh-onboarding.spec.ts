@@ -378,7 +378,10 @@ test.describe("J1 — onboarding do dono numa instalação fresca", () => {
     const aviso = page.getByRole("status").filter({ hasText: /rascunho/i });
     await expect(aviso).toBeVisible();
     await expect(aviso).toContainText(/ainda não foi para o ar/i);
-    await expect(aviso).toContainText(/não responde mensagem/i);
+    // O ChatAI Online troca a frase por uma instrução com os dois caminhos
+    // ("Configure e salve uma versão antes de testar." + Treinar / Conectar
+    // WhatsApp). O que o caso cobra é a explicação, não a redação.
+    await expect(aviso).toContainText(/não responde mensagem|salve uma versão antes de testar/i);
     await snap(page, "j1.24-testar-rascunho");
 
     await page.getByRole("button", { name: /^continuar$/i }).click();

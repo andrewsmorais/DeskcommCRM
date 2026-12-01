@@ -85,6 +85,7 @@ const TELAS = ["/app/inbox", "/app/kanban", "/app/contacts", "/app/metrics", "/a
  */
 const DADO_DO_TENANT = new Set([
   "Entregue", // crm_stages.name, do seed de e2e
+  "Pós-venda", // crm_stages.name, do seed de e2e (o Desempenho do ChatAI Online lista as etapas)
 ]);
 
 const CHAVES_QUE_MUDAM = new Set(
@@ -130,6 +131,9 @@ async function textosVisiveis(page: Page): Promise<string[]> {
       const estilo = getComputedStyle(pai);
       if (estilo.display === "none" || estilo.visibility === "hidden") continue;
       if (pai.closest("script,style,noscript")) continue;
+      // `translate="no"` é o contrato do HTML para "não traduza isto": o nome
+      // da marca ("ChatAI Online") é nome próprio, não texto de interface.
+      if (pai.closest('[translate="no"]')) continue;
       saida.push(texto);
     }
     return saida;

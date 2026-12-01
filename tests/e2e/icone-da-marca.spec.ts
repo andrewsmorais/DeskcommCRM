@@ -31,11 +31,14 @@ test.describe("o ícone e o título carregam a marca da instalação", () => {
   test("o manifest oferece ícones reais de aplicativo antes do login", async ({ page }) => {
     await page.goto("/login");
     const manifest = await (await page.request.get("/manifest.webmanifest")).json();
-    expect(manifest.icons.map((icone: { sizes: string }) => icone.sizes)).toEqual([
-      "192x192",
-      "512x512",
-    ]);
-    for (const [indice, lado] of [192, 512].entries()) {
+    // O ChatAI Online acrescentou o ícone "maskable" (Android recorta o ícone
+    // em círculo ou gota; sem ele o símbolo era cortado). Ele vem por último.
+    expect(
+      manifest.icons.map((icone: { sizes: string; purpose?: string }) =>
+        icone.purpose ? `${icone.sizes} ${icone.purpose}` : icone.sizes,
+      ),
+    ).toEqual(["192x192", "512x512", "512x512 maskable"]);
+    for (const [indice, lado] of [192, 512, 512].entries()) {
       const resposta = await page.request.get(manifest.icons[indice].src, { maxRedirects: 0 });
       expect(resposta.status()).toBe(200);
       expect(resposta.headers()["content-type"]).toMatch(/^image\/png/);

@@ -47,6 +47,8 @@ interface Creds {
   org_id: string;
   users: Record<string, { email: string }>;
   admin_totp?: { factor_id: string; secret: string };
+  /** O `e2e-dono` (super-admin), que o seed também grava. */
+  dono_totp?: { factor_id: string; secret: string };
   followup_agent_fixtures?: { credential_id: string; channel_session_id: string };
 }
 
@@ -155,7 +157,10 @@ test.describe("gatilho de caso aberto", () => {
     test.setTimeout(240_000);
     expect(creds.admin_totp?.secret, "seed deve gravar admin_totp").toBeTruthy();
 
-    await loginComTotp(page, creds.users.admin!.email, creds.admin_totp!.secret);
+    // No ChatAI Online provedor, modelo e chave da IA são configuração técnica
+    // que só o super-admin da plataforma vê e grava (lib/ai/agents/config-tecnica.ts).
+    // O `e2e-dono` é esse super-admin e também `admin` da organização de teste.
+    await loginComTotp(page, creds.users.dono!.email, creds.dono_totp!.secret);
     const secret = segredoInterno();
 
     const marca = Date.now();
