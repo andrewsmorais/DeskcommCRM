@@ -231,6 +231,11 @@ jobs:
 
       - name: Typecheck
         if: matrix.parte == 1
+        # O projeto passou do teto padrão de memória do Node no runner: em
+        # 01/12/2026 este passo caiu com código 134 (aborto por falta de
+        # memória). O runner tem 16 GB; 6 GB para o tsc cabe com folga.
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: pnpm typecheck
 
       # Na parte 2, não na 1: o porquê e a conta estão no cabeçalho do job.

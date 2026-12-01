@@ -5740,10 +5740,13 @@ alter table public.automation_rule_runs enable row level security;
 drop policy if exists "webhook_sources_select" on public.webhook_sources;
 drop policy if exists "webhook_sources_manager_write" on public.webhook_sources;
 
+-- Igual à definição final (bloco da migration 0574): só gerente lê, porque o
+-- `path_token` autoriza avisos de venda nas fontes sem segredo.
 create policy "webhook_sources_select" on public.webhook_sources
   for select using (
-    (organization_id in (select public.fn_user_org_ids()))
-    or public.fn_is_platform_admin()
+    public.fn_is_platform_admin()
+    or ((organization_id in (select public.fn_user_org_ids()))
+        and public.fn_role_at_least(organization_id, 'manager'))
   );
 
 create policy "webhook_sources_manager_write" on public.webhook_sources
@@ -49826,6 +49829,23 @@ grant execute on function public.fn_vendas_por_campanha(uuid, timestamptz, times
 
 notify pgrst, 'reload schema';
 
+-- ---- função da trava "linha não muda de empresa" (migration 0576) ----
+-- Os gatilhos ficam no FIM do arquivo (bloco da 0576), depois das tabelas de
+-- chatbot e de canais. A função mora aqui, antes da varredura de anon, como a
+-- regra de `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` exige.
+
+create or replace function public.fn_linha_nao_muda_de_empresa()
+returns trigger language plpgsql set search_path = public, pg_temp as $$
+begin
+  if current_user in ('authenticated', 'anon')
+     and new.organization_id is distinct from old.organization_id then
+    raise exception 'organizacao_imutavel' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.fn_linha_nao_muda_de_empresa() from public, anon;
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ DE PROPÓSITO, NENHUMA FUNÇÃO É CRIADA DEPOIS DESTE BLOCO. Apêndice que cria
@@ -53236,17 +53256,8 @@ create trigger trg_cota_do_plano before insert or update of archived_at, provide
 -- então dentro de uma função do servidor nada muda), trocar `organization_id`
 -- é recusado. O servidor segue livre. Idempotente.
 
-create or replace function public.fn_linha_nao_muda_de_empresa()
-returns trigger language plpgsql set search_path = public, pg_temp as $$
-begin
-  if current_user in ('authenticated', 'anon')
-     and new.organization_id is distinct from old.organization_id then
-    raise exception 'organizacao_imutavel' using errcode = '42501';
-  end if;
-  return new;
-end;
-$$;
-revoke execute on function public.fn_linha_nao_muda_de_empresa() from public, anon;
+-- A função fica ANTES da varredura de anon (bloco "função da 0576", mais acima);
+-- aqui ficam só os gatilhos, depois das tabelas que nascem tarde no arquivo.
 
 drop trigger if exists trg_linha_nao_muda_de_empresa on public.chatbot_flows;
 create trigger trg_linha_nao_muda_de_empresa before update of organization_id on public.chatbot_flows
