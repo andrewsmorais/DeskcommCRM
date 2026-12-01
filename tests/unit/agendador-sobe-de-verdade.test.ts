@@ -34,7 +34,11 @@ function rodar(texto: string): { codigo: number; crontab: string } {
   writeFileSync(script, texto.replace(/^exec crond.*$/m, 'echo "crond subiria"'));
   try {
     execFileSync("sh", [script], {
-      env: { PATH: process.env.PATH ?? "/usr/bin:/bin", INTERNAL_SECRET: "segredo-de-teste", CRONTAB_PATH: crontab },
+      env: {
+        PATH: process.env.PATH ?? "/usr/bin:/bin",
+        INTERNAL_SECRET: "segredo-de-teste",
+        CRONTAB_PATH: crontab,
+      } as NodeJS.ProcessEnv,
       stdio: "pipe",
     });
     return { codigo: 0, crontab: readFileSync(crontab, "utf8") };
