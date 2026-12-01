@@ -38,7 +38,8 @@ function rodar(texto: string): { codigo: number; crontab: string } {
         PATH: process.env.PATH ?? "/usr/bin:/bin",
         INTERNAL_SECRET: "segredo-de-teste",
         CRONTAB_PATH: crontab,
-      } as NodeJS.ProcessEnv,
+        NODE_ENV: "test",
+      },
       stdio: "pipe",
     });
     return { codigo: 0, crontab: readFileSync(crontab, "utf8") };
