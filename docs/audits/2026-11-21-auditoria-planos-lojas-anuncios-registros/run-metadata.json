@@ -190,8 +190,8 @@
  ],
  "prior_runs_note": "Ledgers e findings lidos. Nenhum registro anterior tem a mesma causa nos caminhos do escopo; os arquivos compartilhados (pos-entrada, register-handlers, webhooks/in, automation/engine, prospecting) mudaram desde entao, entao as unidades atuais sao novas. Achados anteriores fora deste escopo nao foram reverificados aqui.",
  "shared_file_owner": "parent",
- "run_status": "in_progress",
- "agents_spent": 52,
+ "run_status": "complete",
+ "agents_spent": 53,
  "hunter_prompt_note": "Cada prompt de caçador contém o preâmbulo e manda ler dois pacotes que são cópias verbatim (geradas por script a partir dos arquivos da skill) de architecture.md, método, promoção, regras, contrato, ramos do schema e blocos selecionados/excluídos — em vez de colar o texto inteiro no prompt.",
  "budget_history": [
   {
@@ -474,5 +474,6 @@
    "final-11 (non-material)",
    "final-13 (re-verified by final-13b)"
   ]
- }
+ },
+ "closure_2026_12_01": "The deferred unit (landing checkout body size / cardinality) was audited by the parent and checked by one fresh independent verifier that also acted as final critic for that surface; it found no other anonymous route reading an unbounded body. 1 new confirmed finding (medium, fixed in cd4484e and c8264cb) and 1 new needs_validation. Coverage of the planned scope is now complete; it still says nothing about code outside scope_paths."
 }

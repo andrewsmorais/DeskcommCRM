@@ -4,6 +4,8 @@ Relatório em português simples. O detalhe técnico de cada achado está em `FI
 
 > **Atualização de 30/11/2026:** três dos itens "a validar" (leitor vendo o endereço secreto da Captação, permissões avançadas fora do Escala e cota de usuários furada ao mover vínculo de empresa) foram provados no banco, **confirmados e corrigidos** (migrations 0574 a 0576). Também entraram os três reforços opcionais (migrations 0571 a 0573). Ficam 7 itens que só o dono consegue testar.
 
+> **Atualização de 01/12/2026 — cobertura fechada.** A unidade que tinha ficado adiada (o tamanho do que o checkout da página de vendas aceita) foi auditada e conferida por um verificador independente, que também fez o papel de crítico final daquela parte. Resultado: **1 problema novo confirmado e já corrigido** (A10, abaixo) e **1 ponto novo a validar** (V11, que depende do mesmo `.env` do V1 e do V2). O verificador não achou outra rota anônima da página que leia corpo sem limite. A cobertura do escopo planejado agora está **completa**.
+
 ## Em uma frase
 
 Foram achados **9 problemas reais, e os 9 já foram corrigidos e testados**. Outros **10 pontos não puderam ser confirmados aqui** e dependem de testar no Asaas ou numa instalação de verdade. **5 suspeitas foram descartadas** depois de conferidas.
@@ -43,19 +45,22 @@ Gravidade dos 9 confirmados (todos corrigidos): **5 médios** e **4 baixos**. Ne
 | A6 | média | Renovar o plano mais baixo cedo (Pix ou boleto) e depois desistir do rebaixamento dava um período inteiro do plano mais alto pelo preço mais baixo. Agora o desfazer é recusado quando a renovação já foi paga. |
 | A7 | baixa | Qualquer pessoa podia enviar avisos da Nuvemshop sem assinatura e fazer o sistema gravar linhas no histórico de auditoria da empresa sorteada. Agora a assinatura é conferida primeiro. |
 | A8 | baixa | Um "carrinho abandonado" de um visitante reabria e reescrevia uma venda já paga de outro cliente (formato Wix, sem número de pedido). Agora venda ganha não reabre. |
+| A10 | média | (01/12) O checkout da página de vendas lia o pedido inteiro para a memória antes de qualquer conferência: um pedido de 20 MB foi lido até o fim (20.971.539 bytes). E o nome da empresa ia sem limite para o banco do CRM. Agora o pedido para em 64 KB (resposta 413) e cada campo tem limite, também na tela. |
 | A9 | média | Qualquer membro logado, até o de leitura apenas, podia emitir eventos como "lead ganho" e "mudou de etapa", e o sistema agia como se fossem fatos (conversão do Google, follow-up, webhooks). Agora só quem pode emite, e os eventos que só o servidor emite estão bloqueados. |
 
 Cada conserto tem seu fragmento em `.changes/` no repositório.
 
-## Cobertura: INCOMPLETA
+## Cobertura: COMPLETA no escopo planejado (desde 01/12/2026)
 
-Esta auditoria **não deve ser lida como "o resto está limpo"**:
+Até 30/11 a cobertura estava incompleta pelos motivos abaixo. Em 01/12 a unidade adiada foi auditada e passou por crítico final; o escopo planejado está coberto. Isso continua não dizendo nada sobre código fora do escopo da auditoria.
+
+Histórico (como estava até 30/11):
 
 - O crítico da onda 4 aceitou mais uma unidade de código, que ficou **adiada** (o limite de uso de 5 horas bateu três vezes e o dono pediu para terminar as fases restantes).
 - Não houve crítico final limpo.
 - O crítico da onda 2 tratou as unidades de anúncios (Meta e Google) como variante do achado de cliques sem teto, sem passada própria.
 
-Qualquer nova rodada deve começar pela unidade adiada.
+Essa unidade foi a fechada em 01/12.
 
 ## O que ainda falta (e quem faz)
 

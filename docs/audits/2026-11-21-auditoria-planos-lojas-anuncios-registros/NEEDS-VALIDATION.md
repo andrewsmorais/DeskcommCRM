@@ -78,11 +78,18 @@ Sinais: 🧪 = dá para provar num Postgres de teste com `pnpm test:db` (o plano
 
 ---
 
+### V11 · Contas e empresas criadas antes de qualquer pagamento, sem limpeza · registro: `create-payment` (novo em 01/12/2026)
+- **Dúvida:** no cadastro novo, o checkout cria a conta, a empresa e o funil padrão antes de o Asaas confirmar qualquer coisa. Pix ou boleto que ninguém paga deixam a empresa parada para sempre (não há limpeza). Quantas uma pessoa anônima consegue criar depende só do limite por IP e do captcha.
+- **O que fazer 🔑:** conferir no `.env` de produção da página de vendas se `ORIGEM_CARTAO_CABECALHO` e `TURNSTILE_SECRET_KEY` estão definidas (é a mesma conferência do V1 e do V2). Sem o cabeçalho, o balde único deixa cerca de 17 mil empresas por dia; com ele, 5 por IP a cada 10 minutos; sem o Turnstile, não há prova de humano.
+- **Decisão sua, se quiser:** apagar empresas anônimas que nunca pagaram depois de um prazo. Isso apaga dados, então não foi feito sem você decidir.
+
+---
+
 ## Resumo do que é seu
 
 | Onde | Itens |
 |---|---|
-| Conferir `.env` / painel (rápido) | V1, V2 (parte 1) |
+| Conferir `.env` / painel (rápido) | V1, V2 (parte 1), V11 |
 | Asaas **Sandbox** | V2 (partes 2 e 3), V3, V4 |
 | Instalação ou projeto Supabase de teste | V5, V6, V7, V8, V9, V10 |
 | Dá para provar com `pnpm test:db` (posso fazer, com o Opus) | V6, V9, V10 |

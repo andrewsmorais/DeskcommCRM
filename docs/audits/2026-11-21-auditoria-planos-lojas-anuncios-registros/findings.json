@@ -2879,5 +2879,132 @@
    "local": "Add a tests/invariants case and run `pnpm test:db` (baseline install on Postgres 15/16). Create orgs A (no subscription) and B (essencial, active, period in the future); user U admin in both, users X1..X3 with no membership. As authenticated U (request.jwt.claims role=authenticated, sub=U): insert 2 active user_organizations rows into B (expect the 3rd direct insert into B to fail with plano_limite_atingido:usuarios). Insert X3 into A (succeeds, limit NULL), then `update user_organizations set organization_id = B where id = <X3 row in A>`. Expect success and 3 active rows in B > fn_limite_do_plano(B,'usuarios') = 2. Repeat with a crm_pipelines row (manager), an ai_agents row (archived_at null), a chatbot_flows row (is_active true) and a channel_sessions row (provider 'waha', no channel_connection_requests row). Fix check: add organization_id to every trigger column list and, in the function, treat `tg_op = 'UPDATE' and new.organization_id is distinct from old.organization_id` as an increase in new.organization_id (or reject organization_id changes for authenticated).",
    "deployment": "On a staging install with EXIGIR_ASSINATURA=true and two dummy organizations that share an admin (one Essencial, one without subscription or on an Escala trial): with the anon key and that admin's session token, send PATCH /rest/v1/user_organizations?id=eq.<membership in the source org> {\"organization_id\":\"<Essencial org>\"}. Then confirm that Configurações › Plano e cobrança of the Essencial org shows users above its limit and that the moved member can log into it."
   }
+ },
+ {
+  "verdict": "confirmed",
+  "fingerprint": "checkout-pagina:corpo-sem-teto-antes-do-turnstile",
+  "title": "Anonymous landing checkout routes buffer and parse an unbounded request body before any check, and persist unbounded names into the CRM",
+  "description": "POST /api/asaas/create-payment and /api/asaas/tokenize-card on the sales page are anonymous. Each called req.json() right after the per-origin counter and before the Turnstile check, so the whole body was read into the single page process and parsed. src/proxy.ts only matches '/', so Next's 10 MB proxyClientMaxBodySize does not apply to /api/asaas/*, and no App Router route-handler limit exists in Next 16.3.6. In the sandboxed check both routes consumed 20,971,539 bytes of a 20 MB body before answering 400. A single request can therefore make the process hold and parse as much as the edge proxy lets through. Separately, company_name and customer_name went with no length limit into organizations.legal_name/display_name of the shared CRM database (no CHECK in baseline.sql), the auth user's metadata and the Asaas customer.",
+  "root_cause": "wt-qwen-geo/src/app/api/asaas/create-payment/route.ts:24 and tokenize-card/route.ts:19 used req.json() without a byte cap; create-payment/route.ts:405-415 copied body.company_name || customerName into organizations unbounded.",
+  "intended_behavior": "An anonymous route reads at most a small fixed number of bytes (counted as they arrive, Content-Length refused up front) and caps every free-text field before it reaches the CAPTCHA, Asaas or the CRM database.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "wt-qwen-geo/src/app/api/asaas/create-payment/route.ts",
+    "line": 20,
+    "scope": "POST",
+    "description": "Anonymous POST."
+   },
+   {
+    "kind": "propagation",
+    "file": "wt-qwen-geo/src/app/api/asaas/create-payment/route.ts",
+    "line": 24,
+    "scope": "POST",
+    "description": "req.json() reads and parses the whole body before exigirHumano."
+   },
+   {
+    "kind": "sink",
+    "file": "wt-qwen-geo/src/app/api/asaas/create-payment/route.ts",
+    "line": 408,
+    "scope": "POST",
+    "description": "legal_name/display_name take body.company_name with no length limit."
+   }
+  ],
+  "evidence": [
+   {
+    "file": "wt-qwen-geo/src/proxy.ts",
+    "line": 27,
+    "description": "matcher: '/' — the proxy body limit never runs for /api/asaas/*."
+   },
+   {
+    "file": "wt-qwen-geo/tests/corpo-do-checkout-limitado.test.ts",
+    "line": 1,
+    "description": "Regression test. Before the fix: 20,971,539 bytes consumed, status 400; company_name of 5,000 chars reached the database client. After: 413 with under 64 KB + one chunk read, 0 bytes with an oversized Content-Length."
+   }
+  ],
+  "conditions": [
+   {
+    "kind": "authentication_level",
+    "description": "None: the routes are anonymous. The per-origin counter runs first (5 or 10 requests per 10 minutes per IP when ORIGEM_CARTAO_CABECALHO is set; a shared bucket of 120 otherwise)."
+   },
+   {
+    "kind": "environmental_dependency",
+    "description": "How many bytes actually reach the process depends on the edge proxy (Traefik/Caddy have no body limit by default); not observed in production."
+   }
+  ],
+  "execution": {
+   "attacker_perspective": "Anyone on the internet.",
+   "payloads": [
+    "POST /api/asaas/create-payment  content-type: application/json  {\"company_name\":\"<20 MB of a>\"}"
+   ],
+   "instructions": [
+    "Run tests/corpo-do-checkout-limitado.test.ts in wt-qwen-geo with no network (unshare -rn) and an empty environment; the probe that recorded the bytes consumed before the fix was run once from a temporary copy and removed."
+   ],
+   "observed": "Before: 400 after 20,971,539 bytes read. After: 413 at the cap. Independent verifier reproduced the cap on a real Node HTTP server: 65,536 bytes read at decision time without Content-Length; 0 with a 20 MB Content-Length."
+  },
+  "remediation": {
+   "strategy": "Read the body with a 64 KB cap (src/lib/corpo-limitado.ts, 413 above it) and cap each free-text field before the CAPTCHA and the database; mirror the caps as maxLength in the checkout form.",
+   "code_changes": [
+    {
+     "file_name": "wt-qwen-geo/src/lib/corpo-limitado.ts",
+     "description": "lerCorpoJson with byte counting and Content-Length pre-check; MAXIMO_DE_TEXTO."
+    },
+    {
+     "file_name": "wt-qwen-geo/src/app/api/asaas/create-payment/route.ts",
+     "description": "lerCorpoJson + per-field length caps + password must be a string of at most 128 chars."
+    },
+    {
+     "file_name": "wt-qwen-geo/src/app/api/asaas/tokenize-card/route.ts",
+     "description": "lerCorpoJson + per-field length caps."
+    },
+    {
+     "file_name": "wt-qwen-geo/src/components/checkout/CheckoutModal.tsx",
+     "description": "maxLength on the form fields."
+    }
+   ],
+   "status": "fixed in commits cd4484e and c8264cb (branch chataionline/escala-no-checkout), 01/12/2026"
+  },
+  "severity": {
+   "likelihood": {
+    "score": "medium",
+    "reason": "Anonymous and one request suffices; the per-origin counter limits repetition, and the edge proxy may cap the body."
+   },
+   "impact": {
+    "score": "medium",
+    "reason": "The single sales-page process holds and parses an attacker-chosen body (memory pressure up to a restart, taking checkout down), and unbounded names land in the shared CRM database."
+   },
+   "overall_severity": "medium"
+  },
+  "confidence": {
+   "score": "high",
+   "reason": "Deterministic path; measured before and after; independently reproduced on a real HTTP server."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "checkout-pagina:organizacoes-anonimas-sem-expurgo",
+  "title": "Anonymous checkout creates an account, an organization and a seeded pipeline before any payment, and never-paid organizations are never purged",
+  "description": "In the new-customer case create-payment creates the auth user and the organization (seeding a default pipeline via trg_seed_default_pipeline_for_org) before Asaas confirms anything; the CPF/CNPJ only needs 11 or 14 digits. An exception after the organization insert falls into the final catch without undoing it, and PIX/boleto orders that are never paid leave the organization in 'pending'. No purge of such organizations exists. The volume an anonymous caller can create is bounded only by the per-origin counter and the optional Turnstile.",
+  "claimed_root_cause": "wt-qwen-geo/src/app/api/asaas/create-payment/route.ts (organization insert before payment) and the absence of a purge job in the CRM.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "wt-qwen-geo/src/app/api/asaas/create-payment/route.ts",
+    "line": 20,
+    "scope": "POST",
+    "description": "Anonymous new-customer path."
+   }
+  ],
+  "evidence": [
+   {
+    "file": "wt-seguranca/supabase/baseline.sql",
+    "line": 3042,
+    "description": "AFTER INSERT ON organizations seeds the default pipeline."
+   }
+  ],
+  "blockers": [
+   "Whether ORIGEM_CARTAO_CABECALHO and TURNSTILE_SECRET_KEY are set in the production .env of the sales page (same facts as V1 and V2). Without the header the shared bucket allows about 17,000 organizations per day; with it, 5 per IP per 10 minutes; without Turnstile there is no human check."
+  ],
+  "validation_plan": "Owner: read both variables in the production .env (never paste values in chat). If both are set, record as accepted risk; if not, set them. A purge of never-paid anonymous organizations is a product decision (it deletes data) and is not done here."
  }
 ]

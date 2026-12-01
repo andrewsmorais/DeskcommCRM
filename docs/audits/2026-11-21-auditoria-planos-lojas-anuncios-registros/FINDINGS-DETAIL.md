@@ -86,3 +86,13 @@ Cada uma foi conferida de forma independente e **não é falha de segurança**:
 ## Parte 3 — Os 10 que dependem de teste fora daqui
 
 Estão em `NEEDS-VALIDATION.md`.
+
+
+---
+
+## A10 · Checkout da página lia o pedido inteiro sem limite (média) — 01/12/2026
+
+- **Onde:** `wt-qwen-geo/src/app/api/asaas/create-payment/route.ts:24` e `tokenize-card/route.ts:19` (`req.json()` antes do Turnstile). O `src/proxy.ts` só vale para "/", então o limite de 10 MB do Next não se aplica a `/api/asaas/*`.
+- **Quem:** qualquer pessoa, sem conta. O limite por IP roda antes, mas uma requisição basta.
+- **Prova:** teste sem rede. Antes: as duas rotas consumiram 20.971.539 bytes de um corpo de 20 MB e só então responderam 400; um nome de empresa de 5.000 letras chegava ao banco. Depois: 413 no teto de 64 KB; com `Content-Length` grande, 0 bytes lidos. O verificador independente repetiu num servidor HTTP real do Node.
+- **Conserto:** `src/lib/corpo-limitado.ts` (leitura com teto contando o que chega), limite por campo nas duas rotas e `maxLength` nos campos da tela. Commits `cd4484e` e `c8264cb` no ramo `chataionline/escala-no-checkout`. Teste: `tests/corpo-do-checkout-limitado.test.ts`.

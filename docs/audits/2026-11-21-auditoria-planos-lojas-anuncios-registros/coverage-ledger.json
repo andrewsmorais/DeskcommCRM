@@ -631,15 +631,29 @@
   "prior_status": "new",
   "attempts": [],
   "wave": 5,
-  "status": "deferred",
-  "agent_id": null,
-  "reviewed_paths": [],
-  "local_checks": [],
-  "result_fingerprints": [],
-  "unresolved": [
-   "deferred: early stop of coverage after critico-onda4 (the run hit the 5-hour usage limit three times; the owner asked to finish the remaining phases). Critic reason: create-payment/route.ts runs req.json() at :24 before exigirHumano reads turnstile_token at :27 (tokenize-card :17-20 same order); no body cap in proxy/next.config; company_name/customerName go unbounded into organizations.legal_name/display_name (:405-415; baseline.sql:1750-1751 no length CHECK); each org insert seeds a default pipeline (baseline.sql:3037); no purge of never-paid anonymous orgs. Recommended first unit of the next run."
+  "status": "covered",
+  "agent_id": "parent-2026-12-01 + verificador-2026-12-01",
+  "reviewed_paths": [
+   "wt-qwen-geo/src/app/api/asaas/create-payment/route.ts",
+   "wt-qwen-geo/src/app/api/asaas/tokenize-card/route.ts",
+   "wt-qwen-geo/src/lib/protecao-do-checkout.ts",
+   "wt-qwen-geo/src/proxy.ts",
+   "wt-qwen-geo/next.config.ts",
+   "wt-seguranca/supabase/baseline.sql"
   ],
-  "parent_origem": "critico-onda4 missing_units (deferred por parada antecipada)"
+  "local_checks": [
+   "unshare -rn vitest run tests/corpo-do-checkout-limitado.test.ts (before: 20,971,539 bytes consumed; after: 413 at 64 KB)",
+   "verifier: real Node HTTP server wrapping NextRequest, 20 MB body"
+  ],
+  "result_fingerprints": [
+   "checkout-pagina:corpo-sem-teto-antes-do-turnstile",
+   "checkout-pagina:organizacoes-anonimas-sem-expurgo"
+  ],
+  "unresolved": [
+   "checkout-pagina:organizacoes-anonimas-sem-expurgo depends on the production .env (ORIGEM_CARTAO_CABECALHO, TURNSTILE_SECRET_KEY)"
+  ],
+  "parent_origem": "critico-onda4 missing_units (deferred por parada antecipada)",
+  "closed_on": "2026-12-01"
  },
  {
   "coverage_id": "wt-qwen-geo%2Fsrc%2Fapp%2Fapi%2Fasaas%2Fcreate-payment%2Froute.ts%23POST::wt-qwen-geo%2Fsrc%2Flib%2Fteste-gratis.ts%23temDireitoAoTeste::wt-qwen-geo%2Fsrc%2Flib::ATTACK-CLASSES.md%23Business%20logic",
