@@ -1875,6 +1875,11 @@ jobs:
           # (`✓ 12 [chromium] › tests/e2e/x.spec.ts:9:5 › título (3.4s)`), e a
           # soma por arquivo sai de um `gh run view <id> --log`. Custo medido:
           # ~240 linhas a mais de log, zero segundo de execução.
+          #
+          # O `github` ao lado (01/12/2026) escreve cada caso vermelho como ANOTAÇÃO
+          # do job, com arquivo, linha e a mensagem do erro. A anotação se lê pela
+          # API de check-runs, que alcança quem não pode baixar o log do Actions —
+          # sem ela, o nome do teste que falhou só aparecia para quem abre a página.
           # ── O AVISO, ANTES DO CORTE ───────────────────────────────────────
           # Daqui para baixo o relógio que decide é o do JOB, não o da suíte.
           # A conta é medida, não estimada: DECORRIDO é o que esta parte já
@@ -1905,7 +1910,7 @@ jobs:
           # porque com `| tee` o `$?` seria o do tee — sempre 0.
           SAIDA="${RUNNER_TEMP}/e2e-parte-${PARTE}.log"
           set +e
-          timeout -k 30 --signal=TERM "${FOLGA}s" pnpm exec playwright test --workers=1 $LISTA --reporter=list 2>&1 | tee "$SAIDA"
+          timeout -k 30 --signal=TERM "${FOLGA}s" pnpm exec playwright test --workers=1 $LISTA --reporter=list,github 2>&1 | tee "$SAIDA"
           CODIGO=${PIPESTATUS[0]}
           set -e
           echo "SAIDA_DA_SUITE=${SAIDA}" >> "$GITHUB_ENV"
