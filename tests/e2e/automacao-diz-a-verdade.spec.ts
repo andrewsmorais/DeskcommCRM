@@ -182,7 +182,12 @@ test.describe("a automação conta o que aconteceu de verdade", () => {
       ).toBeVisible({ timeout: 10_000 });
       await numeros.first().click();
 
-      await editor.getByRole("textbox").last().fill(`Olá {{nome}}, vi que você se cadastrou.`);
+      // Pelo campo da MENSAGEM, não pelo último da tela: o ChatAI Online pôs
+      // depois dela o link opcional de mídia, e o `.last()` escrevia o texto
+      // ali — a tela recusava a URL inválida e nem chegava a enviar.
+      await editor
+        .getByPlaceholder("Oi {{nome}}, tudo bem?")
+        .fill(`Olá {{nome}}, vi que você se cadastrou.`);
 
       const [salvo] = await Promise.all([
         page.waitForResponse(

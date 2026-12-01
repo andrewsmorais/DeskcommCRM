@@ -1046,7 +1046,10 @@
   .flow-nav-item {
     color: var(--color-text-muted);
     border: 1px solid transparent;
-    min-height: 40px;
+    /* Era 40px: em tela de 900px de altura o último grupo do menu (Análise)
+       ficava abaixo da dobra (tests/e2e/navegacao.spec.ts). 32px faz o menu
+       inteiro caber sem rolar e mantém o desenho. Decisão do dono, 01/12/2026. */
+    min-height: 32px;
     border-radius: var(--flow-control-radius);
     font-size: 0.9375rem;
     font-weight: 500;
