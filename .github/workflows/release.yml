@@ -24,7 +24,8 @@ on:
     branches: [main]
 
 # O GITHUB_TOKEN aqui só clona e lê. Todo escopo de escrita vem do App, o que
-# mantém `tests/unit/workflows-tem-permissions.test.ts` sem entrada nova.
+# mantém `tests/unit/workflows-tem-permissions.test.ts` sem entrada nova
+# (exceção: o job `cortar-tag`, ver o bloco de permissões dele).
 permissions:
   contents: read
 
@@ -90,7 +91,13 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      # ChatAI Online (fork andrewsmorais, 02/12/2026): sem o App de release
+      # cadastrado, o corte usa o token do próprio workflow para criar a tag e a
+      # release (`contents: write`) e para pedir a publicação das imagens
+      # (`actions: write`), porque tag empurrada pelo GITHUB_TOKEN não dispara
+      # o `publish-image.yml` sozinha. Com o App cadastrado nada disso é usado.
+      contents: write
+      actions: write
       # A guarda pergunta à API quem abriu o PR de origem do merge
       # (`commits/{sha}/pulls`, issue #478) e esse endpoint é de pull request:
       # sem esta linha a resposta é 403 e a guarda recusaria corte legítimo.
@@ -356,11 +363,10 @@ jobs:
       # Corte sem App não tem como dar certo: a tag empurrada pelo token do
       # workflow não dispara `publish-image.yml`. Falha aqui, dizendo o porquê,
       # em vez de um 403 no push logo abaixo.
-      - name: Corte exige o App de release
+      - name: Corte sem o App de release
         if: steps.pendente.outputs.cortar == 'sim' && env.RELEASE_APP_CADASTRADO != 'true'
         run: |
-          echo "::error::Este push é um corte de release, mas RELEASE_APP_ID / RELEASE_APP_PRIVATE_KEY não estão cadastrados neste repositório (Settings → Secrets and variables → Actions)."
-          exit 1
+          echo "::notice::RELEASE_APP_ID / RELEASE_APP_PRIVATE_KEY não estão cadastrados: a tag e a release saem com o token do workflow, e a publicação das imagens é pedida explicitamente (passo 'Pedir a publicação das imagens')."
 
       - name: Criar e empurrar a tag
         if: steps.pendente.outputs.cortar == 'sim'
@@ -388,7 +394,7 @@ jobs:
       - name: Publicar a release no GitHub
         if: steps.pendente.outputs.cortar == 'sim'
         env:
-          GH_TOKEN: ${{ steps.token.outputs.token }}
+          GH_TOKEN: ${{ steps.token.outputs.token || github.token }}
           VERSAO: ${{ steps.pendente.outputs.versao }}
         run: |
           set -euo pipefail
@@ -405,6 +411,21 @@ jobs:
 
       # A falha desta cadeia é silenciosa por natureza — a tag existe e ninguém
       # vê erro —, então o workflow prova a CONSEQUÊNCIA em vez de supô-la.
+      # Tag empurrada pelo GITHUB_TOKEN não cria workflow run (é a armadilha do
+      # cabeçalho), então sem o App ninguém publicaria as imagens desta versão.
+      # `workflow_dispatch` é a exceção que o GitHub abre para o próprio token:
+      # o `publish-image.yml` roda na ref da tag, com `github.ref_type == 'tag'`,
+      # e o `promover-stable` aceita esse evento.
+      - name: Pedir a publicação das imagens
+        if: steps.pendente.outputs.cortar == 'sim' && env.RELEASE_APP_CADASTRADO != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ steps.pendente.outputs.versao }}
+        run: |
+          set -euo pipefail
+          gh workflow run publish-image.yml --repo "${GITHUB_REPOSITORY}" --ref "v${VERSAO}"
+          echo "publicação de v${VERSAO} pedida ao publish-image.yml"
+
       - name: As três imagens existem nesta versão?
         if: steps.pendente.outputs.cortar == 'sim'
         env:
@@ -458,6 +479,15 @@ jobs:
           # o parque realmente recebe. Um canal que ficou para trás numa das três
           # imagens é pior que uma imagem ausente: a instalação SOBE, misturada,
           # e o defeito aparece semanas depois como comportamento inexplicável.
+          # Sem o App a publicação veio por `workflow_dispatch`, e o
+          # `promover-stable` só move o canal em push de tag (um dispatch numa
+          # release antiga faria `stable` regredir). No fork ChatAI Online o
+          # `update.sh` e o `install.sh` instalam pelo NÚMERO da versão, nunca
+          # por `stable`, então o canal fica parado e isso é declarado aqui.
+          if [ "${RELEASE_APP_CADASTRADO}" != "true" ]; then
+            echo "::notice::Corte sem App: as imagens de ${VERSAO} existem; o canal stable não é movido (a VPS instala pelo número)."
+            exit 0
+          fi
           echo "conferindo se o canal stable acompanhou v${VERSAO}…"
           divergentes=""
           for _ in $(seq 1 20); do

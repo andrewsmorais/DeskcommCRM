@@ -66,11 +66,28 @@ describe("a tag nasce no CI, e nunca do GITHUB_TOKEN", () => {
     expect(release).toContain("secrets.RELEASE_APP_PRIVATE_KEY");
   });
 
-  it("nenhum job do release pede escopo de escrita ao GITHUB_TOKEN", () => {
-    const escritas = release
+  it("nenhum job do release pede escopo de escrita ao GITHUB_TOKEN — fora o corte sem App do fork", () => {
+    // ChatAI Online (fork andrewsmorais, 02/12/2026): o fork não tem o App de
+    // release. O `cortar-tag` pode então criar a tag e a release com o token do
+    // workflow (`contents: write`) e PEDIR o publish-image na ref da tag
+    // (`actions: write`) — o que fecha a armadilha do token que não dispara
+    // workflow. Só esse job, e só esses dois escopos; o ato 1 segue sem escrita.
+    const fora = release
+      .replace(job(release, "cortar-tag"), "")
       .split("\n")
-      .filter((l) => /^\s+(contents|pull-requests|packages):\s*write\s*$/.test(l));
-    expect(escritas, "escrita pelo GITHUB_TOKEN: quem escreve aqui tem que ser o App").toEqual([]);
+      .filter((l) => /^\s+(contents|pull-requests|packages|actions):\s*write\s*$/.test(l));
+    expect(fora, "escrita pelo GITHUB_TOKEN fora do cortar-tag").toEqual([]);
+
+    const corte = job(release, "cortar-tag");
+    const escritas = corte
+      .split("\n")
+      .filter((l) => /^\s+[a-z-]+:\s*write\s*$/.test(l))
+      .map((l) => l.trim())
+      .sort();
+    expect(escritas).toEqual(["actions: write", "contents: write"]);
+    expect(corte, "sem App, o corte tem de pedir a publicação das imagens").toContain(
+      "gh workflow run publish-image.yml",
+    );
   });
 
   it("o corte da tag prova que as imagens saíram — a falha aqui é silenciosa por natureza", () => {
