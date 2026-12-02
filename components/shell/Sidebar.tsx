@@ -231,8 +231,12 @@ export function SidebarContent({
         o PR: cada linha custa 32px (28px de altura + 4px de `space-y-1`), e
         trocar N destinos do menu por um único link de hub devolve (N-1)×32px.
       */}
+      {/* Espaços mais justos (01/12/2026): em 900px de altura o conteúdo do
+          menu media 785px para 728px de espaço (navegacao.spec.ts). Os
+          botões ficaram em 30px, como o dono escolheu; os 57px saíram dos
+          vãos entre botões, entre grupos e dos títulos dos grupos. */}
       <nav
-        className="flow-sidebar-nav min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-2"
+        className="flow-sidebar-nav min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-2 py-1"
         aria-label={t("Navegação principal")}
       >
         {grupos.map(({ group, items }) => {
@@ -252,7 +256,7 @@ export function SidebarContent({
                     type="button"
                     onClick={() => toggleGrupo(group.id)}
                     aria-expanded={aberto}
-                    className="flow-nav-group flex w-full items-center justify-between rounded-lg px-3 py-1 text-[11px] font-bold tracking-[0.08em] uppercase text-text-subtle transition-colors hover:bg-surface-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+                    className="flow-nav-group flex w-full items-center justify-between rounded-lg px-3 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase text-text-subtle transition-colors hover:bg-surface-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
                   >
                     {t(group.label)}
                     <CaretDown
@@ -271,7 +275,7 @@ export function SidebarContent({
                 <ul
                   aria-labelledby={collapsed ? undefined : tituloId}
                   aria-label={collapsed ? t(group.label) : undefined}
-                  className="space-y-1"
+                  className="space-y-0.5"
                 >
                   {items.map((item) => {
                     const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
