@@ -277,7 +277,12 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
     const language = await db.auth.admin.updateUserById(user, { user_metadata: { locale: "es" } });
     if (language.error) throw language.error;
     await page.reload();
-    await expect(page.getByTestId("inbox-memoria")).toContainText("Historial cerrado — sin tareas pendientes");
+    // Depois do reload as seções da memória voltam a carregar (fatos e
+    // histórico juntos). Medido no CI de 02/12: aos 5 s o painel ainda não tinha
+    // nem os fatos — carregando, não ausente. 15 s é o teto de leitura.
+    await expect(page.getByTestId("inbox-memoria")).toContainText("Historial cerrado — sin tareas pendientes", {
+      timeout: 15_000,
+    });
     await expect(page.getByTestId("inbox-memoria")).toContainText("Resuelto");
     await page.screenshot({ path: `${evidence}/task4-historico-es.png`, fullPage: true });
     await page.getByRole("button", { name: "Reabrir", exact: true }).click();
