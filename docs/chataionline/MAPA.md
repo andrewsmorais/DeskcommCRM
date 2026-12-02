@@ -215,6 +215,8 @@
 
 ## 6. Dia de subir para a VPS (checklist)
 
+> Guia passo a passo para o dono, com os comandos prontos e a tabela do `.env`: [`subida-na-vps.md`](subida-na-vps.md) (02/12, versão v2.0.0). A lista abaixo é a versão curta.
+
 Banco: o `update.sh` aplica o `baseline.sql` (migrations até a **0576**). A página de vendas nova
 (Qwen, ramo `chataionline/escala-no-checkout`) só sobe DEPOIS do `update.sh`: ela grava colunas da 0562. Depois de atualizar, a rotina `contact-names` começa a preencher o nome da agenda do celular aos poucos (5 contatos a cada 10 min); ela só funciona se o número tiver a opção de guardar o histórico ligada no WhatsApp.
 
