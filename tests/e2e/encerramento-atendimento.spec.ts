@@ -273,7 +273,12 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
     await expect(page.getByTestId("inbox-item")).toContainText("Resposta registrada; atendimento mudou");
     await page.screenshot({ path: `${evidence}/task4-caso-obsoleto-aviso.png`, fullPage: true });
     await abrirConversa(page, conversation);
-    await expect(page.getByTestId("inbox-memoria")).toContainText("Histórico encerrado");
+    // Mesmo carregamento das seções da memória medido abaixo, agora no CI da
+    // `main` de 02/12: aos 5 s o painel mostrava só o cabeçalho de fatos e o
+    // histórico ainda não tinha chegado. 15 s é o teto de leitura.
+    await expect(page.getByTestId("inbox-memoria")).toContainText("Histórico encerrado", {
+      timeout: 15_000,
+    });
     const language = await db.auth.admin.updateUserById(user, { user_metadata: { locale: "es" } });
     if (language.error) throw language.error;
     await page.reload();
