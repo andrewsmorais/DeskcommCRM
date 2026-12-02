@@ -238,9 +238,13 @@ test.describe("gatilho de caso aberto", () => {
       expect(criaAgente.status()).toBe(201);
       const criado = (await criaAgente.json()) as { data: { agent: { id: string }; version: { id: string } } };
       agentId = criado.data.agent.id;
+      const publica = await page.request.post(`/api/v1/ai/agents/${agentId}/publish`, {
+        data: { version_id: criado.data.version.id },
+      });
+      // Com o código da recusa no relatório (credential_*, model_not_found…).
       expect(
-        (await page.request.post(`/api/v1/ai/agents/${agentId}/publish`, { data: { version_id: criado.data.version.id } })).status(),
-        "o gate só libera com agente PUBLICADO",
+        publica.status(),
+        `o gate só libera com agente PUBLICADO — resposta: ${publica.ok() ? "" : await publica.text()}`,
       ).toBe(200);
 
       // ---- 4. O AGENTE ABRE O CASO (trigger 0148 emite ai.case_opened) ----

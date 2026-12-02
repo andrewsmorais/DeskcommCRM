@@ -11,3 +11,4 @@ titulo: Ajustes de tela achados pelos testes automáticos
 - **Logo enviado pela tela:** com o nome "ChatAI Online" mantido, o logo subido em Marca não aparecia na barra lateral; agora aparece.
 - **Busca da Inbox:** em coluna estreita, a busca cobria o botão "Não lidos" e o clique caía nela. Os filtros agora descem para a linha de baixo quando não cabem.
 - **Menu lateral:** os itens ficaram um pouco mais baixos (32 px) para o menu inteiro caber numa tela de 900 px sem rolar.
+- **Leitor e suporte em somente leitura:** ao abrir uma conversa, o cabeçalho pedia setores, preferências e variáveis com exigência de "atendente" e recebia "sem permissão". A leitura dessas três informações agora vale para qualquer membro; gravar continua exigindo o papel de antes.

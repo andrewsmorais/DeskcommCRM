@@ -124,7 +124,8 @@ test.describe("rbac role matrix (spec 13 §4)", () => {
     await expectNoBlockingA11y(page);
 
     await page.goto("/app/settings/billing");
-    await expect(page.getByRole("heading", { name: "Billing" })).toBeVisible();
+    // No ChatAI Online a tela de cobrança se chama "Plano e cobrança" (planos pagos).
+    await expect(page.getByRole("heading", { name: "Plano e cobrança" })).toBeVisible();
     await expectNoBlockingA11y(page);
   });
 

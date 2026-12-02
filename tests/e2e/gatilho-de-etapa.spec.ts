@@ -305,7 +305,12 @@ test.describe("gatilho de etapa do funil", () => {
       const publicaAgente = await page.request.post(`/api/v1/ai/agents/${agentId}/publish`, {
         data: { version_id: criado.data.version.id },
       });
-      expect(publicaAgente.status(), "o gate só libera com agente PUBLICADO").toBe(200);
+      // A recusa traz o código (credential_*, model_not_found, channel_session_*):
+      // sem ele no relatório, o vermelho do CI não diz qual das 16 regras barrou.
+      expect(
+        publicaAgente.status(),
+        `o gate só libera com agente PUBLICADO — resposta: ${publicaAgente.ok() ? "" : await publicaAgente.text()}`,
+      ).toBe(200);
 
       // ---- 4. o movimento, no quadro, pelo teclado ----
       await page.goto(`/app/pipelines/${funil.id}`);

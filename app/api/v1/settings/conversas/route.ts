@@ -2,7 +2,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET/PATCH /api/v1/settings/conversas — Configurações › Conversas.
  *
- * GET (atendente ou acima): o que a empresa decidiu sobre assinatura e o botão
+ * GET (qualquer membro): o que a empresa decidiu sobre assinatura e o botão
  * Fechar, mais o perfil de quem pergunta (nome, assinatura e despedida
  * pessoal). É o que o campo de mensagem e a janela Fechar precisam saber.
  *
@@ -29,7 +29,10 @@ export const dynamic = "force-dynamic";
 
 export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  const authz = await requireRole("agent", { requestId, resource: "conversations" });
+  // Leitura é de qualquer membro (`viewer`+): a Inbox lê isto para desenhar o
+  // cabeçalho da conversa, e quem só pode VER (leitor, suporte em somente
+  // leitura) recebia 403 ao abrir uma conversa. Gravar continua no PATCH/POST.
+  const authz = await requireRole("viewer", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
 
   const supabase = await createClient();

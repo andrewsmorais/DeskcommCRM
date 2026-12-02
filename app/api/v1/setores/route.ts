@@ -1,5 +1,5 @@
 /**
- * GET  /api/v1/setores — setores da organização, com os membros (agent+: quem
+ * GET  /api/v1/setores — setores da organização, com os membros (viewer+: quem
  *      atende precisa ver os setores para transferir).
  * POST /api/v1/setores — cria um setor (manager+). Corpo: { nome, descricao?, membros[] }.
  *
@@ -29,7 +29,10 @@ export const dynamic = "force-dynamic";
 
 export async function GET(): Promise<Response> {
   const requestId = randomUUID();
-  const authz = await requireRole("agent", { requestId, resource: "setores" });
+  // Leitura é de qualquer membro (`viewer`+): a Inbox lê isto para desenhar o
+  // cabeçalho da conversa, e quem só pode VER (leitor, suporte em somente
+  // leitura) recebia 403 ao abrir uma conversa. Gravar continua no PATCH/POST.
+  const authz = await requireRole("viewer", { requestId, resource: "setores" });
   if (!authz.ok) return authz.response;
   try {
     return ok(await listarSetores(await createClient(), authz.org.orgId), { requestId });

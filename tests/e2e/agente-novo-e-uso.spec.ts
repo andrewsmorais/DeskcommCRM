@@ -59,9 +59,13 @@ test.describe("Criar um agente pela tela", () => {
     // E ela diz o que falta — as exigências que o servidor também impõe.
     // Escritas como instrução, não como acusação — um formulário recém-aberto
     // que já diz "obrigatório" em vermelho trata o usuário como quem errou.
-    for (const exigencia of [/escolha o modelo/i, /escolha a chave de acesso/i]) {
-      await expect(page.getByText(exigencia).first()).toBeVisible();
-    }
+    //
+    // No ChatAI Online o formulário NASCE com o modelo padrão da plataforma e a
+    // chave desta instalação (`padraoDaPlataforma`): não há "escolha o modelo".
+    // O que falta, num CI sem `OPENAI_API_KEY`, é a chave — e a tela diz isso.
+    await expect(
+      page.getByText(/não tem chave de openai|escolha a chave de acesso/i).first(),
+    ).toBeVisible();
 
     // ⚠️ O NÚMERO DE WHATSAPP NÃO ESTÁ NESSA LISTA, e a ausência é o teste.
     //
@@ -98,11 +102,22 @@ test.describe("Criar um agente pela tela", () => {
     // nativo: não existe `<option>` no DOM até o menu abrir, e procurar por
     // `option` devolve zero — que lê como "a tela não tem modelo nenhum" quando
     // na verdade o instrumento é que estava olhando o lugar errado.
+    //
+    // No ChatAI Online o formulário nasce na OpenAI com a chave da instalação,
+    // que o CI não tem (a opção vem desabilitada). A chave que o seed cadastra
+    // é da Anthropic: troca a empresa de IA antes, como o dono faria.
+    const provedor = page.locator("#provider");
+    if ((await provedor.count()) > 0) {
+      await provedor.click();
+      await page.getByRole("option", { name: /anthropic|claude/i }).first().click();
+    }
     for (const id of ["model", "credential_id", "channel_session_id"]) {
       const gatilho = page.locator(`#${id}`);
       if ((await gatilho.count()) === 0) continue;
       await gatilho.click();
-      const opcoes = page.getByRole("option");
+      // Só as opções que se pode escolher: a "chave desta instalação" de um
+      // provedor sem chave no `.env` aparece, mas desabilitada.
+      const opcoes = page.locator('[role="option"]:not([data-disabled])');
       const quantas = await opcoes.count();
       expect(quantas, `o campo "${id}" abriu sem nenhuma opção para escolher`).toBeGreaterThan(0);
       await opcoes.first().click();

@@ -2,7 +2,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET/PATCH /api/v1/settings/variaveis — Configurações › Variáveis da empresa.
  *
- * GET (atendente ou acima): a lista, para o campo de mensagem preencher as
+ * GET (qualquer membro): a lista, para o campo de mensagem preencher as
  * respostas rápidas e o editor de chatbot mostrar o que existe.
  *
  * PATCH (gerente ou acima): troca a lista inteira em
@@ -29,7 +29,10 @@ const corpoSchema = z.object({ variaveis: variaveisDaEmpresaSchema });
 
 export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  const authz = await requireRole("agent", { requestId, resource: "conversations" });
+  // Leitura é de qualquer membro (`viewer`+): a Inbox lê isto para desenhar o
+  // cabeçalho da conversa, e quem só pode VER (leitor, suporte em somente
+  // leitura) recebia 403 ao abrir uma conversa. Gravar continua no PATCH/POST.
+  const authz = await requireRole("viewer", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
 
   const supabase = await createClient();
