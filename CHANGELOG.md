@@ -8,6 +8,198 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [2.0.0] — 2026-12-02
+
+Primeira versão publicada do ChatAI Online. Abaixo, só os títulos; o texto completo de cada item está em `docs/chataionline/notas-2.0.0-completas.md`.
+
+### ⚠️ Requer atenção
+
+- **Códigos de recuperação da verificação em duas etapas voltam a funcionar, guardados só pelo servidor** Quem já tinha a verificação em duas etapas ligada precisa gerar códigos novos em Configurações › Segurança (a tela mostra o aviso). Trocar o `INTERNAL_SECRET` também invalida os códigos já emitidos.
+- **Campanhas e prospecção fria viram módulo opcional, desligado por padrão** Se a sua instalação usa campanhas ou prospecção, ligue a chave "Campanhas e prospecção (disparo para quem não chamou)" em Sistema › Módulos opcionais depois de atualizar. Até lá, nenhuma campanha envia.
+- **Instalação e atualização usam as imagens deste fork** Antes de atualizar uma VPS, confira que o workflow **Publicar imagem Docker** deste repositório rodou na `main`, que os três pacotes (`deskcommcrm`, `deskcomm-worker`, `deskcomm-scheduler`) estão como **públicos** no GitHub (pacote novo nasce privado), e que existe uma versão marcada (`v...`). O pré-voo do atualizador recusa a troca enquanto alguma imagem não existir ou for privada.
+- **Reações do WhatsApp aparecem na conversa, e o atendente também pode reagir** Quem atualiza pelo `update.sh` não precisa fazer nada: ele aplica o banco (migration 0525) e recria o WhatsApp com o evento de reação ligado. Quem atualiza à mão precisa rodar o `up -d` do compose inteiro (ou recriar o contêiner do WhatsApp) para ele passar a avisar as reações.
+- **O tronco SIP da instalação só serve a outras empresas quando o servidor autoriza** Só para instalação com mais de uma empresa que liga pelo tronco do servidor: depois de atualizar, ou cada empresa configura o próprio tronco em Configurações › Telefonia, ou o operador acrescenta `VOIP_TRUNK_COMPARTILHADO=ligado` ao `.env` e reinicia o app. Até lá, a empresa sem tronco próprio não consegue ligar nem cadastrar número no tronco do servidor. Números cadastrados antes da atualização continuam recebendo ligações: confira em Configurações › Telefonia de cada empresa se algum deles é do servidor.
+
+### Adicionado
+
+- Agenda — convidar pessoas da equipe para o compromisso
+- Agenda — visão "Quadro" com uma linha por profissional
+- O agente de IA pode responder em áudio (nota de voz), com a voz que você escolher
+- Agentes de IA não atendem em feriado (opcional), ignoram contatos internos, passam a conversa para outro agente e o Testar vira conversa
+- Texto de reserva nas variáveis, "usar como exemplo para a IA" e campos do card no resumo da passagem
+- O sistema pode ser instalado no celular como app, com uma tela que guia a instalação por sistema
+- Assinatura do atendente e a tela Configurações › Conversas
+- Atualização segura — voltar em um clique, e volta sozinha se o site cair
+- Automações — nova ação "Enviar e-mail"
+- Cada envio de automação escolhe o que fazer quando o contato tem horário marcado
+- Automações — nova ação "Tirar tag" (do negócio ou do contato)
+- Automação pode rodar no máximo uma vez por contato, ou só depois de N horas
+- Aviso de agendamento no WhatsApp do dono, com resumo do dia às 7h
+- Baixar o histórico da conversa em texto ou PDF
+- Respostas rápidas viajam entre organizações como blueprint
+- Botão Ajuda com chat de suporte que conhece o CRM
+- Chat da equipe — conversa interna sem sair do CRM
+- Chat no site — um balão de conversa para colar no seu site
+- Chatbot Builder — fluxos de atendimento no WhatsApp, sem IA e sem custo de token
+- Chatbot — Definir condição, Multi-condicional, Campo do contato e Criar uma nota
+- Editor de chatbot — ideias de bot, organizar blocos, ajuda de cada passo e linhas com seta
+- Chatbot — estatística de cada bloco, com CSV
+- Chatbot — etiquetas da conversa e a condição "Campo do contato"
+- Chatbot — passo "Iniciar follow-up" com os follow-ups do CRM
+- Chatbot — "Iniciar por automação" e a ação de automação "Iniciar chatbot"
+- Chatbot — Enviar mídia, Agendar horário, Negócio no funil, Acionar outro fluxo, mensagem de espera e Testar
+- Chatbot — opções extras nos blocos, como na Umbler
+- Chatbot — condições da conversa, Distribuir fluxo, Bloquear e Excluir contato, Iniciar manualmente
+- Chatbot — rascunho e versões, uma passagem por atendimento, WebHook completo
+- Chatbot — Aguardar intervalo, Aguardar até, Pedir para avaliar, Pedir feedback escrito e Notificar atendente
+- Chatbot — quem fechou, agenda avançada, caminho se falhar, fluxo em paralelo e chave do WebHook em outro cabeçalho
+- Chatbot — mais modos de transferir e Notificar com escolha de quem avisar
+- Chatbot — Valor, Enviar formulário, Enviar template, Transferir p/ agentes de IA e Fluxo de espera
+- Chatbot — modos de transferência, formato da resposta, prazo, link de pagamento, botões e biblioteca de mídia
+- Chatbot — passo WebHook (chamar um sistema de fora e usar a resposta no fluxo)
+- Cold Call (fila de ligações), agente de voz mais esperto e automação de ligação não atendida
+- Automações ganham condições novas
+- Duas marcas na ficha do contato — "Contato pessoal" e "Sempre atendimento humano"
+- Contatos — marque vários na lista e exporte só eles em CSV ou vCard
+- Contatos — telefone digitado do jeito brasileiro vira +55 sozinho
+- Ocultar conversa e o bloco "Visibilidade da conversa" do chatbot
+- Conversa privada — cadeado na Inbox e passo "Privar ou liberar" no chatbot
+- Conversa sem resposta volta para a fila
+- O atendente pode ver as conversas do próprio setor
+- Venda devolvida ao pixel do TikTok, do Pinterest e do Taboola
+- Convidar um colega para atender junto
+- A cópia de um playbook do catálogo avisa quando sai versão nova, e deixa adotar
+- Desempenho — quadro "Por etiqueta", com mediana da 1ª resposta
+- Novo jeito de distribuir conversas: menor carga
+- Cada número com seu jeito de distribuir
+- E-mail de confirmação quando a assinatura é cancelada
+- E-mails de boas-vindas, de plano e de reembolso
+- Empresas ganham consulta de CNPJ antes de criar, edição e exclusão na tela, e o CNPJ mantém a máscara quando o enriquecimento falha
+- Módulo opcional para quem vende para empresas — Empresas, Pessoas que decidem e importação de planilha
+- Encaminhar e favoritar mensagens na conversa
+- Cada agente pode ter a própria espera que junta as mensagens picadas do cliente
+- Levar para outro funil deixa escolher a etapa de entrada
+- A tela de Contatos passa a exportar o que ela mesma importa, em CSV e vCard
+- Exportar todos os dados da conta, avisos por e-mail e exclusão no fim do prazo
+- A ficha do contato guarda vários telefones
+- Figurinhas salvas — guardar e mandar figurinhas na conversa
+- Fechar a conversa com uma despedida ou um chatbot de encerramento
+- O follow-up do agente escolhe o que fazer quando o contato tem horário marcado
+- Follow-up ganha o passo "Atualizar o card"
+- O passo de mensagem do follow-up aceita mais de uma redação, e o sistema alterna entre elas
+- Cada agente escolhe se vê as fotos do cliente
+- Funil com aba Lista, etapa de entrada escolhida, pós-venda ao ganhar e tarefas no card
+- Grupos de clientes no chat, com resposta dos atendentes
+- Módulo opcional de Honorários para escritórios de advocacia
+- Cada setor pode ter o próprio horário
+- A IA pode passar a conversa para um setor
+- A IA pode responder num grupo do WhatsApp, quando você liberar
+- Conversas antigas do WhatsApp entram no atendimento, e as da queda do número voltam sozinhas
+- Importar contatos do celular (arquivo .vcf)
+- O painel da conversa mostra o follow-up do contato, com Parar e Iniciar
+- Botão "Iniciar conversa" no Inbox
+- Inbox com ações em várias conversas de uma vez, filtro por várias etiquetas (E/OU) e por atendente
+- Reações do WhatsApp aparecem na conversa, e o atendente também pode reagir
+- Inbox mostra por que a mensagem falhou e deixa tentar de novo, marca conversas em que você foi citado e pode exigir "Assumir" antes de responder
+- Inbox mais completa — vários anexos, arrastar arquivo, anexo na nota, texto do áudio e nome da agenda do celular
+- Botão "Inserir variável" e a linha da mensagem que some quando o campo está vazio
+- O Jev ganha mais tarefas — pedidos do cliente, follow-up, urgência represada e o roteador sozinho
+- Jev — conferir os fatos da resposta e os campos que a IA grava
+- Kiwify e Cakto — o pedido vira um negócio que anda de etapa e pode disparar o chatbot
+- Lojas virtuais na Captação — Shopify, Yampi, WooCommerce, CartPanda e Wix
+- Automações — nova ação "Mensagem para a equipe"
+- Agendar mensagem, nota ou chatbot dentro da conversa
+- Meta do mês no Desempenho
+- Automações e follow-up mandam imagem, vídeo, áudio e documento
+- Empresa nova nasce com a IA de uma empresa-modelo escolhida pela instalação
+- Novo contato — campos personalizados e etiquetas sugeridas
+- Nuvemshop — pedidos, Pix e boleto e carrinho abandonado viram negócio no funil
+- Painel de atendimento — quem espera, quem está em atendimento e quem foi atendido hoje
+- Os avisos com o app fechado passam a funcionar sem configurar nada, porque a instalação e a atualização criam o par de chaves uma única vez
+- Chatbot — "Pedir para digitar" com várias respostas aceitas e regra própria
+- Prospecção ganhou arquivar campanha, baixar a lista e "Sua voz nas mensagens", e a primeira mensagem usa mais do que a busca achou
+- Prospecção completa — auditoria do site, conferência de WhatsApp, planilha própria e uma campanha por número
+- Prospecção — escolher onde buscar as empresas (Apify, Scavio ou motor próprio)
+- Prospecção entende "não tenho interesse" e "fala comigo depois"
+- Dois agentes no mesmo número, cada um com o seu público
+- Ver quem mais da equipe está com a conversa aberta
+- Reatribuição automática — tirar da conversa o atendente que está offline
+- Desempenho — quadro "Por canal" (atendimentos e tempo de resposta por número)
+- Respostas rápidas com foto e áudio, em grupos, e como botões em cima do campo de mensagem
+- A limpeza automática de mídia antiga ganha um interruptor, e a conversa avisa quando a mídia foi apagada
+- A lista da Inbox mostra o setor de cada conversa
+- Setores de atendimento — a conversa vai para o setor certo e só os membros dele a recebem
+- Contatos — sincronizar a agenda do celular do número conectado
+- Tarefas dentro do card do negócio, com responsável, e o selo de pendências no quadro
+- Telefone oculto — esconder o número dos contatos de alguns atendentes
+- Troca de plano pela tela (Essencial ↔ Impulso)
+- Variáveis da empresa ({{empresa.endereco}}, {{empresa.pix}}…)
+- Vendas por campanha — Facebook e Instagram, Google Ads, TikTok Ads, Pinterest Ads e Taboola Ads
+- Automações e webhooks — novos gatilhos "negócio ganho" e "negócio perdido"
+
+### Alterado
+
+- Camada comercial opcional — assinatura obrigatória e cota de agentes de IA por plano
+- O cadastro pede o seu nome, e o nome do negócio fica para o onboarding
+- Empresa de IA, modelo, chave e freios do agente ficam só com o super-admin
+- Campanhas e prospecção fria viram módulo opcional, desligado por padrão
+- Instalação e atualização usam as imagens deste fork
+- Logo próprio nas telas de acesso respeita o tamanho do arquivo, até 80 px de altura
+- O agente encerra o atendimento sem a chamada extra à IA depois da última mensagem
+- Instalação parada consulta muito menos o banco
+- A contratação e as permissões acompanham o plano da organização
+- Planos — Escala direto no checkout, recursos novos distribuídos por plano, extras cobrados à parte e e-mail da troca de plano
+- Planos liberam exatamente o que a página de vendas promete — e um chatbot por número
+- O checkpoint e a abertura do turno saem de inbound-turn.ts para um módulo próprio em abertura/
+- Roteiro de perguntas já concluído não recomeça para o mesmo cliente, a não ser que o roteiro permita
+- Temas claro e escuro em violeta e revisão dos textos de IA
+- O tronco SIP da instalação só serve a outras empresas quando o servidor autoriza
+- O passo do WhatsApp abre direto no QR code, com vídeo opcional acima
+
+### Corrigido
+
+- Segurança — quem ligou a verificação em duas etapas confirma o código antes das ações de administrador
+- O agendador de tarefas voltou a subir
+- Segurança — correções da auditoria de 14/11 (o que entrou desde a comparação com a Umbler)
+- Segurança — correções da auditoria de 18/11 (atualização do sistema, mídia, agenda, conversas e planilhas)
+- Webhooks de entrada e de saída voltam a funcionar, e a anonimização de conta inteira não pula contatos
+- Segurança — a Captação confere melhor quem manda e o que é cada envio
+- O guardião do espanhol reprova t() sobre o que o operador digitou
+- Códigos de recuperação da verificação em duas etapas voltam a funcionar, guardados só pelo servidor
+- Segurança — filtro de etiqueta e endereço de contato inválido não derrubam mais a rota
+- Incluir credencial só confirma depois que o servidor salvou
+- Segunda rodada da auditoria de segurança — permissões, LGPD e telemetria
+- Segurança — texto com caractere nulo e método TRACE não derrubam mais a API
+- Segurança — eventos do funil só de quem pode, e o IP do clique sai na anonimização
+- Foto ou áudio não chega duas vezes ao cliente quando a internet cai no meio do envio
+- Correções escolhidas do produto original — pausa da IA, eco do WhatsApp, Publicar, produtos e mais
+- Segurança — imagens do app e do worker sem npm/pnpm e com o sistema atualizado
+- O Inbox diz por que a lista não carregou e não some com as conversas quando o servidor está lento
+- Segurança — três falhas confirmadas no banco e corrigidas
+- Ligação que ficou "tocando" é encerrada sozinha, e o radar só pede revisão de proposta de negócio aberto
+- Segurança — o código de verificação em duas etapas tem limite de tentativas no servidor
+- Segurança — links dos e-mails de convite e de LGPD não viram código, e o aviso de e-mail desligado não guarda dados do cliente
+- Segurança — Next.js e bibliotecas atualizados para versões sem falhas conhecidas
+- A nota interna chega na hora para quem pode ver a conversa, e deixa de aparecer para quem não pode
+- Segurança — avisos da Nuvemshop sem assinatura não deixam rastro na auditoria de outra empresa
+- As chaves de IA podem ser cadastradas sem exigir uma coluna nova
+- Segurança — política de conteúdo (CSP) mínima em todas as telas
+- O teste do agente identifica a conexão ausente do motor de IA
+- O painel de provedores mostra o modelo usado para embeddings
+- Segurança — três reforços depois da auditoria de 21/11
+- A confirmação de acesso preserva o endereço local de desenvolvimento
+- Segurança — o administrador da plataforma com verificação em duas etapas confirma o código também nas rotas da API
+- Com rodízio ligado, a conversa espera a IA qualificar antes de ir para um atendente
+- Segurança — avisos param ao sair da conta, busca de site sem desvio de DNS e conferência de WhatsApp com as regras da prospecção
+- Segurança — portas fechadas pela auditoria de novembro de 2026
+- Senha nova longa demais agora explica o motivo
+- Argumentos privados das ações deixam de aparecer no terminal local
+- Follow-up de silêncio para de mandar mensagem a cada poucos minutos para o mesmo contato
+- Ajustes de tela achados pelos testes automáticos
+- Textos que confundiam em Credenciais, Marca, Equipe e Etapas do funil
+- Cobrança — troca de plano sem valor trocado no Asaas, e descida paga não se desfaz
+- Captação — negócio já ganho não volta para o carrinho
+
 ## [1.60.0] — 2026-09-28
 
 ### Adicionado
@@ -9218,7 +9410,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v1.60.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/melgarafael/DeskcommCRM/compare/v1.60.0...v2.0.0
 [1.60.0]: https://github.com/melgarafael/DeskcommCRM/compare/v1.59.0...v1.60.0
 [1.59.0]: https://github.com/melgarafael/DeskcommCRM/compare/v1.58.1...v1.59.0
 [1.58.1]: https://github.com/melgarafael/DeskcommCRM/compare/v1.58.0...v1.58.1
