@@ -115,7 +115,23 @@ export async function loginComoAdmin(page: Page, creds: CredsE2E): Promise<Creds
 }
 
 /** O DONO DO SERVIDOR — quem alcança `/admin/**`. */
+let donoPromovido = false;
+/**
+ * Garante que o `e2e-dono` está em `platform_admins` (e que o `e2e-admin` NÃO
+ * está). Quem promove é `seed-e2e-system-update.ts`, idempotente; sem ele, o
+ * dono é só `admin` da organização, e no ChatAI Online provedor, modelo e
+ * chave da IA ficam escondidos e são sobrescritos pelo padrão da plataforma
+ * (`lib/ai/agents/config-tecnica.ts`) — o agente nascia sem chave e publicar
+ * dava `credential_missing`. Roda uma vez por processo do Playwright.
+ */
+export function garantirDonoPromovido(): void {
+  if (donoPromovido) return;
+  execFileSync("npx", ["tsx", "scripts/seed-e2e-system-update.ts"], { stdio: "inherit" });
+  donoPromovido = true;
+}
+
 export async function loginComoDono(page: Page, creds: CredsE2E): Promise<CredsE2E> {
+  garantirDonoPromovido();
   return loginComoPapel(page, creds, "dono");
 }
 

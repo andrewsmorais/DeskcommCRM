@@ -60,6 +60,21 @@ test.describe("a Agenda como o dono do produto a usa", () => {
     // vitrine, e NINGUÉM o via aqui. Componente provado e não montado é o mesmo
     // que componente ausente, do ponto de vista de quem usa.
     await page.goto("/app/agenda");
+    // Diagnóstico: o CI de 01/12 achou DUAS telas de agenda no DOM. Se voltar
+    // a acontecer, o relatório diz onde a segunda está pendurada.
+    await page.waitForLoadState("networkidle").catch(() => undefined);
+    const ondeEstao = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-testid="tela-agenda"]')].map((el) => {
+        const cadeia: string[] = [];
+        let no: Element | null = el.parentElement;
+        while (no && cadeia.length < 8) {
+          cadeia.push(`${no.tagName.toLowerCase()}${no.id ? "#" + no.id : ""}.${(no.getAttribute("class") ?? "").split(" ").slice(0, 2).join(".")}${no.getAttribute("hidden") !== null ? "[hidden]" : ""}`);
+          no = no.parentElement;
+        }
+        return cadeia.join(" < ");
+      }),
+    );
+    expect(ondeEstao.length, `telas de agenda no DOM: ${JSON.stringify(ondeEstao)}`).toBe(1);
     await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: ESPERA });
 
     const filtro = page.getByTestId("filtro-de-pessoas");

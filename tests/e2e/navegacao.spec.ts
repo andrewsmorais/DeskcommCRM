@@ -228,6 +228,9 @@ test.describe("navegação agrupada", () => {
       const r = nav.getBoundingClientRect();
       return {
         rola: nav.scrollHeight > Math.round(r.height) + 1,
+        // Para o relatório dizer QUANTO passa, não só que passa.
+        conteudo: nav.scrollHeight,
+        altura: Math.round(r.height),
         titulosFora: [...nav.querySelectorAll("h2")].filter(
           (h) => h.getBoundingClientRect().bottom > r.bottom,
         ).length,
@@ -235,7 +238,7 @@ test.describe("navegação agrupada", () => {
     });
 
     expect(m.titulosFora, "grupo inteiro invisível é o problema que viemos resolver").toBe(0);
-    expect(m.rola, "em 900px o menu inteiro tem de caber sem scroll").toBe(false);
+    expect(m.rola, `em 900px o menu inteiro tem de caber sem scroll — conteúdo ${m.conteudo}px, cabe ${m.altura}px`).toBe(false);
   });
 
   test.describe("mobile", () => {

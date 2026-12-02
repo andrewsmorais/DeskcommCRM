@@ -19,6 +19,7 @@
  * caminhos já tem spec própria. O que esta spec dirige pela tela é exatamente o
  * que a frente de gatilhos entregou: o controle de gatilho e o efeito dele.
  */
+import { garantirDonoPromovido } from "./helpers/login-admin";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -81,6 +82,8 @@ let creds = loadCreds();
 // delas hoje. A precondição existe para que a primeira que abrir não passe
 // medindo o escape. O raciocínio inteiro está em `utils/precondicao.ts`.
 test.beforeAll(async () => {
+  // Os casos de IA entram como `e2e-dono`: ele precisa ser super-admin.
+  garantirDonoPromovido();
   await afirmarAdminDeTenantPuro(creds.users.admin!.email);
 });
 

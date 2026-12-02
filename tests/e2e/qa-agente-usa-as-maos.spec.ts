@@ -19,6 +19,7 @@
  * ⚠️ CONSOME CRÉDITO DE VERDADE. É o preço de saber se funciona de fato.
  * Não é gate de CI: é instrumento de observação, rodado sob demanda.
  */
+import { garantirDonoPromovido } from "./helpers/login-admin";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -61,6 +62,8 @@ const ts = Date.now();
 // a IDENTIDADE, para que a próxima asserção não pegue carona no escape. Ver
 // `utils/precondicao.ts` para a medição completa.
 test.beforeAll(async () => {
+  // Os casos de IA entram como `e2e-dono`: ele precisa ser super-admin.
+  garantirDonoPromovido();
   await afirmarAdminDeTenantPuro(creds.users.admin!.email);
 });
 
