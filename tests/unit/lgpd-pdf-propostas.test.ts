@@ -24,7 +24,7 @@ function payload(proposals: ProposalRow[] | undefined): ExportPayload {
     no_local_footprint: false,
     contact: null,
     consents: [], conversations: [], messages_count_total: 0, messages_recent: [], leads: [], orders: [],
-    activities: [], appointments: [], sales: [], proposals, tasks: [], webhook_captures: [],
+    activities: [], appointments: [], sales: [], proposals, tasks: [], webhook_captures: [], ad_clicks: [],
     audit_log_extract: [], meeting_deliveries: [], voice_calls: [], prospecting_candidates: [], cases: [],
     case_events: [], case_chat_messages: [], checkpoints: [], passagens: [], avisos_de_caso: [], demandas: [],
     campaign_recipients: [], campaign_suppressions: [], appointment_notices: [],

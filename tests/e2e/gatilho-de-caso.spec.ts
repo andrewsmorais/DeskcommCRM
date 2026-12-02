@@ -24,6 +24,7 @@
  * tabela, e o INSERT passa pelo MESMO trigger que o turno do agente dispararia:
  * o caminho ATÉ o gatilho é encurtado, o gatilho não.
  */
+import { garantirDonoPromovido } from "./helpers/login-admin";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -47,6 +48,8 @@ interface Creds {
   org_id: string;
   users: Record<string, { email: string }>;
   admin_totp?: { factor_id: string; secret: string };
+  /** O `e2e-dono` (super-admin), que o seed também grava. */
+  dono_totp?: { factor_id: string; secret: string };
   followup_agent_fixtures?: { credential_id: string; channel_session_id: string };
 }
 
@@ -74,6 +77,8 @@ let creds = loadCreds();
 // delas hoje. A precondição existe para que a primeira que abrir não passe
 // medindo o escape. O raciocínio inteiro está em `utils/precondicao.ts`.
 test.beforeAll(async () => {
+  // Os casos de IA entram como `e2e-dono`: ele precisa ser super-admin.
+  garantirDonoPromovido();
   await afirmarAdminDeTenantPuro(creds.users.admin!.email);
 });
 
@@ -155,7 +160,10 @@ test.describe("gatilho de caso aberto", () => {
     test.setTimeout(240_000);
     expect(creds.admin_totp?.secret, "seed deve gravar admin_totp").toBeTruthy();
 
-    await loginComTotp(page, creds.users.admin!.email, creds.admin_totp!.secret);
+    // No ChatAI Online provedor, modelo e chave da IA são configuração técnica
+    // que só o super-admin da plataforma vê e grava (lib/ai/agents/config-tecnica.ts).
+    // O `e2e-dono` é esse super-admin e também `admin` da organização de teste.
+    await loginComTotp(page, creds.users.dono!.email, creds.dono_totp!.secret);
     const secret = segredoInterno();
 
     const marca = Date.now();
@@ -233,9 +241,13 @@ test.describe("gatilho de caso aberto", () => {
       expect(criaAgente.status()).toBe(201);
       const criado = (await criaAgente.json()) as { data: { agent: { id: string }; version: { id: string } } };
       agentId = criado.data.agent.id;
+      const publica = await page.request.post(`/api/v1/ai/agents/${agentId}/publish`, {
+        data: { version_id: criado.data.version.id },
+      });
+      // Com o código da recusa no relatório (credential_*, model_not_found…).
       expect(
-        (await page.request.post(`/api/v1/ai/agents/${agentId}/publish`, { data: { version_id: criado.data.version.id } })).status(),
-        "o gate só libera com agente PUBLICADO",
+        publica.status(),
+        `o gate só libera com agente PUBLICADO — resposta: ${publica.ok() ? "" : await publica.text()}`,
       ).toBe(200);
 
       // ---- 4. O AGENTE ABRE O CASO (trigger 0148 emite ai.case_opened) ----

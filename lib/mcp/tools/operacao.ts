@@ -22,6 +22,7 @@
  * automática, e criar resposta pronta. Ver o cabeçalho de cada módulo de
  * `lib/operacao/` para o porquê de cada uma.
  */
+import { roleAtLeast } from "@/lib/auth/types";
 import { z } from "zod";
 
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -315,7 +316,13 @@ export const crmListWebhookSources: McpToolDefinition<typeof listSourcesShape> =
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
-    return { entradas: await listarEntradasAutomaticas(deps(ctx), { apenasAtivas: input.only_active }) };
+    const entradas = await listarEntradasAutomaticas(deps(ctx), { apenasAtivas: input.only_active });
+    // O endereço secreto (`path_token`) é de quem administra a Captação: a tela
+    // e a RLS (0574) exigem gerente. Esta tool aceita atendente — e a IA — e o
+    // client dela é service-role, que ignora a RLS. Abaixo de gerente o endereço
+    // não sai (item V6 da auditoria de 21/11/2026).
+    if (roleAtLeast(ctx.role, "manager")) return { entradas };
+    return { entradas: entradas.map(({ path_token: _endereco, ...resto }) => resto) };
   },
 };
 

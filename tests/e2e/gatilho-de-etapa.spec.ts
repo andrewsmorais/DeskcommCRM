@@ -19,6 +19,7 @@
  * caminhos já tem spec própria. O que esta spec dirige pela tela é exatamente o
  * que a frente de gatilhos entregou: o controle de gatilho e o efeito dele.
  */
+import { garantirDonoPromovido } from "./helpers/login-admin";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -44,6 +45,8 @@ interface Creds {
   password: string;
   users: Record<string, { email: string }>;
   admin_totp?: { factor_id: string; secret: string };
+  /** O `e2e-dono` (super-admin), que o seed também grava. */
+  dono_totp?: { factor_id: string; secret: string };
   followup_agent_fixtures?: { credential_id: string; channel_session_id: string };
 }
 
@@ -79,6 +82,8 @@ let creds = loadCreds();
 // delas hoje. A precondição existe para que a primeira que abrir não passe
 // medindo o escape. O raciocínio inteiro está em `utils/precondicao.ts`.
 test.beforeAll(async () => {
+  // Os casos de IA entram como `e2e-dono`: ele precisa ser super-admin.
+  garantirDonoPromovido();
   await afirmarAdminDeTenantPuro(creds.users.admin!.email);
 });
 
@@ -142,7 +147,10 @@ test.describe("gatilho de etapa do funil", () => {
     expect(creds.admin_totp?.secret, "seed deve gravar admin_totp").toBeTruthy();
     expect(creds.followup_agent_fixtures, "seed-e2e-followup-agent.ts deve gravar as fixtures").toBeTruthy();
 
-    await loginComTotp(page, creds.users.admin!.email, creds.admin_totp!.secret);
+    // No ChatAI Online provedor, modelo e chave da IA são configuração técnica
+    // que só o super-admin da plataforma vê e grava (lib/ai/agents/config-tecnica.ts).
+    // O `e2e-dono` é esse super-admin e também `admin` da organização de teste.
+    await loginComTotp(page, creds.users.dono!.email, creds.dono_totp!.secret);
 
     const marca = Date.now();
     const nomeDoFluxo = `E2E Gatilho Etapa ${marca}`;
@@ -300,7 +308,12 @@ test.describe("gatilho de etapa do funil", () => {
       const publicaAgente = await page.request.post(`/api/v1/ai/agents/${agentId}/publish`, {
         data: { version_id: criado.data.version.id },
       });
-      expect(publicaAgente.status(), "o gate só libera com agente PUBLICADO").toBe(200);
+      // A recusa traz o código (credential_*, model_not_found, channel_session_*):
+      // sem ele no relatório, o vermelho do CI não diz qual das 16 regras barrou.
+      expect(
+        publicaAgente.status(),
+        `o gate só libera com agente PUBLICADO — resposta: ${publicaAgente.ok() ? "" : await publicaAgente.text()}`,
+      ).toBe(200);
 
       // ---- 4. o movimento, no quadro, pelo teclado ----
       await page.goto(`/app/pipelines/${funil.id}`);

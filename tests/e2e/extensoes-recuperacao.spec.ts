@@ -147,12 +147,14 @@ test("recupera preparação em HTTP real e mantém tema, idioma e fallback legí
     if (error) throw new Error(error.message);
     catalogId = data.id as string;
 
-    const theme = page.getByRole("button", { name: /^Tema:/ });
+    // O botão do ChatAI Online alterna claro ↔ escuro e o rótulo diz o que o
+    // clique FAZ: no escuro ele oferece "Ativar tema claro".
+    const theme = page.getByRole("button", { name: /^Ativar tema (claro|escuro)$/ }).first();
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      if ((await theme.getAttribute("aria-label"))?.includes("Tema: dark")) break;
+      if ((await page.locator("html").getAttribute("data-theme")) === "dark") break;
       await theme.click();
     }
-    await expect(theme).toHaveAttribute("aria-label", /Tema: dark/);
+    await expect(theme).toHaveAttribute("aria-label", "Ativar tema claro");
     // O produto marca o tema no atributo (lib/theme.tsx: setAttribute("data-theme")), não em classe.
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await capturar(page, testInfo, "recuperacao-dark.png");

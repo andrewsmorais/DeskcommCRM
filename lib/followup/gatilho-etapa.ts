@@ -48,6 +48,7 @@ import { serviceForEvent } from "@/lib/atendimento/origem";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
+import { entradaNaEtapaConfere, lerEtapaDoNegocio, type EtapaDoNegocio } from "@/lib/leads/etapa-confere";
 import { flowGraphSchema } from "./graph-schema";
 import { triggerConfigSchema } from "./api-schemas";
 import {
@@ -77,6 +78,13 @@ export interface GatilhoEtapaDb {
   carregaPointersDeEtapa(orgId: string): Promise<PointerDeEtapa[]>;
   /** `contact_id` do negócio — `null` quando o negócio não tem contato (coluna é nullable). */
   carregaContatoDoNegocio(orgId: string, leadId: string): Promise<string | null>;
+  /**
+   * A etapa GRAVADA do negócio, para conferir o aviso (reforço da auditoria de
+   * 21/11/2026, `lib/leads/etapa-confere.ts`). `null` = negócio inexistente.
+   * O adapter de produção sempre a implementa; um dublê de teste que não a
+   * declara mede só a regra de pointers, como antes.
+   */
+  carregaEtapaDoNegocio?(orgId: string, leadId: string): Promise<EtapaDoNegocio | null>;
   /** id do nó `trigger` do grafo pinado; `null` se a version sumiu (defensivo). */
   carregaNoDeGatilho(orgId: string, versionId: string): Promise<NoDeGatilho | null>;
   /** `inserted:false` = 23505 (contato já vivo em algum fluxo) → skip silencioso. */
@@ -122,6 +130,8 @@ export interface GatilhoEtapaSummary {
   skipped_stale_origin?: number;
   /** Negócio entrou na etapa mas não tem contato — não há a quem escrever. Contado, nunca calado. */
   sem_contato: number;
+  /** O aviso não confere com a etapa gravada do negócio: nada armado. Contado, nunca calado. */
+  fora_da_etapa?: number;
 }
 
 export interface GatilhoEtapaDeps {
@@ -172,6 +182,18 @@ export async function aplicaGatilhoDeEtapa(
   // etapa não tem fluxo armado, e uma ida ao banco por card arrastado seria
   // custo puro.
   if (armados.length === 0) return summary;
+
+  // O aviso é PISTA; o negócio gravado é a VERDADE. Um aviso que nenhum momento
+  // sustenta (o negócio está noutra etapa e não se mexeu desde que ele nasceu)
+  // não arma follow-up para o cliente. Depois do corte de pointers, como a
+  // leitura do contato: quem não configurou nada não paga a ida ao banco.
+  if (deps.db.carregaEtapaDoNegocio) {
+    const negocio = await deps.db.carregaEtapaDoNegocio(row.organization_id, negocioId);
+    if (!negocio || !entradaNaEtapaConfere(negocio, etapaDestino, row.created_at)) {
+      summary.fora_da_etapa = armados.length;
+      return summary;
+    }
+  }
 
   const contatoId = await deps.db.carregaContatoDoNegocio(row.organization_id, negocioId);
   if (!contatoId) {
@@ -284,6 +306,10 @@ export function createSupabaseGatilhoEtapaDb(admin: SupabaseClient): GatilhoEtap
         .maybeSingle();
       if (error) throw new Error(error.message);
       return data?.contact_id ?? null;
+    },
+
+    async carregaEtapaDoNegocio(orgId, leadId) {
+      return lerEtapaDoNegocio(admin, orgId, leadId);
     },
 
     async carregaNoDeGatilho(orgId, versionId) {

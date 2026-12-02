@@ -18,7 +18,7 @@ import { expect, test } from "./helpers/test";
 
 import { PONTOS_DE_IA } from "@/lib/ai/pontos/registro";
 
-import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
+import { lerCreds, loginComoDono, type CredsE2E } from "./helpers/login-admin";
 
 /**
  * Entra como ADMIN, com MFA — e não é detalhe de teste.
@@ -54,7 +54,9 @@ test.beforeAll(() => {
 });
 
 test.beforeEach(async ({ page }) => {
-  creds = await loginComoAdmin(page, creds);
+  // Provedor, modelo e chave da IA só aparecem para o super-admin no ChatAI Online
+  // (lib/ai/agents/config-tecnica.ts); o `e2e-dono` é ele e é admin da organização.
+  creds = await loginComoDono(page, creds);
 });
 
 test("F0/F1 — o painel abre agrupado, explica os pontos e diz a origem", async ({ page }) => {

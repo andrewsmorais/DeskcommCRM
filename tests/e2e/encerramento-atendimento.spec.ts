@@ -167,7 +167,15 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
     await page.waitForURL(/\/app(?:\/|$)/);
     await abrirConversa(page, conversation);
     const panel = page.getByTestId("inbox-demandas");
-    await expect(panel.getByText("Demanda vigente neste canal")).toBeVisible();
+    // Diagnóstico para o relatório do CI: o que o painel mostra de fato.
+    const noPainel = await panel
+      .first()
+      .innerText({ timeout: 10_000 })
+      .catch(() => "(painel inbox-demandas não encontrado)");
+    await expect(
+      panel.getByText("Demanda vigente neste canal"),
+      `painel de demandas mostra: ${JSON.stringify(noPainel.slice(0, 400))}`,
+    ).toBeVisible();
     await expect(page.getByTestId("inbox-memoria")).toContainText("Preferência de horário");
     // DoD 12 para a issue #908: o rótulo do botão que CRIA o lead provado pela
     // tela, não só em jsdom. O painel é `flex flex-wrap` e o rótulo ficou mais
@@ -269,7 +277,12 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
     const language = await db.auth.admin.updateUserById(user, { user_metadata: { locale: "es" } });
     if (language.error) throw language.error;
     await page.reload();
-    await expect(page.getByTestId("inbox-memoria")).toContainText("Historial cerrado — sin tareas pendientes");
+    // Depois do reload as seções da memória voltam a carregar (fatos e
+    // histórico juntos). Medido no CI de 02/12: aos 5 s o painel ainda não tinha
+    // nem os fatos — carregando, não ausente. 15 s é o teto de leitura.
+    await expect(page.getByTestId("inbox-memoria")).toContainText("Historial cerrado — sin tareas pendientes", {
+      timeout: 15_000,
+    });
     await expect(page.getByTestId("inbox-memoria")).toContainText("Resuelto");
     await page.screenshot({ path: `${evidence}/task4-historico-es.png`, fullPage: true });
     await page.getByRole("button", { name: "Reabrir", exact: true }).click();

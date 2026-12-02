@@ -31,6 +31,7 @@ import { normalizarIdioma } from "@/lib/i18n/idiomas";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { corpoDoAvisoDeEtapa, tituloDoAvisoDeEtapa } from "./aviso-de-etapa";
+import { entradaNaEtapaConfere, lerEtapaDoNegocio } from "./etapa-confere";
 
 const CONSUMER_KEY = "leads.aviso-de-etapa";
 
@@ -71,6 +72,19 @@ async function handle(row: EventRow): Promise<HandlerResult> {
   if (error) return falhou(`leitura da etapa falhou: ${error.message}`);
   const lida = etapa as { name: string; avisar_na_central: boolean | null } | null;
   if (!lida?.avisar_na_central) return resultado("skipped", "etapa_sem_aviso");
+
+  // O aviso é PISTA; o negócio gravado é a VERDADE (reforço da auditoria de
+  // 21/11/2026, `./etapa-confere.ts`): a equipe não é chamada para separar um
+  // pedido que nunca entrou na etapa.
+  let negocio;
+  try {
+    negocio = await lerEtapaDoNegocio(admin, row.organization_id, leadId);
+  } catch (err) {
+    return falhou(err instanceof Error ? err.message : String(err));
+  }
+  if (!negocio) return resultado("skipped", "lead_inexistente");
+  if (!entradaNaEtapaConfere(negocio, etapaId, row.created_at))
+    return resultado("skipped", "negocio_fora_da_etapa");
 
   const { data: org } = await admin
     .from("organizations")

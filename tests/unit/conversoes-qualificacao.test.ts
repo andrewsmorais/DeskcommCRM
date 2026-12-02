@@ -46,6 +46,9 @@ let config: Record<string, unknown> | null;
 let erroLeitura: boolean;
 let etapaExiste: boolean;
 let links: Array<{ id: string }>;
+/** A etapa gravada do negócio e quando ela mudou (reforço da auditoria de 21/11). */
+let etapaDoLead: string;
+let mudouEm: string;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -54,6 +57,8 @@ beforeEach(() => {
   erroLeitura = false;
   etapaExiste = true;
   links = [];
+  etapaDoLead = ETAPA;
+  mudouEm = "2026-09-24T01:30:00Z";
   config = {
     id: "regra",
     stage_id: ETAPA,
@@ -108,6 +113,8 @@ beforeEach(() => {
                       value_cents: null,
                       currency: "BRL",
                       closed_at: null,
+                      stage_id: etapaDoLead,
+                      stage_changed_at: mudouEm,
                     };
           return { data, error: null };
         },
@@ -118,6 +125,28 @@ beforeEach(() => {
       };
       return q;
     },
+  });
+});
+
+describe("o aviso de etapa é pista; o negócio gravado é a verdade (reforço da auditoria de 21/11)", () => {
+  it("negócio noutra etapa e parado desde antes do aviso: nada vai ao Google", async () => {
+    etapaDoLead = OUTRA;
+    expect(await conversaoDeQualificacaoHandler.handle(row)).toMatchObject({
+      status: "skipped",
+      detail: "negocio_fora_da_etapa",
+    });
+    expect(mocks.enviar).not.toHaveBeenCalled();
+    expect(consultas.find((c) => c.tabela === "crm_leads")?.filtros).toMatchObject({
+      organization_id: "org",
+      id: "lead",
+    });
+  });
+
+  it("negócio que seguiu para outra etapa DEPOIS do aviso: a conversão sai (movimento rápido)", async () => {
+    etapaDoLead = OUTRA;
+    mudouEm = "2026-09-24T02:05:00Z";
+    expect(await conversaoDeQualificacaoHandler.handle(row)).toMatchObject({ status: "ok" });
+    expect(mocks.enviar).toHaveBeenCalledTimes(1);
   });
 });
 

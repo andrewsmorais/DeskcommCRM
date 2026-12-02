@@ -263,6 +263,61 @@ export const RETENCAO_CANDIDATOS_GOLDEN_DIAS_PADRAO = 90;
  */
 export const RETENCAO_CANDIDATOS_GOLDEN_DIAS_PISO = 30;
 
+/**
+ * 365 dias para a MÍDIA de mensagem (`messages.media_storage_path` / bucket
+ * `whatsapp-media`, migration 0432).
+ *
+ * É o padrão do formulário da organização (`organizations.media_retention_days`,
+ * migration 0432/#1731). A MÍDIA que a empresa promete guardar não é tratada
+ * como a auditoria (1825 dias): é o ATTACHMENT do canal, reconstruível pelo
+ * provedor enquanto ele a tiver — o que a política segura é o custo e a
+ * finalidade, não o histórico legal.
+ *
+ * Quem APLICA é `fn_enfileirar_midia_vencida` (0432 + 0552), chamada em lotes
+ * pelo cron `media-retention` — e o piso mora DENTRO do corpo da função
+ * (`greatest(...)`), valendo para qualquer chamador, inclusive um `psql` na mão.
+ *
+ * ⚠️ MÍDIA TEM INTERRUPTOR (migration 0552, issue #1534): a função só enfileira
+ * mídia vencida de organização com `media_retention_enforced = true`, que é o
+ * PADRÃO — a limpeza roda desde a 0432 e quem já existia continua com ela
+ * (doc 92, opção A). Esta dupla de constantes descreve o PADRÃO e o PISO; quem
+ * decide se VALE para uma organização é o interruptor, não estes números.
+ */
+export const RETENCAO_MIDIA_DIAS_PADRAO = 365;
+/**
+ * Piso de 30 dias para a MÍDIA: o mesmo piso que o formulário do tenant.
+ *
+ * Valor menor gravado direto no banco encontra o `greatest(..., 30)` no corpo
+ * da função e vira 30 — a régua do formulário é também a do banco, como as
+ * irmãs. Não pode ficar abaixo disso: o aceite do #1534 diz explicitamente que
+ * o piso vale mesmo com valor menor no banco.
+ */
+export const RETENCAO_MIDIA_DIAS_PISO = 30;
+
+/**
+ * 90 dias para o IP e o navegador de um clique que NUNCA virou contato
+ * (`meta_ads_click_refs.query_raw.cliente` com `contact_id` vazio, migration
+ * 0571 — reforço da auditoria de segurança de 21/11/2026).
+ *
+ * A 0567 guarda os dois porque o Pinterest os pede na conversão, e a 0569 os
+ * tira quando o contato é anonimizado. Faltava o clique que nunca casou: quem
+ * clicou e não mandou mensagem não tem contato, então nenhuma anonimização o
+ * alcança, e o par ficava guardado para sempre. O clique casa quando a primeira
+ * mensagem chega com o ref — em minutos, quase sempre. Depois de três meses sem
+ * casar, ele não vai mais virar conversão; o IP só servia a isso.
+ *
+ * Não apaga a LINHA: a contagem de cliques por link rastreável e a campanha
+ * (`utm`) continuam. Sai só a chave `cliente`.
+ *
+ * Quem aplica é `fn_expurgar_cliente_de_cliques_sem_contato`, em lotes pelo
+ * cron `data-retention`, com o piso no CORPO da função, como as irmãs. Não há
+ * knob de ambiente: o prazo é fixo, e o piso protege só um caso — alguém
+ * passando 1 por `psql` e apagando o IP de um clique que ainda podia casar.
+ */
+export const RETENCAO_CLIENTE_DO_CLIQUE_DIAS_PADRAO = 90;
+/** Piso de 30 dias: a janela de atribuição de clique mais longa das plataformas. */
+export const RETENCAO_CLIENTE_DO_CLIQUE_DIAS_PISO = 30;
+
 export interface RetencaoInterpretada {
   /** Dias a pedir ao banco. Nunca abaixo do piso, nunca `NaN`. */
   readonly dias: number;

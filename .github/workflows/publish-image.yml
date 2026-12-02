@@ -597,17 +597,20 @@ jobs:
           # Env de mentira, igual à do smoke do app: o runner não tem Supabase.
           # Montar o admin client não abre conexão — o que se mede aqui é o
           # CAMINHO DE BOOT (o import sob `tsx`), não o banco.
-          # `--entrypoint pnpm`: a sonda substitui o CMD do worker e prova o
-          # carregamento sem depender de o entrypoint da imagem ser executável
-          # fora do cluster.
+          # `--entrypoint node_modules/.bin/tsx`: a sonda substitui o CMD do
+          # worker e prova o carregamento sem depender de o entrypoint da imagem
+          # ser executável fora do cluster. Era `pnpm exec tsx` até 01/12/2026,
+          # mas a imagem não tem mais pnpm nem npm (saíram pelo relatório do
+          # Trivy de 13/11), e o passo caía com código 127. O CMD da imagem
+          # chama o mesmo `node_modules/.bin/tsx`.
           saida=$(docker run --rm --name worker-laco \
-            --entrypoint pnpm \
+            --entrypoint node_modules/.bin/tsx \
             -e NEXT_PUBLIC_SUPABASE_URL=https://exemplo.supabase.co \
             -e NEXT_PUBLIC_SUPABASE_ANON_KEY=chave-de-mentira \
             -e SUPABASE_SERVICE_ROLE_KEY=chave-de-mentira \
             -e SENTRY_DSN=off \
             deskcomm-worker:pr \
-            exec tsx scripts/sonda-do-laco-de-event-log.ts)
+            scripts/sonda-do-laco-de-event-log.ts)
 
           echo "$saida"
           printf '%s' "$saida" | tail -1 | grep -q '"ok":true' || {

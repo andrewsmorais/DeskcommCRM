@@ -12,7 +12,7 @@ import { ContadorDeCasos } from "@/components/shell/ContadorDeCasos";
 import { ContadorDaFila } from "@/components/shell/ContadorDaFila";
 import { VersionFooter } from "@/components/shell/VersionFooter";
 import { LogotipoDoProduto, SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
-import { marcaEhADoProduto } from "@/lib/branding";
+import { DEFAULT_APP_NAME, marcaEhADoProduto } from "@/lib/branding";
 import { useMarcaDaInstalacao } from "@/lib/branding/contexto";
 import { GRUPO_NO_RODAPE, sidebarGroups } from "@/lib/navigation/registry";
 
@@ -123,8 +123,14 @@ export function SidebarContent({
         : brand.logoDarkUrl;
   // Só quando NINGUÉM — nem a instalação, nem a organização — pôs marca própria:
   // é a condição de `lib/branding.ts`, avaliada sobre o que a barra vai mostrar.
+  //
+  // O nome sozinho não basta: com o nome padrão e um logo ENVIADO pela tela, o
+  // logo enviado é que vale — antes o `nome === "ChatAI Online" ||` ignorava o
+  // upload. `/logo.png` é o próprio logo do ChatAI Online (`APP_LOGO_URL` de
+  // instalação nossa), e com ele o desenho do produto continua.
   const marcaDoProduto =
-    nome === "ChatAI Online" || marcaEhADoProduto({ name: nome, logoUrl: logo ?? null });
+    marcaEhADoProduto({ name: nome, logoUrl: logo ?? null }) ||
+    (nome === DEFAULT_APP_NAME && (!logo || logo === "/logo.png"));
 
   return (
     <div className="flow-sidebar flex min-h-0 flex-1 flex-col">
@@ -168,7 +174,7 @@ export function SidebarContent({
             ) : null}
           </div>
         ) : (
-          <span className={cn("font-semibold tracking-tight", collapsed && "sr-only")}>{nome}</span>
+          <span className={cn("text-[17px] font-extrabold tracking-[-0.02em]", collapsed && "sr-only")}>{nome}</span>
         )}
         {collapsed && !marcaDoProduto && (
           <span aria-hidden className="text-lg font-bold text-primary">
@@ -225,8 +231,12 @@ export function SidebarContent({
         o PR: cada linha custa 32px (28px de altura + 4px de `space-y-1`), e
         trocar N destinos do menu por um único link de hub devolve (N-1)×32px.
       */}
+      {/* Espaços mais justos (01/12/2026): em 900px de altura o conteúdo do
+          menu media 785px para 728px de espaço (navegacao.spec.ts). Os
+          botões ficaram em 30px, como o dono escolheu; os 57px saíram dos
+          vãos entre botões, entre grupos e dos títulos dos grupos. */}
       <nav
-        className="flow-sidebar-nav min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-2"
+        className="flow-sidebar-nav min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-2 py-1"
         aria-label={t("Navegação principal")}
       >
         {grupos.map(({ group, items }) => {
@@ -246,7 +256,7 @@ export function SidebarContent({
                     type="button"
                     onClick={() => toggleGrupo(group.id)}
                     aria-expanded={aberto}
-                    className="flow-nav-group flex w-full items-center justify-between rounded-lg px-3 py-1 text-[11px] font-semibold tracking-[0.04em] text-muted-foreground transition-colors hover:bg-surface-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="flow-nav-group flex w-full items-center justify-between rounded-lg px-3 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase text-text-subtle transition-colors hover:bg-surface-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
                   >
                     {t(group.label)}
                     <CaretDown
@@ -265,7 +275,7 @@ export function SidebarContent({
                 <ul
                   aria-labelledby={collapsed ? undefined : tituloId}
                   aria-label={collapsed ? t(group.label) : undefined}
-                  className="space-y-1"
+                  className="space-y-0.5"
                 >
                   {items.map((item) => {
                     const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
@@ -278,7 +288,7 @@ export function SidebarContent({
                           aria-current={isActive ? "page" : undefined}
                           onClick={onNavigate}
                           className={cn(
-                            "flow-nav-item relative flex items-center gap-3 rounded-[10px] px-3 py-1 text-[13px] leading-5 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                            "flow-nav-item relative flex items-center gap-3 rounded-[10px] px-3 py-1 text-[13px] leading-5 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
                             collapsed && "justify-center px-2",
                           )}
                         >
@@ -303,7 +313,7 @@ export function SidebarContent({
                         aria-current={pathname === group.hub.href ? "page" : undefined}
                         onClick={onNavigate}
                         className={cn(
-                          "flow-nav-item relative flex items-center gap-3 rounded-[10px] px-3 py-1 text-[13px] leading-5 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                          "flow-nav-item relative flex items-center gap-3 rounded-[10px] px-3 py-1 text-[13px] leading-5 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
                           collapsed && "justify-center px-2",
                         )}
                       >
@@ -326,7 +336,7 @@ export function SidebarContent({
             aria-current={pathname.startsWith(rodape.href) ? "page" : undefined}
             onClick={onNavigate}
             className={cn(
-              "flow-nav-item relative mb-1 flex items-center gap-3 rounded-[10px] px-3 py-1 text-[13px] leading-5 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              "flow-nav-item relative mb-1 flex items-center gap-3 rounded-[10px] px-3 py-1 text-[13px] leading-5 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
               collapsed && "justify-center px-2",
             )}
           >
@@ -341,7 +351,7 @@ export function SidebarContent({
             onClick={() => startTransition(() => toggleSidebar(collapsed))}
             disabled={isPending}
             className={cn(
-              "flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-surface-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              "flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-surface-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
               collapsed && "justify-center px-2",
             )}
             aria-label={collapsed ? t("Expandir menu lateral") : t("Recolher menu lateral")}
@@ -376,7 +386,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
         // que é a assinatura de servidor e navegador terem pintado estados
         // diferentes — e `AppShell` e `Sidebar` são ambos `"use client"`.
         //
-        // `sticky top-0 h-screen` dá o mesmo efeito visual (a barra não rola com
+        // `sticky top-0 h-svh` dá o mesmo efeito visual (a barra não rola com
         // a página) e ela VOLTA a ocupar lugar: sobra para o conteúdo exatamente
         // o que ela não usou, e não há segunda medida para discordar.
         //

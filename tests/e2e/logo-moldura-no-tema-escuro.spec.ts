@@ -67,7 +67,7 @@
  * Em `/login` não há controle nenhum: a fachada é anterior à sessão. Lá o estado
  * é semeado em `localStorage` ANTES do primeiro byte (`addInitScript`), que é
  * exatamente o que o navegador de quem já escolheu escuro e saiu da conta faz —
- * `THEME_INIT_SCRIPT` (`app/layout.tsx:122`) lê `deskcomm-theme` no `<head>`.
+ * `THEME_INIT_SCRIPT` (`app/layout.tsx:122`) lê `ChatAI Online-theme` no `<head>`.
  */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -250,12 +250,13 @@ async function temaDaPagina(page: Page): Promise<string | null> {
 /**
  * Troca o tema CLICANDO no controle que a pessoa clica.
  *
- * `ThemeToggle` cicla claro → escuro → sistema → claro. O laço clica até o
+ * `ThemeToggle` alterna claro ↔ escuro; o rótulo diz o que o clique faz
+ * ("Ativar tema escuro" / "Ativar tema claro"). O laço clica até o
  * `data-theme` do `<html>` ser o pedido, com teto: um controle que parou de
  * funcionar tem de reprovar aqui, não consumir o timeout do caso.
  */
 async function escolherTemaPelaTela(page: Page, alvo: "dark" | "light"): Promise<void> {
-  const botao = page.getByRole("button", { name: /^Tema:/ });
+  const botao = page.getByRole("button", { name: /^Ativar tema (claro|escuro)$/ }).first();
   await expect(botao, "o controle de tema não está na tela").toBeVisible({ timeout: 15_000 });
   for (let i = 0; i < 4; i++) {
     if ((await temaDaPagina(page)) === alvo) return;
@@ -360,7 +361,9 @@ function anotar(nome: string, dado: unknown): void {
 
 /** O cabeçalho da barra lateral: o primeiro filho do `<aside>` (`h-14`, `border-b`). */
 function cabecalhoDaBarra(page: Page): Locator {
-  return page.locator("aside > div").first();
+  // No ChatAI Online a barra tem um invólucro (`.flow-sidebar`) entre o
+  // `<aside>` e o cabeçalho; o cabeçalho é o `.flow-sidebar-brand`.
+  return page.locator("aside .flow-sidebar-brand").first();
 }
 
 async function medirCaixa(alvo: Locator): Promise<Caixa> {
@@ -456,7 +459,7 @@ test.describe("a moldura do logo no tema escuro", () => {
       const contexto = await browser.newContext();
       try {
         const pagina = await contexto.newPage();
-        await pagina.addInitScript((t) => window.localStorage.setItem("deskcomm-theme", t), tema);
+        await pagina.addInitScript((t) => window.localStorage.setItem("ChatAI Online-theme", t), tema);
         await pagina.goto("/login");
         expect(await temaDaPagina(pagina), `a fachada não ficou em ${tema}`).toBe(tema);
 
@@ -517,7 +520,7 @@ test.describe("a moldura do logo no tema escuro", () => {
   test("(5) A FRONTEIRA: no escuro, a marca do PRODUTO não recebe moldura", async ({ page }) => {
     await loginComTotp(page, creds.users.dono!.email, secret());
     // Tira o logo enviado: sem ele, e com o nome padrão, a barra cai no ramo
-    // `marcaDoProduto` — o `<svg>` inline desenhado para os dois temas.
+    // `marcaDoProduto` — no ChatAI Online, o `/logo.png` com o nome ao lado.
     await removerLogoSeHouver(page, "/admin/marca", "instalacao");
 
     await page.goto("/app/inbox");
@@ -525,12 +528,14 @@ test.describe("a moldura do logo no tema escuro", () => {
     expect(await temaDaPagina(page)).toBe("dark");
 
     const barra = page.locator("aside").first();
+    // A marca do ChatAI Online é ela mesma um <img src="/logo.png">; o que
+    // não pode sobrar é o logo ENVIADO, que mora no Storage (brand-logos).
     await expect(
-      barra.locator("img"),
-      "ainda há um <img> na barra — o logo enviado não foi removido, e o caso mediria outra coisa",
+      barra.locator('img[src*="brand-logos"]'),
+      "ainda há um logo enviado na barra — ele não foi removido, e o caso mediria outra coisa",
     ).toHaveCount(0, { timeout: 15_000 });
 
-    const marca = barra.getByRole("img", { name: "DeskcommCRM" });
+    const marca = barra.getByRole("img", { name: "ChatAI Online" });
     await expect(
       marca,
       "a barra não caiu no ramo `marcaDoProduto` — sem ele não há fronteira para medir",
@@ -591,7 +596,8 @@ test.describe("a moldura do logo no tema escuro", () => {
     ).toEqual(claro);
     // E ele continua sendo o `h-14` de sempre, no topo: a igualdade acima passaria
     // se os DOIS tivessem mudado junto.
-    expect(escuro.altura, "o cabeçalho deixou de ser `h-14` (56px)").toBe(56);
+    // O cabeçalho do ChatAI Online é `h-16` (64px), não o `h-14` do original.
+    expect(escuro.altura, "o cabeçalho deixou de ser `h-16` (64px)").toBe(64);
     expect(escuro.y, "o cabeçalho saiu do topo da barra").toBe(0);
   });
 
@@ -630,7 +636,7 @@ test.describe("a moldura do logo no tema escuro", () => {
       const contexto = await browser.newContext();
       try {
         const fachada = await contexto.newPage();
-        await fachada.addInitScript((t) => localStorage.setItem("deskcomm-theme", t), tema);
+        await fachada.addInitScript((t) => localStorage.setItem("ChatAI Online-theme", t), tema);
         await fachada.goto("/login");
         const logoPublico = fachada.getByTestId(
           tema === "dark" ? "logo-escuro-da-fachada" : "logo-da-fachada",

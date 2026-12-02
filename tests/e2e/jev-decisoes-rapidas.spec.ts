@@ -255,9 +255,13 @@ test.describe("Jev — decisões rápidas, pela tela", () => {
       await page.getByTestId("provider-sentiment_classify").click();
       await seletorSemOJev(page);
 
+      // No ChatAI Online o administrador da organização NÃO escolhe a empresa
+      // de IA do agente (configuração técnica é do super-admin,
+      // lib/ai/agents/config-tecnica.ts): o seletor nem existe para ele, e o
+      // Jev, por construção, não é escolhível ali.
       await page.goto("/app/ai/agents/new");
-      await page.locator("#provider").click();
-      await seletorSemOJev(page);
+      await expect(page.getByRole("heading", { name: /novo agent/i })).toBeVisible();
+      await expect(page.locator("#provider")).toHaveCount(0);
     });
 
     await test.step("desligar volta ao estado de antes, e o aceite fica registrado", async () => {

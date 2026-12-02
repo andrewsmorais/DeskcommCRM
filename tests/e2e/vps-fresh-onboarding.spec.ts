@@ -145,7 +145,7 @@ test.describe("J1 — onboarding do dono numa instalação fresca", () => {
 
   test("J1.2 senha errada → mensagem clara, sem stack", async ({ page }) => {
     await login(page, "senha-errada-123");
-    await expect(page.getByText(/email ou senha incorretos/i)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/e-?mail ou senha incorretos/i)).toBeVisible({ timeout: 10_000 });
     const body = await page.locator("body").innerText();
     expect(body).not.toMatch(/error:|stack|exception/i);
     await snap(page, "j1.2-senha-errada");
@@ -197,7 +197,12 @@ test.describe("J1 — onboarding do dono numa instalação fresca", () => {
     // deixou de ser suposição. Escolher "leio um código com o celular" é o que
     // sobe a sessão; antes ela subia sozinha na montagem da tela, e quem tinha
     // conta oficial entrava pelo caminho errado sem ter sido perguntado.
-    await page.getByTestId("forma-qr").locator("input").click();
+    // Com ONBOARDING_WHATSAPP_QR_DIRETO (padrão) o código já abre sozinho; só
+    // clica na forma quando a tela abriu na pergunta.
+    const pergunta = page.getByTestId("forma-qr");
+    if (await pergunta.isVisible().catch(() => false)) {
+      await pergunta.locator("input").click();
+    }
 
     // sem banner de "WAHA não está configurado"
     // O nome do transporte saiu da tela: o aviso agora fala do "WhatsApp desta
@@ -373,7 +378,10 @@ test.describe("J1 — onboarding do dono numa instalação fresca", () => {
     const aviso = page.getByRole("status").filter({ hasText: /rascunho/i });
     await expect(aviso).toBeVisible();
     await expect(aviso).toContainText(/ainda não foi para o ar/i);
-    await expect(aviso).toContainText(/não responde mensagem/i);
+    // O ChatAI Online troca a frase por uma instrução com os dois caminhos
+    // ("Configure e salve uma versão antes de testar." + Treinar / Conectar
+    // WhatsApp). O que o caso cobra é a explicação, não a redação.
+    await expect(aviso).toContainText(/não responde mensagem|salve uma versão antes de testar/i);
     await snap(page, "j1.24-testar-rascunho");
 
     await page.getByRole("button", { name: /^continuar$/i }).click();
@@ -546,7 +554,7 @@ test.describe("J1 — onboarding do dono numa instalação fresca", () => {
     await expect(page.getByText("Desativada", { exact: true })).toHaveCount(0);
     // e a pessoa não ficou presa: o shell do app respondeu ao reload (se a
     // sessão tivesse caído no enroll, aqui seria a tela de login).
-    await expect(page.getByRole("link", { name: "Inbox", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Conversas", exact: true })).toBeVisible();
     await snap(page, "j1.10-verificacao-ativada");
   });
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { deleteSubscription } from "./asaas";
+import { deleteSubscription, renovacaoPagaDesde } from "./asaas";
 
 const configuracao = vi.hoisted(() => ({
   ASAAS_API_KEY: "chave-ficticia-do-teste" as string | undefined,
@@ -132,5 +132,40 @@ describe("cancelamento de recorrência no Asaas", () => {
 
     await expect(deleteSubscription(ASSINATURA)).resolves.toEqual({ ok: true, deleted: true });
     expect(fetchSimulado).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("renovação paga desde a data da troca", () => {
+  const lista = (data: unknown[], hasMore = false) =>
+    new Response(JSON.stringify({ data, hasMore }), { status: 200 });
+
+  it("cobrança da recorrência paga com vencimento na data ou depois: true", async () => {
+    fetchSimulado.mockResolvedValue(
+      lista([
+        { status: "RECEIVED", dueDate: "2026-11-01" },
+        { status: "CONFIRMED", dueDate: "2026-12-01" },
+      ]),
+    );
+    await expect(renovacaoPagaDesde(ASSINATURA, "2026-12-01")).resolves.toBe(true);
+    expect(fetchSimulado.mock.calls[0]![0]).toBe(
+      `https://api-sandbox.asaas.com/v3/subscriptions/${ASSINATURA}/payments?limit=100`,
+    );
+  });
+
+  it("paga só antes da data, ou pendente depois dela: false", async () => {
+    fetchSimulado.mockResolvedValue(
+      lista([
+        { status: "RECEIVED", dueDate: "2026-11-01" },
+        { status: "PENDING", dueDate: "2026-12-01" },
+      ]),
+    );
+    await expect(renovacaoPagaDesde(ASSINATURA, "2026-12-01")).resolves.toBe(false);
+  });
+
+  it("falha fechada: erro do Asaas ou lista que não termina lança", async () => {
+    fetchSimulado.mockResolvedValueOnce(new Response("{}", { status: 500 }));
+    await expect(renovacaoPagaDesde(ASSINATURA, "2026-12-01")).rejects.toThrow();
+    fetchSimulado.mockResolvedValueOnce(lista([{ status: "PENDING", dueDate: "2026-12-01" }], true));
+    await expect(renovacaoPagaDesde(ASSINATURA, "2026-12-01")).rejects.toThrow();
   });
 });

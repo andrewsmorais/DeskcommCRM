@@ -217,12 +217,14 @@ test.describe("filtro por marcador, pela tela", () => {
     await marcar(page, "Adicionar tag ao contato", "/contacts/", tagDoContato);
 
     // 3. O seletor oferece a UNIÃO dos dois vocabulários.
-    const seletor = page.getByRole("combobox", { name: "Filtrar por tag" });
+    const seletor = // No ChatAI Online o filtro marca VÁRIAS etiquetas (E/OU): é um botão que abre
+    // um menu de caixas de marcar, e o menu não fecha a cada marcação.
+    page.getByRole("button", { name: "Filtrar por tag" });
     await seletor.click();
-    await expect(page.getByRole("option", { name: tagDaConversa, exact: true })).toBeVisible({
+    await expect(page.getByRole("menuitemcheckbox", { name: tagDaConversa, exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    await expect(page.getByRole("option", { name: tagDoContato, exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitemcheckbox", { name: tagDoContato, exact: true })).toBeVisible();
 
     // ── EXPERIMENTO: o cerco ao `captura()` ───────────────────────────────────
     // `fullPage: true` redimensiona a viewport para a ALTURA DO DOCUMENTO. Esta
@@ -252,12 +254,15 @@ test.describe("filtro por marcador, pela tela", () => {
     // agora é o filme, despejado logo abaixo.
     try {
       await page
-        .getByRole("option", { name: tagDoContato, exact: true })
+        .getByRole("menuitemcheckbox", { name: tagDoContato, exact: true })
         .click({ timeout: 15_000 });
       registra("filtro-instrumento · clique OK");
     } catch (e) {
       registra(`filtro-instrumento · clique FALHOU :: ${(e as Error).message.split("\n")[0]}`);
     }
+    // O menu continua aberto depois da marcação; fecha para a tela voltar a
+    // aceitar clique (o menu do Radix trava o resto da página enquanto aberto).
+    await page.keyboard.press("Escape");
     const filme = await page.evaluate(
       () => (window as unknown as { __filtro?: string[] }).__filtro ?? [],
     );
@@ -272,8 +277,11 @@ test.describe("filtro por marcador, pela tela", () => {
     await captura(page, "filtro-tela-02-inbox-pelo-contato");
 
     // 5. O marcador da CONVERSA acha a outra — e só ela.
+    // Trocar de etiqueta, num seletor de várias, é desmarcar uma e marcar a outra.
     await seletor.click();
-    await page.getByRole("option", { name: tagDaConversa, exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: tagDoContato, exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: tagDaConversa, exact: true }).click();
+    await page.keyboard.press("Escape");
     await expect(itemDaLista(page, a.conversa)).toBeVisible({ timeout: 30_000 });
     await expect(itemDaLista(page, b.conversa)).toHaveCount(0);
     await expect(itemDaLista(page, n.conversa)).toHaveCount(0);
@@ -381,12 +389,14 @@ test.describe("filtro por marcador, pela tela", () => {
     await marcar(page, "Adicionar tag ao contato", "/contacts/", tagDoContato);
 
     // 3. O seletor oferece a UNIÃO dos dois vocabulários.
-    const seletor = page.getByRole("combobox", { name: "Filtrar por tag" });
+    const seletor = // No ChatAI Online o filtro marca VÁRIAS etiquetas (E/OU): é um botão que abre
+    // um menu de caixas de marcar, e o menu não fecha a cada marcação.
+    page.getByRole("button", { name: "Filtrar por tag" });
     await seletor.click();
-    await expect(page.getByRole("option", { name: tagDaConversa, exact: true })).toBeVisible({
+    await expect(page.getByRole("menuitemcheckbox", { name: tagDaConversa, exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    await expect(page.getByRole("option", { name: tagDoContato, exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitemcheckbox", { name: tagDoContato, exact: true })).toBeVisible();
 
     // ── EXPERIMENTO: o mesmo olhar do caso A, sem o screenshot no meio ───────
     // O caso A mede ANTES e DEPOIS do `captura()`. Aqui não há `captura()` no
@@ -418,13 +428,16 @@ test.describe("filtro por marcador, pela tela", () => {
     let falhaDoClique: Error | null = null;
     try {
       await page
-        .getByRole("option", { name: tagDoContato, exact: true })
+        .getByRole("menuitemcheckbox", { name: tagDoContato, exact: true })
         .click({ timeout: 15_000 });
       registra("ablacao-instrumento · clique OK");
     } catch (e) {
       falhaDoClique = e as Error;
       registra(`ablacao-instrumento · clique FALHOU :: ${falhaDoClique.message.split("\n")[0]}`);
     }
+    // O menu continua aberto depois da marcação; fecha para a tela voltar a
+    // aceitar clique (o menu do Radix trava o resto da página enquanto aberto).
+    await page.keyboard.press("Escape");
     const filme = await page.evaluate(
       () => (window as unknown as { __filtro?: string[] }).__filtro ?? [],
     );
@@ -441,8 +454,11 @@ test.describe("filtro por marcador, pela tela", () => {
     await captura(page, "ablacao-filtro-tela-02-inbox-pelo-contato");
 
     // 5. O marcador da CONVERSA acha a outra — e só ela.
+    // Trocar de etiqueta, num seletor de várias, é desmarcar uma e marcar a outra.
     await seletor.click();
-    await page.getByRole("option", { name: tagDaConversa, exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: tagDoContato, exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: tagDaConversa, exact: true }).click();
+    await page.keyboard.press("Escape");
     await expect(itemDaLista(page, a.conversa)).toBeVisible({ timeout: 30_000 });
     await expect(itemDaLista(page, b.conversa)).toHaveCount(0);
     await expect(itemDaLista(page, n.conversa)).toHaveCount(0);

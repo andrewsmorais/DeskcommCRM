@@ -21,7 +21,12 @@ import {
   type ResultadoClassificacaoInicial,
 } from "@/lib/leads/classificacao-inicial";
 import type { CreateLeadInput } from "@/lib/schemas";
-import { mapInboundPayload, verifyInboundSignature, type FieldMap } from "@/lib/webhooks/inbound";
+import {
+  cabecalhosParaOArquivo,
+  mapInboundPayload,
+  verifyInboundSignature,
+  type FieldMap,
+} from "@/lib/webhooks/inbound";
 import { encontrarContatoPorTelefoneComNome } from "@/lib/channels/contato-por-telefone";
 import {
   buildContactConsentGrant,
@@ -42,7 +47,20 @@ import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { ApiError } from "@/lib/api/types";
 import { autorizarContatoParaIA } from "@/lib/ai/elegibilidade/autorizacao";
 import { kickLocalPipeline } from "@/lib/dev/kick-local-pipeline";
-import { exigirRecursoDoPlano } from "@/lib/billing/acesso";
+import { verificarRecursoDoPlano } from "@/lib/billing/acesso";
+import {
+  avisoDaPlataformaAutentico,
+  etapaDoEvento,
+  mapearAvisoDeVenda,
+  type AvisoDeVenda,
+} from "@/lib/webhooks/plataformas-de-venda";
+import {
+  avisoDaLojaAutentico,
+  detectarLoja,
+  ehPingDaWooCommerce,
+  mapearAvisoDaLoja,
+} from "@/lib/webhooks/lojas";
+import { atualizarNegocioDaVenda, etapasDoFunil } from "@/lib/webhooks/negocio-da-venda";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -82,7 +100,31 @@ function findRawPhoneIfUnnormalized(
   return null;
 }
 
+/**
+ * Uma leitura do banco falhou num ponto em que "não achei" e "não consegui
+ * ler" levariam a desfechos diferentes. Vira 503 com Retry-After: a loja tenta
+ * de novo, em vez de receber um 200 que ela nunca reenvia.
+ */
+class LeituraIndisponivel extends Error {
+  constructor() {
+    super("leitura_indisponivel");
+  }
+}
+
 export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextResponse> {
+  try {
+    return await receber(req, ctx);
+  } catch (e) {
+    if (e instanceof LeituraIndisponivel) {
+      return fail("unavailable", "capture_temporarily_unavailable", 503, {
+        headers: { "Retry-After": "30" },
+      });
+    }
+    throw e;
+  }
+}
+
+async function receber(req: NextRequest, ctx: RouteCtx): Promise<NextResponse> {
   const requestId = randomUUID();
   const { token } = await ctx.params;
   if (!token || token.length < 8) {
@@ -110,9 +152,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     return fail("not_found", "unknown webhook token", 404, { requestId });
   }
 
-  const recusado = await exigirRecursoDoPlano(source.organization_id, "webhooks", { requestId });
-  if (recusado) return recusado;
-
   const rawBody = await req.text();
   const contentType = req.headers.get("content-type") ?? "";
   const isForm = contentType.includes("application/x-www-form-urlencoded");
@@ -125,6 +164,84 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     } catch {
       return fail("invalid_request", "invalid_json", 400, { requestId });
     }
+  }
+
+  // A FORMA do envio é lida UMA vez, aqui, e é a MESMA que decide o plano e
+  // que grava o lead (auditoria de 21/11/2026). Antes o plano era decidido por
+  // uma conta e o lead montado por outra: um RD Station com `?plataforma=` na
+  // URL passava como aviso de loja e era gravado pelo mapeador do RD Station.
+  //
+  // Respondi manda `{ form: {...}, respondent: { answers: {...} } }` e o RD
+  // Station `{ leads: [ {...} ] }` — níveis aninhados que o mapeador genérico
+  // descarta por desenho (ele só lê chave de topo). Respondi tem precedência:
+  // um payload nunca é dos dois.
+  const plataformaNaUrl = req.nextUrl.searchParams.get("plataforma");
+  const respondiMapped: RespondiMapped | null = isRespondiPayload(payload)
+    ? mapRespondiPayload(payload)
+    : null;
+  const rdStationMapped: RdStationMapped | null =
+    respondiMapped === null && isRdStationPayload(payload) ? mapRdStationPayload(payload) : null;
+  // Kiwify / Cakto: comprador aninhado e um EVENTO de venda. O mesmo pedido é
+  // um negócio só, que anda de etapa a cada aviso (lib/webhooks/plataformas-de-venda.ts).
+  // As lojas (Shopify, WooCommerce, Yampi, CartPanda) e o formato ChatAI vêm
+  // antes: o cabeçalho delas é o que separa uma da outra (lib/webhooks/lojas.ts).
+  const vendaMapped: AvisoDeVenda | null =
+    respondiMapped === null && rdStationMapped === null
+      ? (mapearAvisoDaLoja(payload, req.headers, plataformaNaUrl) ?? mapearAvisoDeVenda(payload))
+      : null;
+
+  // O PLANO decide pelo que o aviso É (decisão do dono, 20/11/2026): aviso de
+  // loja ou de plataforma de venda vale em todos os planos (`lojas`);
+  // formulário, Zapier e o resto da Captação são do Impulso (`webhooks`).
+  // Antes de qualquer gravação: recusado aqui, nada fica no banco.
+  //
+  // `?plataforma=cartpanda` é um parâmetro que qualquer um escreve na URL: sozinho,
+  // ele não prova que o envio é de uma loja. Só conta como aviso de loja quando
+  // traz um evento de venda reconhecido. Os outros sinais (cabeçalho da
+  // Shopify/WooCommerce, envelope da Yampi, estrutura da Kiwify/Cakto/Hotmart)
+  // seguem valendo mesmo sem evento — essas lojas mandam avisos sem evento de
+  // verdade (checkout concluído, rascunho), e recusá-los faria a loja desligar
+  // o webhook. Formulário HTML (urlencoded) nunca é aviso de loja.
+  //
+  // Resíduo aceito pelo dono: quem controla o envio (Zapier, n8n) ainda pode pôr
+  // um evento reconhecido no corpo. O formato ChatAI existe justamente para isso.
+  const soPeloParametroDaUrl =
+    vendaMapped !== null &&
+    vendaMapped.plataforma === "cartpanda" &&
+    detectarLoja(payload, req.headers, null) === null &&
+    mapearAvisoDeVenda(payload) === null;
+  const ehAvisoDeVenda =
+    !isForm && vendaMapped !== null && (vendaMapped.evento !== null || !soPeloParametroDaUrl);
+  if (!ehPingDaWooCommerce(payload)) {
+    const acessoDoPlano = await verificarRecursoDoPlano(
+      source.organization_id,
+      ehAvisoDeVenda ? "lojas" : "webhooks",
+    );
+    if (!acessoDoPlano.ok) {
+      // A CartPanda manda aviso de status que não é venda (enviado, entregue).
+      // Sem evento, ele não vale como aviso de loja — mas responder 403 a uma
+      // loja de verdade a faz desligar o webhook, e os avisos de venda que
+      // viriam depois se perdem. 200 sem gravar nada: nada é captado, e a loja
+      // segue mandando (revisão independente, 29/11/2026).
+      if (soPeloParametroDaUrl && !ehAvisoDeVenda && !isForm && acessoDoPlano.code === "billing_feature") {
+        return ok({ accepted: false, reason: "store_notice_without_sale_event" }, { requestId });
+      }
+      return fail(
+        acessoDoPlano.code,
+        !ehAvisoDeVenda && acessoDoPlano.code === "billing_feature"
+          ? "No seu plano, a Captação recebe os avisos de lojas e plataformas de venda (Shopify, Yampi, WooCommerce, CartPanda, Wix, Kiwify, Hotmart, Cakto). Formulários, Zapier e outros sistemas são do plano Impulso."
+          : acessoDoPlano.message,
+        acessoDoPlano.status,
+        { requestId },
+      );
+    }
+  }
+
+  // A WooCommerce manda `webhook_id=123` ao SALVAR o webhook, para conferir o
+  // endereço. Não é pedido: responde 200 e não grava nada (senão a tela da
+  // loja mostra erro e a captação registra uma recusa sem sentido).
+  if (ehPingDaWooCommerce(payload)) {
+    return ok({ ok: true, ping: true }, { requestId });
   }
 
   // A ORIGEM, lida uma vez e usada em todos os desfechos abaixo — inclusive nos
@@ -143,18 +260,49 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     sourceName: (source.name as string) ?? "Fonte sem nome",
   };
 
-  const sigHeader = req.headers.get("x-ChatAI Online-signature");
+  const sigHeader = req.headers.get("x-chatai-signature");
   // secret cifrado at-rest (migration 0041). Decrypt falhou (chave da GUC
-  // ausente/trocada)? Precedente WAHA: pula a validação em vez de derrubar a
-  // captação — secret aqui é defesa opcional, não gate de disponibilidade.
+  // ausente/trocada, RPC fora do ar)? FALHA FECHADA (auditoria de 21/11/2026):
+  // a fonte TEM segredo, então aceitar sem conferir seria tratar "não consegui
+  // ler o segredo" como "não há segredo" — e qualquer um com o endereço passava.
+  // 503 com Retry-After: as lojas e a ponte da Nuvemshop reenviam 5xx.
   let sourceSecret: string | null = null;
-  let hmacSkipped = false;
   if (source.secret_encrypted) {
     sourceSecret = await decryptWebhookSecret(admin, source.secret_encrypted as unknown as string);
-    if (sourceSecret === null) hmacSkipped = true;
+    if (sourceSecret === null) {
+      await audit({
+        action: "webhook.inbound_secret_unavailable",
+        organizationId: source.organization_id,
+        resourceType: "webhook_source",
+        resourceId: source.id,
+        requestId,
+      });
+      await registrarCaptacao(admin, {
+        ...fonteDaCaptacao,
+        ...origemDaCaptacao,
+        outcome: "recusado",
+        rejectReason: "segredo_indisponivel",
+      });
+      return fail("unavailable", "webhook_secret_unavailable", 503, {
+        requestId,
+        headers: { "Retry-After": "60" },
+      });
+    }
   }
+  // Kiwify, Cakto e Hotmart se provam do jeito delas (segredo no corpo / HMAC na
+  // URL / token no cabeçalho),
+  // com o MESMO segredo cadastrado na fonte.
   const validSignature = sourceSecret
-    ? verifyInboundSignature(rawBody, sigHeader, sourceSecret)
+    ? verifyInboundSignature(rawBody, sigHeader, sourceSecret) ||
+      avisoDaPlataformaAutentico(
+        rawBody,
+        payload,
+        req.nextUrl.searchParams.get("signature"),
+        sourceSecret,
+        req.headers.get("x-hotmart-hottok"),
+      ) ||
+      // Shopify, WooCommerce e Yampi: HMAC-SHA256 em base64 no cabeçalho delas.
+      avisoDaLojaAutentico(rawBody, req.headers, sourceSecret)
     : null;
   if (sourceSecret && !validSignature) {
     await audit({
@@ -173,44 +321,31 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     return fail("unauthenticated", "invalid_signature", 401, { requestId });
   }
 
-  const headersJson: Record<string, string> = {};
-  req.headers.forEach((value, key) => {
-    const k = key.toLowerCase();
-    if (k.startsWith("authorization") || k === "cookie") return;
-    headersJson[key] = value;
-  });
+  // O cabeçalho que prova a origem (o hottok da Hotmart é o próprio segredo da
+  // fonte) não fica no arquivo, que todo membro lê (lib/webhooks/inbound.ts).
+  const headersJson = cabecalhosParaOArquivo(req.headers, sourceSecret);
   await admin.from("webhook_events_log").insert({
     organization_id: source.organization_id,
     provider: "generic",
     webhook_path_token: token,
     http_method: "POST",
     headers: headersJson,
-    raw_body: rawBody,
-    payload_parsed: payload,
+    // O `secret` que a Cakto manda no corpo é o segredo da fonte: não fica no log.
+    raw_body:
+      typeof payload.secret === "string"
+        ? JSON.stringify({ ...payload, secret: "[removido]" })
+        : rawBody,
+    payload_parsed:
+      typeof payload.secret === "string" ? { ...payload, secret: "[removido]" } : payload,
     signature_header: sigHeader ?? null,
-    // hmacSkipped (decrypt indisponível) conta como "não validado mas aceito",
-    // igual ao webhook WAHA — o feed da UI não pinta de vermelho.
+    // `null` = a fonte não tem segredo (nada a conferir). Segredo ilegível já
+    // saiu acima com 503; daqui para baixo, ou conferiu ou não havia o que conferir.
     valid_signature: validSignature ?? true,
-    event_type: hmacSkipped ? "lead_capture.received_hmac_skipped" : "lead_capture.received",
+    event_type: "lead_capture.received",
     external_id: null,
     status: "received",
     attempts: 0,
   });
-
-  // Respondi manda `{ form: {...}, respondent: { answers: {...} } }` — dois
-  // níveis aninhados que o mapeador genérico descarta por desenho (ele só lê
-  // chave de topo). Detecta a forma UMA vez aqui; `respondiMapped` alimenta
-  // tanto o idempotency key quanto o mapeamento de campos mais abaixo.
-  const respondiMapped: RespondiMapped | null = isRespondiPayload(payload)
-    ? mapRespondiPayload(payload)
-    : null;
-
-  // RD Station manda `{ leads: [ {...} ] }` — mesmo problema do Respondi (o
-  // mapeador genérico só lê chave de topo). Detecta a forma UMA vez; alimenta
-  // o idempotency key e o mapeamento de campos abaixo. Respondi tem
-  // precedência: um payload nunca é dos dois.
-  const rdStationMapped: RdStationMapped | null =
-    respondiMapped === null && isRdStationPayload(payload) ? mapRdStationPayload(payload) : null;
 
   // Idempotência (spec §5): `external_id` é campo reservado do envio — quem
   // integra via sistema (Zapier/n8n/loja) manda o ID único do disparo e o
@@ -236,6 +371,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
         // tipo de coisa que só aparece quando alguém manda um corpo fabricado.
         (respondiMapped?.externalId?.slice(0, 255) ??
         rdStationMapped?.externalId?.slice(0, 255) ??
+        vendaMapped?.externalId?.slice(0, 255) ??
         null);
 
   const respondWithLead = (leadId: string): NextResponse => {
@@ -255,13 +391,22 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     contactId: string | null;
   } | null> => {
     if (!externalId) return null;
-    const { data } = await admin
+    const { data, error } = await admin
       .from("crm_leads")
       .select("id, contact_id")
       .eq("organization_id", source.organization_id)
       .eq("source", "webhook")
+      // Só o negócio que ESTA fonte criou (auditoria de 21/11/2026). A chave vem
+      // do corpo, que quem envia escolhe: sem este filtro, um envio sem
+      // assinatura a outra fonte da mesma empresa reescrevia valor, link e etapa
+      // de um negócio criado por uma fonte assinada. Com o filtro, a chave de
+      // outra fonte bate no índice único na criação e o envio é recusado.
+      .eq("source_metadata->>webhook_source_id", source.id)
       .eq("external_id", externalId)
       .maybeSingle();
+    // Erro de leitura NÃO é "não existe": confundir os dois recusava (com 200,
+    // que a loja não reenvia) o aviso de um negócio desta própria fonte.
+    if (error) throw new LeituraIndisponivel();
     if (!data) return null;
     return { id: data.id as string, contactId: (data.contact_id as string | null) ?? null };
   };
@@ -283,6 +428,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   const mapped =
     respondiMapped ??
     rdStationMapped ??
+    vendaMapped ??
     mapInboundPayload(externalId ? payloadForMapping : payload, fieldMap);
   if (!mapped.phone) {
     const rawPhone = findRawPhoneIfUnnormalized(payload, fieldMap);
@@ -298,7 +444,145 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     utm: mapped.source_metadata,
   };
 
-  const deduped = await findLeadByExternalId();
+  let deduped = await findLeadByExternalId();
+
+  // A CHAVE JÁ É DE OUTRA FONTE? (revisões independentes, 29/11/2026.) Com a
+  // busca presa à fonte, o negócio de outra fonte não é achado, a criação bate
+  // no índice único e a rota respondia 500 — e loja que recebe 5xx reenvia para
+  // sempre. Agora o aviso é recusado com 200 e fica visível no histórico da
+  // fonte. NUNCA herda aqui: herdar pela rota pública entregava o negócio de
+  // uma fonte apagada a qualquer fonte da empresa que mandasse a chave
+  // primeiro, até um formulário sem segredo. Quem herda é a ponte da Nuvemshop,
+  // que conhece a fonte antiga (`fonteDaLoja`). Leitura que falha não decide:
+  // 503, e a loja tenta de novo.
+  let chaveDeOutraFonte = false;
+  if (!deduped && externalId) {
+    const { data: alheio, error: erroDoAlheio } = await admin
+      .from("crm_leads")
+      .select("id, source_metadata")
+      .eq("organization_id", source.organization_id)
+      .eq("source", "webhook")
+      .eq("external_id", externalId)
+      .maybeSingle();
+    if (erroDoAlheio) throw new LeituraIndisponivel();
+    if (alheio) {
+      const procedencia = (alheio.source_metadata ?? {}) as Record<string, unknown>;
+      // É desta fonte e a busca presa não achou? Só pode ser leitura instável.
+      if (procedencia.webhook_source_id === source.id) throw new LeituraIndisponivel();
+      chaveDeOutraFonte = true;
+    }
+  }
+  if (chaveDeOutraFonte) {
+    await registrarCaptacao(admin, {
+      ...fonteDaCaptacao,
+      ...origemDaCaptacao,
+      ...dadosDaCaptacao,
+      outcome: "recusado",
+      rejectReason: "negocio_de_outra_fonte",
+    });
+    return ok({ accepted: false, reason: "not_applied" }, { requestId });
+  }
+
+  // A compra herda o negócio do carrinho abandonado da mesma pessoa e produto:
+  // a chave do negócio passa a ser a do pedido, e daqui em diante é ele que anda.
+  if (!deduped && vendaMapped?.chaveDoCarrinho && externalId) {
+    const { data: carrinho } = await admin
+      .from("crm_leads")
+      .select("id, contact_id")
+      .eq("organization_id", source.organization_id)
+      .eq("source", "webhook")
+      .eq("source_metadata->>webhook_source_id", source.id)
+      .eq("external_id", vendaMapped.chaveDoCarrinho)
+      .maybeSingle();
+    if (carrinho) {
+      await admin
+        .from("crm_leads")
+        .update({ external_id: externalId })
+        .eq("organization_id", source.organization_id)
+        .eq("source_metadata->>webhook_source_id", source.id)
+        .eq("id", carrinho.id);
+      deduped = {
+        id: carrinho.id as string,
+        contactId: (carrinho.contact_id as string | null) ?? null,
+      };
+    }
+  }
+
+  // CARRINHO NOVO DEPOIS DE UMA COMPRA SEM NÚMERO DE PEDIDO (revisão
+  // independente, 29/11/2026). No formato do Wix sem `id_do_pedido` a compra
+  // herda a chave do carrinho (`<loja>:carrinho:<pessoa>:<produto>`), e o
+  // negócio GANHO fica com ela. Um carrinho abandonado novo da mesma pessoa e
+  // produto caía nele — e, com a guarda do negócio ganho, sumia sem negócio nem
+  // recuperação. Agora o negócio ganho sai da chave do carrinho e o carrinho
+  // novo vira um negócio novo. Só para chave de CARRINHO: pedido com número é
+  // um pedido só, e aviso atrasado dele não abre negócio.
+  if (
+    deduped &&
+    vendaMapped &&
+    externalId?.includes(":carrinho:") &&
+    // Só um CARRINHO NOVO abre negócio novo. Aviso atrasado da mesma compra
+    // (Pix vencido depois de pagar no cartão, "aguardando pagamento") não pode
+    // abrir negócio para cobrar quem já pagou.
+    vendaMapped.evento === "carrinho_abandonado"
+  ) {
+    const { data: estado } = await admin
+      .from("crm_leads")
+      .select("status")
+      .eq("organization_id", source.organization_id)
+      .eq("id", deduped.id)
+      .maybeSingle();
+    if ((estado as { status?: string } | null)?.status === "won") {
+      const { error: erroDaTroca } = await admin
+        .from("crm_leads")
+        .update({ external_id: `${externalId.slice(0, 255 - 43)}:ganho:${deduped.id}` })
+        .eq("organization_id", source.organization_id)
+        .eq("source_metadata->>webhook_source_id", source.id)
+        .eq("id", deduped.id)
+        .eq("status", "won");
+      if (!erroDaTroca) deduped = null;
+    }
+  }
+
+  if (deduped && vendaMapped) {
+    // Aviso novo de um pedido que já tem negócio: o negócio anda de etapa
+    // (e a automação de "lead mudou de etapa" manda o chatbot).
+    const { movido, falhou } = await atualizarNegocioDaVenda(
+      admin,
+      { organizationId: source.organization_id, webhookSourceId: source.id, requestId },
+      deduped.id,
+      vendaMapped,
+      await etapasDoFunil(
+        admin,
+        source.organization_id,
+        source.default_pipeline_id as string | null,
+      ),
+    );
+    // Não leu o estado do negócio: não mexeu nele. Que a loja reenvie.
+    if (falhou) throw new LeituraIndisponivel();
+    await registrarCaptacao(admin, {
+      ...fonteDaCaptacao,
+      ...origemDaCaptacao,
+      ...dadosDaCaptacao,
+      leadId: deduped.id,
+      contactId: deduped.contactId,
+      outcome: "duplicado",
+    });
+    void audit({
+      action: "webhook.lead_received",
+      organizationId: source.organization_id,
+      resourceType: "crm_lead",
+      resourceId: deduped.id,
+      requestId,
+      metadata: {
+        webhook_source_id: source.id,
+        plataforma: vendaMapped.plataforma,
+        evento: vendaMapped.evento,
+        movido,
+      },
+    });
+    return respondWithLead(deduped.id);
+  }
+
   if (deduped) {
     // Mesmo envio repetido: 200 com o lead existente, nada é recriado — a
     // ferramenta que reenviou recebe sucesso e para de tentar.
@@ -411,7 +695,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
           phone_number: mapped.phone,
           email: mapped.email,
           source: "webhook",
-          source_metadata: { webhook_source_id: source.id, ...mapped.source_metadata },
+          source_metadata: { ...mapped.source_metadata, webhook_source_id: source.id },
           // Consentimento explícito só quando o Respondi confirmou concessão —
           // recusa NUNCA vira concessão por omissão. E a recusa agora é
           // GRAVADA, não omitida: o DEFAULT da coluna já é `granted_at: null`,
@@ -530,15 +814,29 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     external_id?: string;
   } = {
     pipeline_id: source.default_pipeline_id,
-    stage_id: source.default_stage_id,
+    // Pedido novo da Kiwify/Cakto nasce na etapa do evento ("Pago",
+    // "Carrinho abandonado"), quando o funil tem uma etapa com esse nome.
+    stage_id: vendaMapped
+      ? (etapaDoEvento(
+          vendaMapped.evento,
+          await etapasDoFunil(
+            admin,
+            source.organization_id,
+            source.default_pipeline_id as string | null,
+          ),
+        ) ?? source.default_stage_id)
+      : source.default_stage_id,
     title: respondiMapped
       ? respondiLeadTitle(respondiMapped)
-      : (mapped.name ?? mapped.phone ?? mapped.email ?? "Lead sem nome"),
+      : vendaMapped?.custom_fields.produto
+        ? `${mapped.name ?? mapped.phone ?? mapped.email ?? "Comprador"} · ${vendaMapped.custom_fields.produto}`
+        : (mapped.name ?? mapped.phone ?? mapped.email ?? "Lead sem nome"),
+    ...(vendaMapped?.valorEmCentavos != null ? { value_cents: vendaMapped.valorEmCentavos } : {}),
     contact_id: contactId,
     tags: [],
     source: "webhook",
     custom_fields: mapped.custom_fields,
-    source_metadata: { webhook_source_id: source.id, ...mapped.source_metadata },
+    source_metadata: { ...mapped.source_metadata, webhook_source_id: source.id },
     ...(externalId ? { external_id: externalId } : {}),
   };
 
@@ -574,6 +872,17 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
           });
           return respondWithLead(vencedor.id);
         }
+        // A chave é de outra fonte (corrida com a criação dela): nunca 500, que a
+        // loja reenvia para sempre — recusa visível, com 200.
+        await registrarCaptacao(admin, {
+          ...fonteDaCaptacao,
+          ...origemDaCaptacao,
+          ...dadosDaCaptacao,
+          contactId: contactId ?? null,
+          outcome: "recusado",
+          rejectReason: "negocio_de_outra_fonte",
+        });
+        return ok({ accepted: false, reason: "not_applied" }, { requestId });
       }
       await registrarCaptacao(admin, {
         ...fonteDaCaptacao,

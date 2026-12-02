@@ -184,7 +184,7 @@ jobs:
       # uma rodada por parte.
       fail-fast: false
       matrix:
-        parte: [1, 2, 3, 4, 5]
+        parte: [1, 2, 3, 4, 5, 6]
     # ─────────────────────────────────────────────────────────────────────────
     # A COBERTURA DEIXA DE SER PROSA DIGITADA À MÃO.
     #
@@ -631,8 +631,6 @@ jobs:
         confirmar-dado-do-contato.spec.ts
         credenciais-de-ia.spec.ts
         risk-radar.spec.ts invite-lifecycle.spec.ts system-update.spec.ts
-        agente-novo-e-uso.spec.ts
-        agente-papeis-operador.spec.ts
         followup-linguagem.spec.ts followup-ramos.spec.ts
         wizard-do-funcionario.spec.ts mfa-opcional.spec.ts inbox-responder-citando.spec.ts
         agenda-tela-do-produto.spec.ts
@@ -645,7 +643,6 @@ jobs:
         lote-no-quadro-do-funil.spec.ts
         motivos-de-perda-do-funil.spec.ts
         importar-leads-planilha.spec.ts
-        prova-painel-provedores.spec.ts
         relatorio-de-atividades.spec.ts
         canal-mudo-avisa-na-central.spec.ts
         qa-l12-troca-de-funil.spec.ts
@@ -738,9 +735,7 @@ jobs:
         capacidades-do-agente.spec.ts
         escopo-de-funil-do-agente.spec.ts
         followup-tempo-adaptativo.spec.ts
-        gatilho-de-etapa.spec.ts
         etapa-avisa-na-central.spec.ts
-        gatilho-de-caso.spec.ts
         conversa-do-caso.spec.ts
         aviso-de-caso-no-whatsapp.spec.ts
         agenda-ocupacao-do-google-na-grade.spec.ts
@@ -1102,8 +1097,6 @@ jobs:
         etapa-pela-conversa.spec.ts
         filtro-por-marcador-pela-tela.spec.ts
         funil-arquivado-volta-pela-tela.spec.ts
-        followup-builder.spec.ts
-        followup-journey.spec.ts
         followup-dossie.spec.ts
         followup-queue.spec.ts
         fluxo-de-atendimento.spec.ts
@@ -1119,6 +1112,19 @@ jobs:
         buffer-ssr-caixa-orfa.spec.ts
         contadores-do-menu.spec.ts
         honorarios-instalar-e-pagar.spec.ts
+      # PARTE_6 (01/12/2026): os casos de IA que entram como `e2e-dono`. Eles
+      # falhavam logo no começo enquanto o fork escondia a configuração técnica
+      # do admin; consertados, passaram a rodar até o fim, e as partes 1 e 2
+      # estouraram o teto de 30 min SEM caso vermelho. A regra é repartir, não
+      # subir o teto (ver o comentário do `timeout-minutes`).
+      SPECS_PARTE_6: >-
+        agente-novo-e-uso.spec.ts
+        agente-papeis-operador.spec.ts
+        prova-painel-provedores.spec.ts
+        gatilho-de-etapa.spec.ts
+        gatilho-de-caso.spec.ts
+        followup-builder.spec.ts
+        followup-journey.spec.ts
 
       # ─── FORA_DO_CI — as que ficaram fora, e o motivo de cada uma ───
       #
@@ -1303,7 +1309,7 @@ jobs:
           # isso em 01/09/2026 (o digest do `latest` virou 2026.8.2 enquanto o
           # pin segue em 2026.7.2). Medido no run 35095923107: com `:latest` o
           # contêiner NÃO sobe.
-          WAHA_IMAGE: devlikeapro/waha:latest-2026.7.2
+          WAHA_IMAGE: devlikeapro/waha:latest-2026.9.2
           REDIS_IMAGE: redis:7-alpine
           # O MESMO digest do compose: `:latest` é tag móvel. Medido em
           # 2026-09-16 com `docker buildx imagetools inspect`: o `:latest` de
@@ -1851,6 +1857,7 @@ jobs:
             3) LISTA="$SPECS_PARTE_3" ;;
             4) LISTA="$SPECS_PARTE_4" ;;
             5) LISTA="$SPECS_PARTE_5" ;;
+            6) LISTA="$SPECS_PARTE_6" ;;
             *) echo "::error::parte ${{ matrix.parte }} sem lista"; exit 1 ;;
           esac
           # Falha alto se a variável vier vazia: sem isto, um typo no nome faria
@@ -1875,6 +1882,11 @@ jobs:
           # (`✓ 12 [chromium] › tests/e2e/x.spec.ts:9:5 › título (3.4s)`), e a
           # soma por arquivo sai de um `gh run view <id> --log`. Custo medido:
           # ~240 linhas a mais de log, zero segundo de execução.
+          #
+          # O `github` ao lado (01/12/2026) escreve cada caso vermelho como ANOTAÇÃO
+          # do job, com arquivo, linha e a mensagem do erro. A anotação se lê pela
+          # API de check-runs, que alcança quem não pode baixar o log do Actions —
+          # sem ela, o nome do teste que falhou só aparecia para quem abre a página.
           # ── O AVISO, ANTES DO CORTE ───────────────────────────────────────
           # Daqui para baixo o relógio que decide é o do JOB, não o da suíte.
           # A conta é medida, não estimada: DECORRIDO é o que esta parte já
@@ -1905,7 +1917,7 @@ jobs:
           # porque com `| tee` o `$?` seria o do tee — sempre 0.
           SAIDA="${RUNNER_TEMP}/e2e-parte-${PARTE}.log"
           set +e
-          timeout -k 30 --signal=TERM "${FOLGA}s" pnpm exec playwright test --workers=1 $LISTA --reporter=list 2>&1 | tee "$SAIDA"
+          timeout -k 30 --signal=TERM "${FOLGA}s" pnpm exec playwright test --workers=1 $LISTA --reporter=list,github 2>&1 | tee "$SAIDA"
           CODIGO=${PIPESTATUS[0]}
           set -e
           echo "SAIDA_DA_SUITE=${SAIDA}" >> "$GITHUB_ENV"
@@ -2142,7 +2154,7 @@ jobs:
                       dentro { exit }
                     ' .github/workflows/e2e.yml | grep -oE "[a-z0-9-]+\.spec\.ts" | sort -u; }
           NO_DISCO=$(ls tests/e2e/*.spec.ts | wc -l | tr -d " ")
-          RODOU=$( { bloco SPECS_PARTE_1; bloco SPECS_PARTE_2; bloco SPECS_PARTE_3; bloco SPECS_PARTE_4; bloco SPECS_PARTE_5; } | sort -u | wc -l | tr -d " ")
+          RODOU=$( { bloco SPECS_PARTE_1; bloco SPECS_PARTE_2; bloco SPECS_PARTE_3; bloco SPECS_PARTE_4; bloco SPECS_PARTE_5; bloco SPECS_PARTE_6; } | sort -u | wc -l | tr -d " ")
           FORA_LISTA=$(bloco FORA_DO_CI)
           FORA=$(echo "$FORA_LISTA" | grep -c . || true)
           # E o recorte passa a ter CONTROLE, não só um piso.

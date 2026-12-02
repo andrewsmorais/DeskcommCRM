@@ -23,7 +23,7 @@ import { execFileSync } from "node:child_process";
 
 import { test, expect, type Browser, type Page } from "./helpers/test";
 
-import { loginComoAdmin, lerCreds, type CredsE2E } from "./helpers/login-admin";
+import { loginComoDono, lerCreds, type CredsE2E } from "./helpers/login-admin";
 
 import { CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA } from "@/lib/ai/guardrails/lista-de-conferencia";
 let creds: CredsE2E = lerCreds();
@@ -68,7 +68,9 @@ let pagina: Page;
 test.beforeAll(async ({ browser }: { browser: Browser }) => {
   const contexto = await browser.newContext({ locale: "pt-BR" });
   pagina = await contexto.newPage();
-  creds = await loginComoAdmin(pagina, creds);
+  // Provedor, modelo e chave da IA só aparecem para o super-admin no ChatAI Online
+  // (lib/ai/agents/config-tecnica.ts); o `e2e-dono` é ele e é admin da organização.
+  creds = await loginComoDono(pagina, creds);
 });
 
 test.afterAll(async () => {
