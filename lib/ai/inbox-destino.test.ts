@@ -77,8 +77,15 @@ describe("destinos da Central", () => {
   });
   it("manager recebe uso/acervo e agent apenas orientação", async () => {
     for (const role of ["agent", "manager"] as const) {
-      const items = await resolverDestinosDosAvisos(leitor().client, ORG, role, [aviso("budget_warning", "ai_budget", ORG), aviso("conhecimento_nao_indexado", "ai_knowledge_source")]);
+      const items = await resolverDestinosDosAvisos(leitor().client, ORG, role, [aviso("budget_warning", "ai_budget", ORG), aviso("conhecimento_nao_indexado", "ai_knowledge_source")], { donoDaPlataforma: true });
       expect(items.map(i => i.destination.estado)).toEqual(Array(2).fill(role === "agent" ? "sem_permissao" : "disponivel"));
+    }
+  });
+  it("orçamento de IA: quem não é dono da plataforma recebe orientação, nunca link para tela fechada", async () => {
+    for (const role of ["manager", "admin"] as const) {
+      const [item] = await resolverDestinosDosAvisos(leitor().client, ORG, role, [aviso("budget_warning", "ai_budget", ORG)]);
+      expect(item?.destination.estado).toBe("sem_destino");
+      expect(item?.destination).not.toHaveProperty("href");
     }
   });
   it.each([null, "not-a-uuid", missing])("ref %s não vira URL", async id => {
@@ -93,7 +100,7 @@ describe("destinos da Central", () => {
   });
   it.each(["budget_exceeded", "risk_backlog_seeded", "reactivation_expired"])("%s aceita apenas org ativa", async kind => {
     const ref = kind === "budget_exceeded" ? "ai_budget" : "organization";
-    const items = await resolverDestinosDosAvisos(leitor().client, ORG, "admin", [aviso(kind, ref, ORG), aviso(kind, ref, ID)]);
+    const items = await resolverDestinosDosAvisos(leitor().client, ORG, "admin", [aviso(kind, ref, ORG), aviso(kind, ref, ID)], { donoDaPlataforma: true });
     expect(items[0]?.destination.estado).toBe("disponivel"); expect(items[1]?.destination.estado).toBe("indisponivel");
   });
   it("kind/ref desconhecidos, pares inválidos e URLs arbitrárias falham fechados", async () => {

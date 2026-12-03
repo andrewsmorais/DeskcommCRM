@@ -143,10 +143,10 @@ for (const role of ["manager", "admin"]) test(`${role}: destinos conforme papel 
   test.setTimeout(120_000); await login(page, role); await central(page);
   await expect(row(page, "Conversa outro atendente").getByRole("link")).toBeVisible();
   await expect(row(page, "Conversa outra organização").getByRole("link")).toHaveCount(0);
-  await row(page, "Orçamento para revisar").getByRole("link", { name: "Abrir uso de IA" }).click();
-  await expect(page).toHaveURL(/\/app\/ai\/usage/);
-  await expect(page.getByRole("heading", { name: /Uso de IA|Uso e custos/i }).first()).toBeVisible();
-  await page.goBack(); await expect(row(page, "Conexão para revisar")).toBeVisible();
+  // Gasto de IA é do dono da plataforma (DECISOES-DO-DONO.md): o tenant vê o
+  // aviso, mas sem link para uma tela que lhe responderia 403.
+  await expect(row(page, "Orçamento para revisar").getByRole("link")).toHaveCount(0);
+  await expect(row(page, "Conexão para revisar")).toBeVisible();
   if (role === "manager") {
     await expect(row(page, "Conexão para revisar").getByRole("link")).toHaveCount(0);
     await expect(row(page, "Modelo do canal mudou").getByRole("link")).toHaveCount(0);

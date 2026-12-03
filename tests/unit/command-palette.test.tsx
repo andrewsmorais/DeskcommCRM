@@ -26,10 +26,16 @@ function comoPapel(role: ActiveOrg["role"]) {
   authRef.activeOrg = { orgId: "org-1", name: "Org", role };
 }
 
+/** Provedores e Uso e orçamento são só do dono da plataforma (DECISOES-DO-DONO.md). */
+function comoDonoDaPlataforma() {
+  authRef.user = { is_platform_admin: true };
+}
+
 afterEach(() => {
   cleanup();
   push.mockClear();
   comoPapel("admin");
+  authRef.user = { is_platform_admin: false };
 });
 
 function abrir() {
@@ -45,6 +51,7 @@ describe("CommandPalette", () => {
   });
 
   it("ignora acento, porque ninguém digita acento com pressa", async () => {
+    comoDonoDaPlataforma();
     const user = userEvent.setup();
     abrir();
     await user.type(screen.getByRole("combobox"), "orcamento");
@@ -60,6 +67,7 @@ describe("CommandPalette", () => {
   });
 
   it("acha o Jev pelo nome, embora ele não tenha tela própria", async () => {
+    comoDonoDaPlataforma();
     const user = userEvent.setup();
     abrir();
     // O cartão dele mora em Provedores; sem o nome na descrição, quem ouviu
@@ -73,6 +81,7 @@ describe("CommandPalette", () => {
   });
 
   it("o texto de apoio do item destacado usa a cor de frente do destaque, não o cinza", async () => {
+    comoDonoDaPlataforma();
     const user = userEvent.setup();
     abrir();
     await user.type(screen.getByRole("combobox"), "jev");
@@ -84,6 +93,16 @@ describe("CommandPalette", () => {
       expect(apoio.className).not.toMatch(/text-accent-foreground\//);
       expect(apoio.className).not.toContain("text-muted-foreground");
     }
+  });
+
+  it("o admin da empresa cliente não acha Provedores nem Uso e orçamento", async () => {
+    const user = userEvent.setup();
+    abrir();
+    await user.type(screen.getByRole("combobox"), "jev");
+    expect(screen.queryByRole("option", { name: /Provedores/ })).toBeNull();
+    await user.clear(screen.getByRole("combobox"));
+    await user.type(screen.getByRole("combobox"), "orcamento");
+    expect(screen.queryByRole("option", { name: /Uso e orçamento/ })).toBeNull();
   });
 
   it("respeita o papel", async () => {

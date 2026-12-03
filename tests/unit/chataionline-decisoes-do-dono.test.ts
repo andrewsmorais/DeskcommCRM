@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { PLANOS_COMERCIAIS } from "@/lib/billing/catalogo";
-import { NAV_CATALOG } from "@/lib/navigation/catalogo";
+import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
 import { canSee } from "@/lib/navigation/interface";
 import { configTecnicaDaPlataforma, podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 
@@ -50,11 +50,11 @@ describe("decisões do dono — modelo Umbler Talk", () => {
   it.each(["/app/ai/credentials", "/app/ai/providers", "/app/ai/usage"])(
     "a tela %s some do menu e fecha para o cliente",
     (href) => {
-      const porta = NAV_CATALOG.find((d) => d.href === href);
+      const porta = (NAV_CATALOG as readonly NavMetadata[]).find((d) => d.href === href);
       expect(porta?.soPlataforma).toBe(true);
       expect(canSee(porta!, false, "admin")).toBe(false);
       expect(canSee(porta!, true, null)).toBe(true);
-      const pagina = ler(`app${href.replace("/app", "/app")}/page.tsx`);
+      const pagina = ler(`app${href}/page.tsx`);
       expect(pagina).toContain("podeEditarConfigTecnica");
     },
   );

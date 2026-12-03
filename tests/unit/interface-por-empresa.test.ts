@@ -55,7 +55,10 @@ describe("portas por empresa (issue #1341)", () => {
   it("sem escolha de nenhum dos lados nada muda: a empresa completa segue completa", () => {
     expect(combinarInterfaces(completa, completa)).toEqual(INTERFACE_COMPLETA);
     expect(combinarInterfaces(undefined, null).destinos).toBeUndefined();
-    expect(hrefs(combinarInterfaces(completa, completa))).toEqual(NAV_CATALOG.map((d) => d.href));
+    // Fora as portas só do dono da plataforma: quem pergunta aqui não é dono.
+    expect(hrefs(combinarInterfaces(completa, completa))).toEqual(
+      NAV_CATALOG.filter((d) => !("soPlataforma" in d && d.soPlataforma)).map((d) => d.href),
+    );
   });
 
   it("o vínculo NÃO abre porta que a empresa não oferece", () => {

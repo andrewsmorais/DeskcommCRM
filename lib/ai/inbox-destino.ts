@@ -176,6 +176,12 @@ function semPermissao(minimo: Role): DestinoDoAviso {
  */
 export async function resolverDestinosDosAvisos<T extends ReferenciaDoAviso>(
   leitor: SupabaseClient, organizationId: string, papel: Role, itens: T[],
+  /**
+   * `donoDaPlataforma`: o aviso de orçamento de IA só ganha link para quem
+   * alcança `/app/ai/usage` — no ChatAI Online, só o dono da plataforma
+   * (`podeEditarConfigTecnica`). Para o resto vira orientação, sem link para 403.
+   */
+  opcoes: { donoDaPlataforma?: boolean } = {},
 ): Promise<Array<T & { destination: DestinoDoAviso }>> {
   const grupos = new Map<string, Set<string>>();
   for (const item of itens) {
@@ -233,6 +239,7 @@ export async function resolverDestinosDosAvisos<T extends ReferenciaDoAviso>(
           destination = item.ref_id !== organizationId ? INDISPONIVEL
             : item.kind === "contact_proposal_expired" ? { estado: "sem_destino", orientacao: p.orientacao }
             : !permite(papel, item.ref_kind === "ai_budget" ? "manager" : "agent") ? semPermissao("manager")
+            : item.ref_kind === "ai_budget" && !opcoes.donoDaPlataforma ? { estado: "sem_destino", orientacao: p.orientacao }
             : { estado: "disponivel", href: item.ref_kind === "ai_budget" ? "/app/ai/usage" : "/app/radar", rotulo: item.ref_kind === "ai_budget" ? "Abrir uso de IA" : "Abrir Radar" };
         } else destination = { estado: "sem_destino", orientacao: p.orientacao };
       }
