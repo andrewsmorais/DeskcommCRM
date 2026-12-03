@@ -32,6 +32,10 @@ import { acessoFoiRevogado } from "@/lib/auth/vinculo-revogado";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await loadAuthUser();
   if (!user) redirect("/login");
+  // Conta da página de vendas sem o e-mail confirmado. O `proxy.ts` já fecha,
+  // mas não vê a tela que o login monta na MESMA resposta do formulário
+  // (`redirect` de server action) — medido no e2e `confirmar-email-pela-tela`.
+  if (user.email_a_confirmar) redirect("/confirmar-email");
 
   let activeOrg = await resolveActiveOrg(user);
 

@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { safeNext } from "@/lib/auth/safe-next";
+import { precisaConfirmarEmail } from "@/lib/auth/email-a-confirmar";
 
 import { createClient } from "@/lib/supabase/server";
 import { loginSchema, type LoginInput } from "@/lib/auth/schemas";
@@ -84,6 +85,20 @@ export async function signInWithPassword(input: LoginInput, next?: string): Prom
       userAgent,
     });
     return { ok: false, error: "invalid_credentials" };
+  }
+
+  // Conta da página de vendas sem o e-mail confirmado: direto para a tela que
+  // explica e manda o link (`lib/auth/email-a-confirmar.ts`).
+  if (precisaConfirmarEmail(data.user)) {
+    await audit({
+      action: "auth.login_success",
+      actorUserId: data.user.id,
+      metadata: { email_a_confirmar: true },
+      requestId,
+      ip,
+      userAgent,
+    });
+    redirect("/confirmar-email");
   }
 
   // MFA gating — if the user has any verified TOTP factor enrolled, they must

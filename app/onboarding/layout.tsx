@@ -17,6 +17,8 @@ import { FalhaNaLeituraDoPlano, ResumoDoPlano } from "@/components/app/EstadoDoP
 
 export default async function OnboardingLayout({ children }: { children: React.ReactNode }) {
   const user = await requireAuth();
+  // Ver `app/app/layout.tsx`: o login monta a tela sem passar pelo `proxy.ts`.
+  if (user.email_a_confirmar) redirect("/confirmar-email");
   const activeOrg = await resolveActiveOrg(user);
   // Acompanhamento observa a organização incompleta no shell com saída explícita.
   if (user.support) redirect("/app/inbox");
