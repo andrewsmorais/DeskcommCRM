@@ -16,7 +16,10 @@ const hrefs = (settings: unknown, role: "agent" | "admin" = "admin", platform = 
   destinosDaInterface(settings, platform, role).map((d) => d.href);
 describe("interface por vínculo é apresentação", () => {
   it("legado completa acompanha catálogo e não duplica IDs", () => {
-    expect(hrefs(null)).toEqual(NAV_CATALOG.map((d) => d.href));
+    // Fora as portas só do dono da plataforma (DECISOES-DO-DONO.md): aqui não é dono.
+    expect(hrefs(null)).toEqual(
+      NAV_CATALOG.filter((d) => !("soPlataforma" in d && d.soPlataforma)).map((d) => d.href),
+    );
     expect(new Set(NAV_CATALOG.map((d) => d.href)).size).toBe(NAV_CATALOG.length);
   });
   it("simplificada tem operação e Conexões somente quando papel permite", () => {

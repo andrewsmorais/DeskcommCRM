@@ -65,8 +65,10 @@ test("[P1] as telas novas abrem e respondem pela tela", async ({ page }) => {
     await page.getByRole("button", { name: /novo agendamento/i }).click();
     const painel = page.getByTestId("painel-de-marcacao");
     await expect(painel).toBeVisible({ timeout: 10_000 });
-    await expect(painel.getByText("Equipe no compromisso")).toBeVisible();
-    await expect(painel.getByTestId("convidados-da-equipe")).toBeVisible();
+    // A equipe mora no formulário do Sheet, acima do painel de horários.
+    const sheet = page.getByRole("dialog");
+    await expect(sheet.getByText("Equipe no compromisso")).toBeVisible();
+    await expect(sheet.getByTestId("convidados-da-equipe")).toBeVisible();
     await foto("3-agenda-equipe-no-compromisso.png");
     await page.keyboard.press("Escape");
   });
