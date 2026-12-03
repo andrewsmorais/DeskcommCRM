@@ -8,6 +8,15 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [2.0.2] — 2026-12-03
+
+### Alterado
+
+- **Credenciais, Provedores e Uso e orçamento de IA ficam só com o dono da plataforma** As telas de chave, provedor e gasto de IA deixam de aparecer no menu e passam
+  a recusar quem não é dono da plataforma. O custo e a chave de IA são da
+  plataforma; o cliente só monta o agente. Nada muda para quem instala e opera a
+  própria VPS como dono. Não há ação manual de atualização.
+
 ## [2.0.1] — 2026-12-02
 
 ### Corrigido
@@ -9422,7 +9431,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.0.1...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.0.2...HEAD
+[2.0.2]: https://github.com/melgarafael/DeskcommCRM/compare/v2.0.1...v2.0.2
 [2.0.1]: https://github.com/melgarafael/DeskcommCRM/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/melgarafael/DeskcommCRM/compare/v1.60.0...v2.0.0
 [1.60.0]: https://github.com/melgarafael/DeskcommCRM/compare/v1.59.0...v1.60.0
