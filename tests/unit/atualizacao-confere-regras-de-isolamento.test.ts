@@ -187,6 +187,81 @@ describe.skipIf(!temAwk)("a régua: vale a ÚLTIMA operação de cada regra", ()
   it("CONTROLE: sem regra nenhuma, devolve vazio", () => {
     expect(esperadas(`select 1;`)).toEqual([]);
   });
+
+  it("⛔ regra criada DENTRO do corpo de uma função não é esperada — só roda quando alguém a chama", () => {
+    // O defeito medido numa VPS real em 2026-12-02: `fn_honorarios_provisionar`
+    // cria 8 regras para tabelas do módulo de honorários, que só nascem quando
+    // o administrador INSTALA o módulo. A régua as contava como "esperadas", o
+    // banco íntegro não as tinha, e a atualização parava com o CRM fora do ar
+    // por um alarme que nunca foi real.
+    expect(
+      esperadas(
+        `create or replace function public.fn_modulo_provisionar()\n` +
+          `returns void\n` +
+          `language plpgsql\n` +
+          `as $f$\n` +
+          `begin\n` +
+          `  drop policy if exists m_select on public.m;\n` +
+          `  create policy m_select on public.m\n` +
+          `    for select using (true);\n` +
+          `end;\n` +
+          `$f$;\n` +
+          `create policy "fora" on public.x for select using (true);`,
+      ),
+    ).toEqual(["fora|x"]);
+  });
+
+  it("⛔ a função NÃO engole o que vem depois dela, nem com corpo em uma linha só", () => {
+    // O risco da correção é o inverso do defeito: uma função que a régua não
+    // sabe fechar faria sumir TODA regra que vem depois, e o aviso calaria
+    // exatamente onde importa. Cobre `$$` e `$f$`, corpo em uma linha, corpo
+    // com etiquetas aninhadas e função de `language sql`.
+    expect(
+      esperadas(
+        `create function public.a() returns int language sql as $$ select 1 $$;\n` +
+          `create policy "p1" on public.t1 for select using (true);\n` +
+          `create or replace function public.b()\n` +
+          `returns trigger language plpgsql as $$\n` +
+          `begin\n` +
+          `  execute $q$ select 1 $q$;\n` +
+          `  return new;\n` +
+          `end;\n` +
+          `$$;\n` +
+          `create policy "p2" on public.t2 for select using (true);\n` +
+          `create function public.c() returns int as 'select 1';\n` +
+          `create policy "p3" on public.t3 for select using (true);`,
+      ),
+    ).toEqual(["p1|t1", "p2|t2", "p3|t3"]);
+  });
+
+  it("regra criada em bloco `do` É esperada — bloco `do` roda quando o baseline é aplicado", () => {
+    // `do $$ ... $$` executa na hora, ao contrário de `create function`. Só o
+    // corpo de função fica de fora da régua.
+    expect(
+      esperadas(
+        `do $$\n` +
+          `begin\n` +
+          `  create policy "no_do" on public.d for select using (true);\n` +
+          `end;\n` +
+          `$$;`,
+      ),
+    ).toEqual(["no_do|d"]);
+  });
+
+  it("⛔ no baseline de verdade, só as regras das funções provisionadoras saem da conta", () => {
+    // A medição que fez a correção entrar: contra o `baseline.sql` real a régua
+    // nova tira EXATAMENTE as 8 regras do módulo de honorários e nenhuma outra.
+    // Se este número mudar, alguém passou a esconder regra de uma tabela que o
+    // baseline cria — ou um módulo oficial novo entrou, e a lista abaixo tem de
+    // crescer COM a tabela dele sendo criada só pela função provisionadora.
+    const baseline = fs.readFileSync(path.join(RAIZ, "supabase", "baseline.sql"), "utf8");
+    const completo = esperadas(baseline);
+    const tabelasDoModulo = new Set(
+      completo.filter((r) => /\|honorarios_(contratos|parcelas)$/.test(r)),
+    );
+    expect(tabelasDoModulo.size).toBe(0);
+    expect(completo.length).toBeGreaterThan(150);
+  });
 });
 
 /**

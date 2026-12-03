@@ -468,6 +468,21 @@ if [ -f supabase/baseline.sql ]; then
   # `LC_COLLATE=C` devolve 0 com `LC_ALL` vazio e 2 com `LC_ALL` preenchido.
   # `LC_ALL=C` vale só para os comandos abaixo — não alcança as mensagens.
   esperadas="$(awk '
+    # Corpo de FUNÇÃO só roda quando alguém a chama — não quando o baseline é
+    # aplicado. As regras que uma função provisionadora cria (o módulo de
+    # honorários, por exemplo: `fn_honorarios_provisionar`) só passam a existir
+    # depois que o módulo é instalado. Contá-las como "esperadas" fazia toda
+    # instalação SEM o módulo parar aqui com 8 regras "ausentes" que nunca
+    # existiram — medido numa VPS real em 2026-12-02, com o banco íntegro.
+    # Fim da função: o fecha-aspas de dólar (`$f$`, `$$`) em número par e a linha
+    # terminando em `;`.
+    /^create (or replace )?function / { em_funcao = 1; corpo = 0 }
+    em_funcao {
+      t = $0; n = gsub(/\$[A-Za-z_]*\$/, "", t)
+      if (n > 0) corpo = (corpo + n) % 2
+      if (corpo == 0 && t ~ /;[ \t]*$/) em_funcao = 0
+      next
+    }
     match($0, /drop policy if exists "?[a-zA-Z0-9_]+"? on public\.[a-zA-Z0-9_]+/) {
       linha = substr($0, RSTART, RLENGTH); acao = "drop"
     }
