@@ -21,12 +21,15 @@
 
 ## 2. Onde está o código de verdade (IMPORTANTE)
 
-- A branch que reúne **todo** o trabalho é `chataionline/seguranca-auditoria`
-  (worktree `/home/claude/wt-seguranca` nas sessões na nuvem).
-- A `main` do fork está **atrasada** (parou em `8238126`, 21/10/2026). Todas as branches
-  `chataionline/*` já foram juntadas na `seguranca-auditoria`. Para conferir:
-  `git rev-list --count origin/main..origin/chataionline/seguranca-auditoria`.
-- **Ainda não foi para a VPS** a versão desta branch. Antes de subir, ver a seção 6.
+- **CRM:** desde 02/12/2026 a `main` do fork tem **tudo** — todas as branches `chataionline/*` estão
+  dentro dela (a `testes-ci` só tem um commit temporário de CI, que não entra). O que a VPS instala é
+  a **última versão publicada** (tag `vX.Y.Z`, ver `CHANGELOG.md`). Para conferir que nada ficou de fora:
+  `for b in $(git branch -r | grep chataionline/); do echo "$b $(git rev-list --count origin/main..$b)"; done`
+  (tudo `0`, menos `testes-ci`).
+- **Página de vendas** (`andrewsmorais/Qwen`): é OUTRO repositório e o `update.sh` do CRM **não** a
+  atualiza. O código de verdade está na branch `chataionline/escala-no-checkout` — todas as outras
+  branches já estão dentro dela; a `main` de lá está parada em 23/10. Subir a página nova é um passo à
+  parte (aba "Rumo à VPS", passo 19), e só depois do CRM atualizado (ela grava colunas da 0562).
 - Não mexer em `/home/claude/deskcommcrm` (cópia de outra sessão).
 
 ## 3. Decisões do dono (não desfazer sem ele pedir)
@@ -261,3 +264,17 @@ cobrança, cota e trava técnica — testar com a conta dele parece "nada mudou"
 agentes `rag_bot`). O agente que o cliente cria pela tela é `mcp_agent` e roda no `lib/agent-engine`,
 que NÃO lê esses dois campos — o único teto ali é `max_steps` (10 passos por resposta). Não há limite
 de mensagens nem de conversas. Nada a decidir.
+
+## 03/12 — Conferência no código de todas as funções e auditorias da planilha
+
+Cada linha das abas "O que o sistema faz" e "Auditorias" ganhou uma coluna "Conferido no código em
+03/12". Resultado: todas as 70 funções existem na 2.0.2, e todos os consertos das auditorias de 18,
+19 e 21/11 estão nela (commit por achado; atualizações 0562–0576 também no baseline). Exceção: ler o
+painel do dono ainda não exige o código de duas etapas (adiado). Achados novos na página de vendas
+(`andrewsmorais/Qwen`, ramo `escala-no-checkout`):
+- **Proxy:** `src/lib/asaas/origem-cartao.ts` supõe o Traefik, mas na VPS do dono a frente é o
+  **Caddy**, que NÃO regrava `X-Real-Ip`. Antes de `ORIGEM_CARTAO_CABECALHO=x-real-ip`, o bloco da
+  página no `Caddyfile` precisa de `header_up X-Real-IP {remote_host}`; sem isso o cabeçalho é forjável.
+- **V3 confirmado:** `findOrCreateCustomer` reaproveita o cliente do Asaas pelo CPF/CNPJ.
+- **V4 confirmado:** o teste grátis confere só o documento, não o cartão (decisão do dono).
+- **V5 confirmado:** o checkout cria a conta com `email_confirm: true` (decisão do dono).
