@@ -35,7 +35,9 @@ const TELAS = [
   { rota: "/app/ai/knowledge/sources", nome: "acervo-de-conhecimento", dono: "W5" },
   { rota: "/app/ai/skills", nome: "habilidades", dono: "W5" },
   { rota: "/app/ai/memory", nome: "memoria-da-organizacao", dono: "W5" },
-  { rota: "/app/ai/usage", nome: "consumo", dono: "W1" },
+  // `/app/ai/usage` saiu em 03/12/2026: virou tela só do dono da plataforma no
+  // ChatAI Online (docs/chataionline/DECISOES-DO-DONO.md) — o admin de tenant
+  // recebe 403 de propósito. O alcance dela é medido em `credenciais-de-ia.spec.ts`.
   { rota: "/app/ai/inbox", nome: "caixa-do-humano", dono: "W3" },
   { rota: "/app/ai/routers", nome: "roteadores", dono: "W3" },
   { rota: "/app/ai/agents/new", nome: "criar-agente", dono: "W1" },

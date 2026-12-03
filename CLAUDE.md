@@ -4,7 +4,8 @@
 
 > **Fork ChatAI Online:** antes de qualquer tarefa, leia [`docs/chataionline/MAPA.md`](docs/chataionline/MAPA.md)
 > — o que já foi feito, as decisões do dono e a branch onde está o código de verdade. Ao terminar,
-> acrescente lá o que mudou. O dono não lê inglês: fale com ele em português simples.
+> acrescente lá o que mudou. **Leia também `docs/chataionline/DECISOES-DO-DONO.md`** (modelo Umbler Talk: cliente
+> nunca vê chave/modelo/limite de IA; planos) — um teste vigia essas decisões. O dono não lê inglês: fale com ele em português simples.
 
 **Este arquivo é a doutrina — a autoridade final sobre convenção e anti-pattern.** Complementos, na ordem em que ajudam:
 

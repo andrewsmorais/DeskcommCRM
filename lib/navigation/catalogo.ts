@@ -64,6 +64,13 @@ export interface NavMetadata {
    * ⌘K. Apresentação, como `modulo`: quem recusa é a tela e a rota.
    */
   capacidade?: CapacidadeDaOrganizacao;
+  /**
+   * Porta só do dono da plataforma (`is_platform_admin`). No ChatAI Online a
+   * chave e o modelo de IA são da plataforma, e o cliente não sabe o que é
+   * isso: a porta some do menu, do hub e do ⌘K para todo o resto. Apresentação,
+   * como `modulo` — quem recusa é a tela (`podeEditarConfigTecnica`).
+   */
+  soPlataforma?: boolean;
 }
 
 /**
@@ -591,6 +598,7 @@ export const NAV_CATALOG = [
     group: "ia",
     section: "Montar o agente",
     minRole: "manager",
+    soPlataforma: true,
   },
   {
     // O sistema chama modelo em 23 lugares e, até esta tela, a escolha vivia
@@ -605,6 +613,7 @@ export const NAV_CATALOG = [
     group: "ia",
     section: "Montar o agente",
     minRole: "manager",
+    soPlataforma: true,
     // SEM `sidebar: true`, como as outras nove telas deste grupo. Adicionar as
     // duas telas novas à sidebar estourou a dobra em 900px — medido pelo e2e
     // `navegacao.spec.ts`, que existe justamente porque agrupar o menu o faz
@@ -712,6 +721,7 @@ export const NAV_CATALOG = [
     group: "ia",
     section: "Acompanhar o agente",
     minRole: "manager",
+    soPlataforma: true,
   },
 
   // ---- Chatbots — fluxos visuais sem custo de IA ----

@@ -3,7 +3,8 @@
 > **Leia este arquivo antes de qualquer tarefa no ChatAI Online, e atualize-o no fim.**
 > Ele existe para que nenhuma sessão (Claude, Codex, Cursor) refaça ou desfaça o que já foi feito.
 > Escrito em português simples: o dono do projeto não lê inglês.
-> Última atualização: 13/11/2026.
+> Última atualização: 03/12/2026.
+> **Leia também, nesta ordem:** [`DECISOES-DO-DONO.md`](DECISOES-DO-DONO.md) (o que já foi decidido; vigiado por teste) e [`RAIZ-DO-DESIGN.md`](RAIZ-DO-DESIGN.md) (onde mudar a aparência).
 
 ## 1. O que é
 
@@ -244,3 +245,16 @@ No `.env` da instalação (achar a pasta com `docker compose ls`):
   ficam verdes por inteiro: as 4 falhas antigas do `test:db` foram consertadas. As de `event-log-drain` e
   `relogio-do-silencio` só apareciam porque o Postgres local rodava fora do fuso UTC.
 - Ao terminar uma tarefa: acrescentar uma linha na seção 4 (e tirar da seção 5 o que foi resolvido).
+
+## 03/12 — Telas de IA só do dono
+
+`Credenciais`, `Provedores` e `Uso e orçamento` (chave, modelo, gasto) agora só abrem para o dono da plataforma (`soPlataforma` em `lib/navigation/catalogo.ts` + `podeEditarConfigTecnica` nas páginas). Antes um gerente de cliente as via. Teste: `tests/unit/chataionline-decisoes-do-dono.test.ts`. Criados `DECISOES-DO-DONO.md` e `RAIZ-DO-DESIGN.md`.
+Mesmo dia: o aviso de orçamento de IA na Central perdeu o link para quem não é dono; e duas provas
+pela tela entraram no CI (parte 6, fotos no artefato `evidencia-pela-tela`):
+`tests/e2e/planos-pela-tela.spec.ts` (sobe um segundo servidor com `EXIGIR_ASSINATURA=true` e
+prova Essencial, subir para Impulso, vencido bloqueando, cota de agentes e o agente sem chave para
+o cliente) e `tests/e2e/telas-novas-pela-tela.spec.ts` (contatos em lote, Por etiqueta, equipe na
+agenda, Atualizar o card, uma vez por contato). **Descoberta:** o dono da plataforma é isento de
+cobrança, cota e trava técnica — testar com a conta dele parece "nada mudou" (ver
+`DECISOES-DO-DONO.md`). Pendente com o dono: desligar ou não o corte por atendimento
+(`token_budget` 50 mil / `cost_budget_cents` 50, escondido do cliente).

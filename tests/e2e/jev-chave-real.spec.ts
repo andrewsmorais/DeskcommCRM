@@ -38,7 +38,7 @@ import {
   mandarMensagemDoCliente,
   mensagensMedidas,
 } from "./helpers/jev";
-import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { lerCreds, loginComoDono } from "./helpers/login-admin";
 
 const CHAVE = process.env.JEV_API_KEY ?? "";
 
@@ -90,7 +90,7 @@ test.describe("Jev — contra a API de verdade", () => {
   });
 
   test("a chave real passa no teste, e a primeira mensagem é medida pela TypeSafe AI", async ({ page }) => {
-    await loginComoAdmin(page, lerCreds());
+    await loginComoDono(page, lerCreds());
     orgId = credsDoJev().orgId;
     await limparOJev(orgId);
 

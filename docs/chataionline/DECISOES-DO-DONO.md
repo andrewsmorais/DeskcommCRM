@@ -1,0 +1,59 @@
+# Decisões do dono — ChatAI Online (leia ANTES de responder qualquer coisa)
+
+> Escrito em português simples: o dono não lê inglês e não é programador.
+> Existe porque sessões novas esquecem o que já foi decidido. **Se o dono disser "já falei isso",
+> a culpa é de quem não leu este arquivo.** Confira no CÓDIGO, nunca de memória.
+> Vigiado por `tests/unit/chataionline-decisoes-do-dono.test.ts`: se o código contrariar, o teste reprova.
+
+## O modelo é a Umbler Talk
+
+O cliente final **nunca vê** chave de API, provedor, modelo, teto de gasto nem limite de conversa do
+agente. Ele só monta o agente (comportamento, estilo, o que pode fazer) e usa, **sem limite de uso de
+IA**. O que a Umbler tem e o CRM tem fica igual; o que só o CRM tem continua.
+
+## IA
+
+- Uma chave da OpenAI para TODOS os clientes, no `.env` da VPS (`OPENAI_API_KEY`,
+  `PLATAFORMA_IA_PROVEDOR`, `PLATAFORMA_IA_MODELO`). O custo é do dono.
+- Só o dono da plataforma (`is_platform_admin`) vê e edita: provedor, modelo, chave, limites do agente,
+  as telas **Credenciais**, **Provedores** e **Uso e orçamento**. Código: `lib/ai/agents/config-tecnica.ts`
+  (`podeEditarConfigTecnica`) e `soPlataforma` em `lib/navigation/catalogo.ts`.
+- Não há limite de uso de IA nos planos nem visível no card. (O teto mensal em `ai_budgets` nasce
+  desligado e só o dono mexe.)
+- Reserva para quando a OpenAI cair: ideia, ainda não decidida nem feita.
+
+## Como conferir o que o CLIENTE vê
+
+A conta do dono (a que o `install.sh` cria, `is_platform_admin`) é **isenta** de quase tudo: vê
+chave, modelo e limites do agente, não é barrada por assinatura vencida e não conta na cota de
+agentes. Testar com ela dá a impressão de que "nada mudou". Para ver o que o cliente vê, entre
+com uma conta de cliente (cadastro novo pela página de vendas, ou um convidado da empresa).
+Prova automática: `tests/e2e/planos-pela-tela.spec.ts` (entra como admin de empresa, não dono).
+
+## Planos (fonte: `lib/billing/catalogo.ts`; preço vem da tabela `plans`)
+
+| | Essencial | Impulso | Escala |
+|---|---|---|---|
+| Preço mensal | R$ 89,90 | R$ 149,90 | a partir de R$ 349,90 |
+| Números de WhatsApp | 2 | 4 | 6 |
+| Agentes de IA | 1 | 2 | 3 |
+| Chatbots | 1 | 2 | 3 |
+| Funis | 2 | 4 | 6 |
+| Usuários | 2 | 4 | 6 |
+
+- Três planos, os três contratados pelo checkout, com 7 dias grátis **só no cartão**.
+- Cada plano libera só o que o card promete (`RECURSOS_DO_PLANO`). Para isso valer na VPS,
+  `EXIGIR_ASSINATURA=true` no `.env`.
+- Subir de plano: paga a diferença proporcional e vale quando o pagamento confirma. Descer: o plano
+  atual segue até o fim do período pago, o próximo vem mais barato, e só desce se caber no plano novo.
+  Regra em `lib/billing/troca-de-plano.ts`.
+- Sem campanha em massa (derruba número por QR code). WhatsApp por QR code, risco nos termos de uso.
+
+## Sobre as chaves vazadas
+
+Em 02/12 o dono decidiu **não trocar** as chaves (Asaas, OpenAI, Resend) e assume o risco. Não insistir.
+
+## Design
+
+Redesign (estilo painel de referência, roxo da página de vendas, claro e escuro) **adiado** pelo dono
+em 02/12. Onde mexer quando chegar a hora: `docs/chataionline/RAIZ-DO-DESIGN.md`.

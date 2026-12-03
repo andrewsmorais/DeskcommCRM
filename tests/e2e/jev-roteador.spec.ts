@@ -31,7 +31,7 @@ import { createClient } from "@supabase/supabase-js";
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
 import { abrirOCartao, credsDoJev, limparOJev } from "./helpers/jev";
-import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
+import { lerCreds, loginComoDono, type CredsE2E } from "./helpers/login-admin";
 
 const BASE_DO_JEV = process.env.JEV_API_BASE_URL ?? "";
 /** A chave que o dublê aceita. Não é segredo: só vale para ele. */
@@ -217,7 +217,7 @@ test.describe("Jev no roteador — Testar classificação, pela tela", () => {
   test("[P1] o cartão lista as três tarefas, e Testar classificação mostra a escolha do Jev ao lado da sua IA", async ({
     page,
   }) => {
-    creds = await loginComoAdmin(page, creds);
+    creds = await loginComoDono(page, creds);
     orgId = credsDoJev().orgId;
     await limparOJev(orgId);
     await semearORoteador();
