@@ -53286,3 +53286,21 @@ alter table public.subscriptions
   add column if not exists troca_em_curso_ate timestamptz;
 comment on column public.subscriptions.troca_em_curso_ate is
   'Trava curta da troca de plano: enquanto no futuro, outro pedido de troca ou desistência é recusado (409) antes de mexer no Asaas. Vazio ou vencido = livre. Ver app/api/v1/billing/trocar-plano/route.ts.';
+
+
+-- ---- um cartão, um teste grátis (migration 0577) ----
+-- Ver o cabeçalho da migration 0577: impressão do cartão (nunca o número),
+-- só o service_role lê e escreve, e a linha sobrevive à organização.
+create table if not exists public.cartoes_que_usaram_teste (
+  impressao text primary key
+    check (impressao ~ '^[0-9a-f]{64}$'),
+  organization_id uuid references public.organizations(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+comment on table public.cartoes_que_usaram_teste is
+  'Impressão (HMAC-SHA256, nunca o número) de cada cartão que já recebeu os 7 dias grátis. Só a página de vendas escreve, pelo service_role. Ver migration 0577.';
+
+alter table public.cartoes_que_usaram_teste enable row level security;
+revoke all on public.cartoes_que_usaram_teste from public, anon, authenticated;
+grant select, insert, delete on public.cartoes_que_usaram_teste to service_role;

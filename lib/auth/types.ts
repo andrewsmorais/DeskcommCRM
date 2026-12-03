@@ -104,6 +104,12 @@ export interface AuthUser {
   avatar_url: string | null;
   is_platform_admin: boolean;
   /**
+   * Conta criada pela página de vendas que ainda não abriu o link do e-mail
+   * (`lib/auth/email-a-confirmar.ts`). `requireRole` recusa com 403
+   * `email_nao_confirmado`; o `proxy.ts` fecha as telas.
+   */
+  email_a_confirmar?: boolean;
+  /**
    * Idioma da interface, de `user_metadata.locale`.
    *
    * Vem no AuthUser e não numa consulta própria porque toda tela precisa dele

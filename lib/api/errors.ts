@@ -35,6 +35,8 @@ export const ApiErrorCodes = {
   forbidden_tenant: "forbidden_tenant",
   /** A plataforma suspendeu a organização: toda porta fecha, não só a tela. */
   org_suspended: "org_suspended",
+  /** Conta criada pela página de vendas sem o link do e-mail aberto (`lib/auth/email-a-confirmar.ts`). */
+  email_nao_confirmado: "email_nao_confirmado",
   lgpd_anonymization_irreversible: "lgpd_anonymization_irreversible",
 
   // 404

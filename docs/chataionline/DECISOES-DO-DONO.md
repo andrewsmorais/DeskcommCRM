@@ -51,6 +51,20 @@ Prova automática: `tests/e2e/planos-pela-tela.spec.ts` (entra como admin de emp
   atual segue até o fim do período pago, o próximo vem mais barato, e só desce se caber no plano novo.
   Regra em `lib/billing/troca-de-plano.ts`.
 - Sem campanha em massa (derruba número por QR code). WhatsApp por QR code, risco nos termos de uso.
+- **Um cartão, um teste** (03/12): os 7 dias são dados uma vez por CPF/CNPJ **e** uma vez por
+  cartão. Cartão que já usou o teste **não é recusado**: paga a primeira mensalidade na hora. O
+  sistema guarda só a impressão do cartão (um código embaralhado), nunca o número. Página de
+  vendas: `src/lib/impressao-do-cartao.ts` e `create-payment`; banco: tabela
+  `cartoes_que_usaram_teste` (migration 0577).
+
+## Confirmação de e-mail (03/12)
+
+Conta criada pelo checkout da página de vendas **só entra no CRM depois de abrir o link** que o
+CRM manda por e-mail (tela "Confirme seu e-mail", com "Enviar o link de novo" e "Sair"). Vale só
+para quem veio do checkout; convite, cadastro pela tela e o dono não mudam. Código:
+`lib/auth/email-a-confirmar.ts` (a regra), `lib/auth/confirmacao-de-email.ts` (o link e o envio),
+`proxy.ts` e `lib/auth/require-role.ts` (a trava). **Depende do envio de e-mails da VPS ligado**
+(Resend ou SMTP): sem ele, o cliente fica preso na tela de confirmação.
 
 ## Sobre as chaves vazadas
 

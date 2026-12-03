@@ -9,6 +9,11 @@ export const PUBLIC_PATHS: RegExp[] = [
   /^\/login(\/.*)?$/,
   /^\/signup$/,
   /^\/auth\/confirm$/,
+  // O link de "confirme seu e-mail" da conta criada pela página de vendas
+  // (`lib/auth/email-a-confirmar.ts`). Abre de qualquer aparelho, com ou sem
+  // sessão: quem prova a posse do e-mail é a assinatura do link, conferida
+  // DENTRO da rota contra o e-mail atual da conta.
+  /^\/auth\/confirmar-email$/,
   // A VOLTA DA ENTRADA COM GOOGLE (issue #1388). Quem chega aqui é o NAVEGADOR
   // que o Google devolveu, via 302 do GoTrue — navegação vinda de outro site,
   // onde o cookie de sessão (`sameSite: "strict"`) não viaja por definição.

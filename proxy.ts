@@ -5,6 +5,7 @@ import { env } from "@/lib/env";
 import { fetchDoServidor } from "@/lib/supabase/fetch-do-servidor";
 import { urlDoSupabaseNoServidor } from "@/lib/supabase/url-do-servidor";
 import { isPublicPath } from "@/lib/auth/public-paths";
+import { livreSemConfirmar, precisaConfirmarEmail } from "@/lib/auth/email-a-confirmar";
 import { motivoDeRecusaDoJson } from "@/lib/seguranca/entrada";
 import {
   verifyImpersonateCookieEdge,
@@ -130,6 +131,20 @@ export async function proxy(request: NextRequest) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", pathname + search);
     return NextResponse.redirect(loginUrl);
+  }
+
+  // Conta criada pela página de vendas que ainda não abriu o link do e-mail
+  // (`lib/auth/email-a-confirmar.ts`): o CRM fica fechado, a tela e a API.
+  if (precisaConfirmarEmail(user) && !livreSemConfirmar(pathname)) {
+    if (pathname.startsWith("/api/")) {
+      return recusa(
+        403,
+        "email_nao_confirmado",
+        "Confirme seu e-mail pelo link que enviamos para continuar.",
+        { "x-request-id": requestId },
+      );
+    }
+    return NextResponse.redirect(new URL("/confirmar-email", request.url));
   }
 
   // Texto que o banco não guarda (caractere NULO, par Unicode partido) virava

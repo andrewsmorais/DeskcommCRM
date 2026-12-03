@@ -10678,6 +10678,16 @@ export const DICIONARIO: Traducoes = {
   },
   // Tela irmã de `/account-suspended`: quem TINHA acesso e não tem mais.
   "Acesso revogado": { es: "Acceso revocado" },
+  "Enviamos um link de confirmação para o seu e-mail:": { es: "Enviamos un enlace de confirmación a tu correo electrónico:" },
+  "Abra o e-mail e clique em Confirmar meu e-mail para entrar.": { es: "Abre el correo y haz clic en Confirmar mi correo para entrar." },
+  "Não achou? Olhe também a caixa de spam e a aba Promoções.": { es: "¿No lo encuentras? Revisa también la carpeta de spam y la pestaña Promociones." },
+  "Pronto! Enviamos o link. Ele vale por 48 horas.": { es: "¡Listo! Enviamos el enlace. Es válido por 48 horas." },
+  "Acabamos de enviar um link. Espere um minuto antes de pedir outro.": { es: "Acabamos de enviar un enlace. Espera un minuto antes de pedir otro." },
+  "O envio de e-mails ainda não está ligado nesta instalação. Fale com o suporte.": { es: "El envío de correos todavía no está activado en esta instalación. Habla con el soporte." },
+  "Não conseguimos enviar agora. Tente de novo em alguns minutos.": { es: "No pudimos enviarlo ahora. Inténtalo de nuevo en unos minutos." },
+  "Sua sessão terminou. Entre de novo.": { es: "Tu sesión terminó. Vuelve a entrar." },
+  "Enviar o link de novo": { es: "Enviar el enlace de nuevo" },
+  "Confirme seu e-mail pelo link que enviamos para continuar.": { es: "Confirma tu correo electrónico con el enlace que enviamos para continuar." },
   "Seu acesso a esta organização foi retirado. Se você acredita que isso é um engano, fale com quem administra a empresa — só ela pode devolvê-lo.":
     {
       es: "Se retiró tu acceso a esta organización. Si crees que es un error, habla con quien administra la empresa: solo esa persona puede restablecerlo.",

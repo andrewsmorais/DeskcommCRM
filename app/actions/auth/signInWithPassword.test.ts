@@ -81,4 +81,15 @@ describe("signInWithPassword — teto de tentativas", () => {
     expect(resultados.filter((r) => r?.error === "rate_limited")).toHaveLength(0);
     expect(signIn).toHaveBeenCalledTimes(10);
   });
+
+  it("conta da página de vendas sem o e-mail confirmado vai para /confirmar-email", async () => {
+    const { redirect } = await import("next/navigation");
+    const { signInWithPassword } = await import("./signInWithPassword");
+    signIn.mockResolvedValue({
+      data: { user: { id: "u2", app_metadata: { email_a_confirmar: true } }, session: {} },
+      error: null,
+    } as never);
+    await signInWithPassword({ email: "checkout@example.com", password: "senha-certa-123" });
+    expect(vi.mocked(redirect)).toHaveBeenCalledWith("/confirmar-email");
+  });
 });

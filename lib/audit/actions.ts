@@ -1195,6 +1195,10 @@ export const AUDIT_ACTIONS = [
   // ser respondida sem vasculhar metadados.
   "channel.group_ai_enabled",
   "channel.group_ai_disabled",
+  // Conta criada pela página de vendas: o link do e-mail foi aberto, e o
+  // pedido de outro link (`lib/auth/email-a-confirmar.ts`).
+  "auth.email_confirmado",
+  "auth.email_confirmacao_enviada",
 ] as const;
 
 /** Um código de auditoria. Derivado de `AUDIT_ACTIONS` — não redigite a lista. */

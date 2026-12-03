@@ -1127,6 +1127,7 @@ jobs:
         followup-journey.spec.ts
         planos-pela-tela.spec.ts
         telas-novas-pela-tela.spec.ts
+        confirmar-email-pela-tela.spec.ts
 
       # ─── FORA_DO_CI — as que ficaram fora, e o motivo de cada uma ───
       #
@@ -1986,6 +1987,7 @@ jobs:
           path: |
             evidence/planos-pela-tela/
             evidence/telas-novas-pela-tela/
+            evidence/confirmar-email-pela-tela/
           if-no-files-found: ignore
           retention-days: 30
 

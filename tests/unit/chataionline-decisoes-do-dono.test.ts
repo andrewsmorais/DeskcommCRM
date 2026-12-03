@@ -58,4 +58,15 @@ describe("decisões do dono — modelo Umbler Talk", () => {
       expect(pagina).toContain("podeEditarConfigTecnica");
     },
   );
+
+  it("conta da página de vendas só entra no CRM depois de confirmar o e-mail (03/12)", () => {
+    const proxy = ler("proxy.ts");
+    expect(proxy).toContain("precisaConfirmarEmail(user)");
+    expect(ler("lib/auth/require-role.ts")).toContain("email_nao_confirmado");
+  });
+
+  it("um cartão, um teste grátis: a tabela das impressões chega pelo baseline (03/12)", () => {
+    const baseline = ler("supabase/baseline.sql");
+    expect(baseline).toContain("create table if not exists public.cartoes_que_usaram_teste");
+  });
 });
