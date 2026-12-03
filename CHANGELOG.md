@@ -8,6 +8,18 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [2.0.1] — 2026-12-02
+
+### Corrigido
+
+- **A atualização não para mais por regras de um módulo que não está instalado** Numa instalação sem o módulo de honorários, a atualização aplicava o banco
+  inteiro, mas parava no fim com o aviso "REGRAS DE ISOLAMENTO AUSENTES" e deixava
+  o CRM fora do ar. As oito regras apontadas pertencem às tabelas de honorários,
+  que só passam a existir quando o administrador instala o módulo; o banco estava
+  íntegro e o aviso era falso. A conferência agora ignora as regras criadas dentro
+  do corpo de funções, que só valem quando a função é chamada, e continua cobrando
+  todas as outras. Não há ação manual para o operador.
+
 ## [2.0.0] — 2026-12-02
 
 Primeira versão publicada do ChatAI Online. Abaixo, só os títulos; o texto completo de cada item está em `docs/chataionline/notas-2.0.0-completas.md`.
@@ -9410,7 +9422,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.0.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/melgarafael/DeskcommCRM/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/melgarafael/DeskcommCRM/compare/v1.60.0...v2.0.0
 [1.60.0]: https://github.com/melgarafael/DeskcommCRM/compare/v1.59.0...v1.60.0
 [1.59.0]: https://github.com/melgarafael/DeskcommCRM/compare/v1.58.1...v1.59.0
