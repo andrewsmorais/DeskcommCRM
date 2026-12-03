@@ -256,5 +256,8 @@ prova Essencial, subir para Impulso, vencido bloqueando, cota de agentes e o age
 o cliente) e `tests/e2e/telas-novas-pela-tela.spec.ts` (contatos em lote, Por etiqueta, equipe na
 agenda, Atualizar o card, uma vez por contato). **Descoberta:** o dono da plataforma é isento de
 cobrança, cota e trava técnica — testar com a conta dele parece "nada mudou" (ver
-`DECISOES-DO-DONO.md`). Pendente com o dono: desligar ou não o corte por atendimento
-(`token_budget` 50 mil / `cost_budget_cents` 50, escondido do cliente).
+`DECISOES-DO-DONO.md`). Sobre o "corte por atendimento"
+(`token_budget` 50 mil / `cost_budget_cents` 50): **só vale no motor antigo** (`lib/ai/runtime/agent.ts`,
+agentes `rag_bot`). O agente que o cliente cria pela tela é `mcp_agent` e roda no `lib/agent-engine`,
+que NÃO lê esses dois campos — o único teto ali é `max_steps` (10 passos por resposta). Não há limite
+de mensagens nem de conversas. Nada a decidir.
