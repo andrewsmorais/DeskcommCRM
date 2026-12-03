@@ -60,6 +60,21 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
   }
   const t = (texto: string) => traduzir(texto, user.idioma);
 
+  // Conta criada pela página de vendas sem o e-mail confirmado: nenhuma rota.
+  // O `proxy.ts` já fecha as telas, mas não decide as rotas que aceitam chave
+  // de integração (`lib/auth/public-paths.ts`) — estas passam por aqui.
+  if (user.email_a_confirmar) {
+    return {
+      ok: false,
+      response: fail(
+        "email_nao_confirmado",
+        t("Confirme seu e-mail pelo link que enviamos para continuar."),
+        403,
+        { requestId },
+      ),
+    };
+  }
+
   if (user.support && user.support.status !== "active") {
     return {
       ok: false,

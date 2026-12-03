@@ -114,6 +114,7 @@ const PROVA_PROPRIA: readonly Excecao[] = [
   { tabela: "chatbot_avaliacoes", razao: "tests/invariants/chatbot-e-faturamento-isolamento.test.ts — duas orgs reais por JWT: leitura positiva local e negativa cruzada; escrita authenticated negada — quem grava é o motor no worker (0491)" },
   { tabela: "subscriptions", razao: "tests/invariants/chatbot-e-faturamento-isolamento.test.ts — duas orgs reais por JWT: cada uma lê só a própria assinatura; UPDATE authenticated negado (não se dá plano melhor)" },
   { tabela: "asaas_customers", razao: "tests/invariants/chatbot-e-faturamento-isolamento.test.ts — server-only: authenticated barrado com permission denied até na própria org (0487)" },
+  { tabela: "cartoes_que_usaram_teste", razao: "tests/invariants/cartao-que-usou-o-teste.test.ts — server-only: authenticated e anon barrados com permission denied em leitura e escrita, até na própria org (0577); a linha sobrevive à organização" },
   { tabela: "org_aquisicao", razao: "tests/invariants/chatbot-e-faturamento-isolamento.test.ts — server-only: authenticated barrado com permission denied até na própria org (0484)" },
   { tabela: "event_service_origins", razao: "tests/invariants/service-event-origin.test.ts — recibo server-only, authenticated sem leitura/escrita, RPC rejeita tenant B real" },
   { tabela: "platform_support_sessions", razao: "tests/invariants/suporte-temporario.test.ts — grant por sessão, readonly e nenhuma escrita direta authenticated" },

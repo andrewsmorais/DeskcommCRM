@@ -215,6 +215,37 @@ function assinatura(marca: MarcaDeSaida): Bloco {
   return { tipo: "p", texto: `Equipe ${marca.nome}` };
 }
 
+// ── 0. Confirmar o e-mail (conta criada pela página de vendas) ──────────────
+
+export type ContextoDaConfirmacao = {
+  marca: MarcaDeSaida;
+  nome: string | null;
+  url: string;
+};
+
+/** Ver `lib/auth/email-a-confirmar.ts`. */
+export function montarConfirmacaoDeEmail(ctx: ContextoDaConfirmacao): EmailMontado {
+  const { marca } = ctx;
+  return renderizar(marca, {
+    assunto: `Confirme seu e-mail para entrar no ${marca.nome}`,
+    titulo: "Confirme seu e-mail",
+    blocos: [
+      { tipo: "p", texto: saudacao(ctx.nome) },
+      {
+        tipo: "p",
+        texto: `Sua conta no ${marca.nome} foi criada. Para entrar, confirme que este e-mail é seu clicando no botão abaixo.`,
+      },
+      { tipo: "botao", rotulo: "Confirmar meu e-mail", url: ctx.url },
+      { tipo: "p", texto: "O link vale por 48 horas. Se ele vencer, entre no sistema e peça outro." },
+      {
+        tipo: "p",
+        texto: "Não foi você que criou esta conta? Ignore este e-mail: sem a confirmação, ninguém entra com ele.",
+      },
+      assinatura(marca),
+    ],
+  });
+}
+
 // ── 1. Boas-vindas ──────────────────────────────────────────────────────────
 
 export type ContextoDasBoasVindas = {

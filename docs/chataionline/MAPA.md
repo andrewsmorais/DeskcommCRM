@@ -282,3 +282,24 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
 - **V3 confirmado:** `findOrCreateCustomer` reaproveita o cliente do Asaas pelo CPF/CNPJ.
 - **V4 confirmado:** o teste grátis confere só o documento, não o cartão (decisão do dono).
 - **V5 confirmado:** o checkout cria a conta com `email_confirm: true` (decisão do dono).
+
+## 03/12 — Checkout: cliente do Asaas, Caddy, um cartão um teste e e-mail confirmado (Opus 5.5 alto)
+
+- **Página de vendas** (`andrewsmorais/Qwen`, ramo `chataionline/escala-no-checkout`, commits
+  `ab60d0a` e `368a8f2`): o cliente do Asaas passa a ser achado ou criado pelo **id da organização**
+  (`externalReference`), nunca pelo CPF/CNPJ; o cartão é salvo dentro de `create-payment`, no mesmo
+  cliente que recebe a assinatura (o Asaas não aceita token de outro cliente), e a rota anônima
+  `tokenize-card` saiu. Um cartão recusado não deixa mais a organização presa por 10 minutos.
+  Guia de publicação com o Caddy em `docs/publicar-na-vps.md` da página (`header_up X-Real-IP
+  {remote_host}` antes de `ORIGEM_CARTAO_CABECALHO=x-real-ip`).
+- **Um cartão, um teste** (decisão do dono): impressão HMAC do cartão em `cartoes_que_usaram_teste`
+  (migration **0577**); cartão repetido paga a 1ª mensalidade na hora. Termos 2.4 atualizados.
+- **E-mail confirmado** (decisão do dono): conta do checkout nasce com
+  `app_metadata.email_a_confirmar`; `proxy.ts` leva toda tela para `/confirmar-email` e
+  `requireRole` devolve 403 `email_nao_confirmado`; o link é `/auth/confirmar-email?t=…` (HMAC do
+  `INTERNAL_SECRET`, 48 h, amarrado ao e-mail atual). **Precisa do e-mail da VPS ligado.**
+- Ordem na VPS: atualizar o CRM (versão com a 0577) **antes** da página de vendas.
+- Testes: `tests/unit/confirmar-email.test.ts`, `tests/invariants/cartao-que-usou-o-teste.test.ts`,
+  `tests/checkout*.test.ts` e `tests/cartao.test.ts` da página. Fragmento:
+  `.changes/email-confirmado-e-um-cartao-um-teste.md`. **Ainda sem prova pela tela** da tela
+  "Confirme seu e-mail" (precisa do e-mail ligado; fazer com a conta de cliente na VPS).

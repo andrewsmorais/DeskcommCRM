@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { precisaConfirmarEmail } from "@/lib/auth/email-a-confirmar";
 import { combinarInterfaces } from "@/lib/navigation/interface";
 /**
  * Server-side auth helpers — load AuthUser, resolve active org, gate routes.
@@ -271,6 +272,7 @@ export const loadAuthUser = cache(async (): Promise<AuthUser | null> => {
     full_name: fullName,
     avatar_url: avatarUrl,
     is_platform_admin: !!paRow,
+    email_a_confirmar: precisaConfirmarEmail(user),
     locale,
     idioma,
     timezone,
