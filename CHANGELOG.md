@@ -8,6 +8,21 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [2.1.0] — 2026-12-03
+
+### Adicionado
+
+- **Conta criada pela página de vendas confirma o e-mail, e cada cartão ganha um teste grátis só uma vez** A conta criada pelo checkout da página de vendas passa a nascer com o e-mail
+  a confirmar: o CRM mostra a tela "Confirme seu e-mail", manda um link pelo
+  e-mail da instalação (Resend ou SMTP) e só libera a entrada depois que o link
+  é aberto. Contas de convite, de cadastro pela tela e o dono da instalação não
+  mudam. Para quem vende pela página, o envio de e-mails da instalação precisa
+  estar ligado; sem ele, a tela avisa que o envio não está configurado.
+
+  A tabela nova `cartoes_que_usaram_teste` guarda a impressão (nunca o número)
+  de cada cartão que recebeu os 7 dias grátis: o mesmo cartão com outro CPF/CNPJ
+  paga a primeira mensalidade na hora. A atualização aplica a tabela sozinha.
+
 ## [2.0.2] — 2026-12-03
 
 ### Alterado
@@ -9431,7 +9446,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.0.2...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.0.2...v2.1.0
 [2.0.2]: https://github.com/melgarafael/DeskcommCRM/compare/v2.0.1...v2.0.2
 [2.0.1]: https://github.com/melgarafael/DeskcommCRM/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/melgarafael/DeskcommCRM/compare/v1.60.0...v2.0.0
