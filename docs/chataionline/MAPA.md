@@ -21,12 +21,15 @@
 
 ## 2. Onde está o código de verdade (IMPORTANTE)
 
-- A branch que reúne **todo** o trabalho é `chataionline/seguranca-auditoria`
-  (worktree `/home/claude/wt-seguranca` nas sessões na nuvem).
-- A `main` do fork está **atrasada** (parou em `8238126`, 21/10/2026). Todas as branches
-  `chataionline/*` já foram juntadas na `seguranca-auditoria`. Para conferir:
-  `git rev-list --count origin/main..origin/chataionline/seguranca-auditoria`.
-- **Ainda não foi para a VPS** a versão desta branch. Antes de subir, ver a seção 6.
+- **CRM:** desde 02/12/2026 a `main` do fork tem **tudo** — todas as branches `chataionline/*` estão
+  dentro dela (a `testes-ci` só tem um commit temporário de CI, que não entra). O que a VPS instala é
+  a **última versão publicada** (tag `vX.Y.Z`, ver `CHANGELOG.md`). Para conferir que nada ficou de fora:
+  `for b in $(git branch -r | grep chataionline/); do echo "$b $(git rev-list --count origin/main..$b)"; done`
+  (tudo `0`, menos `testes-ci`).
+- **Página de vendas** (`andrewsmorais/Qwen`): é OUTRO repositório e o `update.sh` do CRM **não** a
+  atualiza. O código de verdade está na branch `chataionline/escala-no-checkout` — todas as outras
+  branches já estão dentro dela; a `main` de lá está parada em 23/10. Subir a página nova é um passo à
+  parte (aba "Rumo à VPS", passo 19), e só depois do CRM atualizado (ela grava colunas da 0562).
 - Não mexer em `/home/claude/deskcommcrm` (cópia de outra sessão).
 
 ## 3. Decisões do dono (não desfazer sem ele pedir)
