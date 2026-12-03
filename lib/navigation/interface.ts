@@ -65,10 +65,11 @@ export function essencial(d: NavMetadata, role: Role | null, platform = false): 
   return ESSENCIAIS_DE_ADMIN.includes(d.href) ? platform || role === "admin" : true;
 }
 export function canSee(
-  d: Pick<NavMetadata, "href" | "minRole">,
+  d: Pick<NavMetadata, "href" | "minRole"> & { soPlataforma?: boolean },
   platform: boolean,
   role: Role | null,
 ): boolean {
+  if (d.soPlataforma) return platform;
   return platform || (!!role && ROLE_RANK[role] >= ROLE_RANK[d.minRole ?? "viewer"]);
 }
 /**

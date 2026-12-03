@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
@@ -23,6 +24,8 @@ export default async function AiUsagePage({ searchParams }: PageProps) {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
+  // Gasto e teto de IA são da plataforma (o custo é do dono); o cliente não os vê.
+  if (!podeEditarConfigTecnica(user)) redirect("/403");
   if (ROLE_RANK[activeOrg.role] < ROLE_RANK.manager) {
     redirect("/403");
   }

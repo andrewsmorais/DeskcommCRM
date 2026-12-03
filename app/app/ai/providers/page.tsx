@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 
@@ -24,6 +25,7 @@ export default async function ProvedoresPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
+  if (!podeEditarConfigTecnica(user)) redirect("/403");
   if (ROLE_RANK[activeOrg.role] < ROLE_RANK.manager) redirect("/403");
 
   return <PainelDeProvedores />;
