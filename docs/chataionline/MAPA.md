@@ -264,3 +264,17 @@ cobrança, cota e trava técnica — testar com a conta dele parece "nada mudou"
 agentes `rag_bot`). O agente que o cliente cria pela tela é `mcp_agent` e roda no `lib/agent-engine`,
 que NÃO lê esses dois campos — o único teto ali é `max_steps` (10 passos por resposta). Não há limite
 de mensagens nem de conversas. Nada a decidir.
+
+## 03/12 — Conferência no código de todas as funções e auditorias da planilha
+
+Cada linha das abas "O que o sistema faz" e "Auditorias" ganhou uma coluna "Conferido no código em
+03/12". Resultado: todas as 70 funções existem na 2.0.2, e todos os consertos das auditorias de 18,
+19 e 21/11 estão nela (commit por achado; atualizações 0562–0576 também no baseline). Exceção: ler o
+painel do dono ainda não exige o código de duas etapas (adiado). Achados novos na página de vendas
+(`andrewsmorais/Qwen`, ramo `escala-no-checkout`):
+- **Proxy:** `src/lib/asaas/origem-cartao.ts` supõe o Traefik, mas na VPS do dono a frente é o
+  **Caddy**, que NÃO regrava `X-Real-Ip`. Antes de `ORIGEM_CARTAO_CABECALHO=x-real-ip`, o bloco da
+  página no `Caddyfile` precisa de `header_up X-Real-IP {remote_host}`; sem isso o cabeçalho é forjável.
+- **V3 confirmado:** `findOrCreateCustomer` reaproveita o cliente do Asaas pelo CPF/CNPJ.
+- **V4 confirmado:** o teste grátis confere só o documento, não o cartão (decisão do dono).
+- **V5 confirmado:** o checkout cria a conta com `email_confirm: true` (decisão do dono).
