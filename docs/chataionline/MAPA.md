@@ -249,3 +249,12 @@ No `.env` da instalação (achar a pasta com `docker compose ls`):
 ## 03/12 — Telas de IA só do dono
 
 `Credenciais`, `Provedores` e `Uso e orçamento` (chave, modelo, gasto) agora só abrem para o dono da plataforma (`soPlataforma` em `lib/navigation/catalogo.ts` + `podeEditarConfigTecnica` nas páginas). Antes um gerente de cliente as via. Teste: `tests/unit/chataionline-decisoes-do-dono.test.ts`. Criados `DECISOES-DO-DONO.md` e `RAIZ-DO-DESIGN.md`.
+Mesmo dia: o aviso de orçamento de IA na Central perdeu o link para quem não é dono; e duas provas
+pela tela entraram no CI (parte 6, fotos no artefato `evidencia-pela-tela`):
+`tests/e2e/planos-pela-tela.spec.ts` (sobe um segundo servidor com `EXIGIR_ASSINATURA=true` e
+prova Essencial, subir para Impulso, vencido bloqueando, cota de agentes e o agente sem chave para
+o cliente) e `tests/e2e/telas-novas-pela-tela.spec.ts` (contatos em lote, Por etiqueta, equipe na
+agenda, Atualizar o card, uma vez por contato). **Descoberta:** o dono da plataforma é isento de
+cobrança, cota e trava técnica — testar com a conta dele parece "nada mudou" (ver
+`DECISOES-DO-DONO.md`). Pendente com o dono: desligar ou não o corte por atendimento
+(`token_budget` 50 mil / `cost_budget_cents` 50, escondido do cliente).

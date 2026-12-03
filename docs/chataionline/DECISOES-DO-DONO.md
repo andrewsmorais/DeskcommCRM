@@ -22,6 +22,14 @@ IA**. O que a Umbler tem e o CRM tem fica igual; o que só o CRM tem continua.
   desligado e só o dono mexe.)
 - Reserva para quando a OpenAI cair: ideia, ainda não decidida nem feita.
 
+## Como conferir o que o CLIENTE vê
+
+A conta do dono (a que o `install.sh` cria, `is_platform_admin`) é **isenta** de quase tudo: vê
+chave, modelo e limites do agente, não é barrada por assinatura vencida e não conta na cota de
+agentes. Testar com ela dá a impressão de que "nada mudou". Para ver o que o cliente vê, entre
+com uma conta de cliente (cadastro novo pela página de vendas, ou um convidado da empresa).
+Prova automática: `tests/e2e/planos-pela-tela.spec.ts` (entra como admin de empresa, não dono).
+
 ## Planos (fonte: `lib/billing/catalogo.ts`; preço vem da tabela `plans`)
 
 | | Essencial | Impulso | Escala |
