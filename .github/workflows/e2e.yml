@@ -1125,6 +1125,7 @@ jobs:
         gatilho-de-caso.spec.ts
         followup-builder.spec.ts
         followup-journey.spec.ts
+        planos-pela-tela.spec.ts
 
       # ─── FORA_DO_CI — as que ficaram fora, e o motivo de cada uma ───
       #
@@ -1973,6 +1974,17 @@ jobs:
           AUTH_RATE_LIMIT_LOGIN_IP: "1000"
           # ver o comentário do passo de build: vazio NÃO desliga.
           SENTRY_DSN: "off"
+
+      # A prova dos planos pela tela (`planos-pela-tela.spec.ts`, PARTE_6) grava
+      # as fotos em `evidence/planos-pela-tela/`. Sobem sempre, verdes ou não:
+      # elas são a evidência visual que o dono do ChatAI Online confere.
+      - uses: actions/upload-artifact@v7
+        if: always() && matrix.parte == 6
+        with:
+          name: evidencia-planos-pela-tela
+          path: evidence/planos-pela-tela/
+          if-no-files-found: ignore
+          retention-days: 30
 
       - uses: actions/upload-artifact@v7
         if: failure()
