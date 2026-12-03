@@ -21,6 +21,9 @@ IA**. O que a Umbler tem e o CRM tem fica igual; o que só o CRM tem continua.
 - Não há limite de uso de IA nos planos nem visível no card. (O teto mensal em `ai_budgets` nasce
   desligado e só o dono mexe.)
 - Reserva para quando a OpenAI cair: ideia, ainda não decidida nem feita.
+- Teto por resposta do agente do cliente (`mcp_agent`, `lib/agent-engine`): só os 10 passos
+  (`max_steps`), para não andar em círculo numa resposta. O corte de 50 mil / 50 centavos só existe
+  no motor antigo (`rag_bot`). Sem limite de mensagens nem de conversas.
 
 ## Como conferir o que o CLIENTE vê
 
