@@ -66,6 +66,16 @@ para quem veio do checkout; convite, cadastro pela tela e o dono não mudam. Có
 `proxy.ts` e `lib/auth/require-role.ts` (a trava). **Depende do envio de e-mails da VPS ligado**
 (Resend ou SMTP): sem ele, o cliente fica preso na tela de confirmação.
 
+## Campanhas e prospecção só para quem tem o extra (09/12/2026)
+
+O módulo "Campanhas e prospecção" da instalação continua sendo o interruptor geral, mas **não
+entrega mais as campanhas a todos os clientes**: na instalação que cobra assinatura, só a empresa
+com o extra **"Prospecção e campanhas (disparo em massa)"** ligado no painel do dono usa campanhas e
+prospecção (menu, telas, rotas e envio). O dono liga para a **própria empresa** (com um plano sob
+medida sem Asaas) para prospectar com um número separado e aquecido. Onde mora:
+`lib/instalacao/disparo-em-massa.ts` (`disparoEmMassaNaOrganizacao`, `modulosDoMenuDaOrganizacao`),
+`lib/billing/extras.ts` e `lib/campanhas/rodada.ts`.
+
 ## Sobre as chaves vazadas
 
 Em 02/12 o dono decidiu **não trocar** as chaves (Asaas, OpenAI, Resend) e assume o risco. Não insistir.

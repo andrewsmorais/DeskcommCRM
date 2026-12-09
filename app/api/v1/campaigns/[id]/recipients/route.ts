@@ -16,6 +16,7 @@ import { codificarCursor, decodificarCursor, listarDestinatariosSchema } from "@
 import { TEXTO_DA_EXCLUSAO } from "@/lib/campanhas/tipos";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
+import { exigirExtra } from "@/lib/billing/extras";
 import { seDisparoEmMassaDesligado } from "@/lib/instalacao/disparo-em-massa";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +34,10 @@ export async function GET(
   if (desligado) return desligado;
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
+  // Campanhas (disparo em massa) só na empresa que tem o extra ligado pelo
+  // dono da plataforma — o mesmo da prospecção (pedido de 09/12/2026).
+  const semOExtra = await exigirExtra(authz.org.orgId, "prospeccao", { requestId });
+  if (semOExtra) return semOExtra;
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const { id } = await ctx.params;
 
