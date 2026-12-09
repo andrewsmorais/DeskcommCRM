@@ -167,3 +167,48 @@ revoke all on function public.fn_admin_metricas_clientes(timestamptz, timestampt
   from public, anon, authenticated;
 grant execute on function public.fn_admin_metricas_clientes(timestamptz, timestamptz, text, text, boolean, integer)
   to service_role;
+
+-- Quem está usando o sistema (pedido do dono, 09/12/2026: "quantas pessoas estão
+-- online"). Não há presença no produto; a melhor régua disponível é a sessão do
+-- Supabase Auth: com a tela aberta, o navegador renova o token a cada hora, e a
+-- renovação atualiza `auth.sessions.refreshed_at`/`updated_at`. "Agora" = sessão
+-- renovada na última hora. Lida por SQL dinâmico porque as colunas de horário
+-- dependem da versão do Auth (e não existem no banco de teste): sem elas, nulo.
+create or replace function public.fn_admin_usuarios_ativos(p_incluir_teste boolean default false)
+returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_coluna text;
+  v_resultado jsonb;
+begin
+  select string_agg(format('a.%I', column_name), ', ' order by column_name desc)
+    into v_coluna
+    from information_schema.columns
+   where table_schema = 'auth' and table_name = 'sessions'
+     and column_name in ('refreshed_at', 'updated_at');
+  if v_coluna is null then
+    return jsonb_build_object('agora', null, 'hoje', null, 'semana', null);
+  end if;
+  execute format($q$
+    with visto as (
+      select a.user_id, max(coalesce(%s)) as em
+        from auth.sessions a
+       where exists (
+               select 1 from public.user_organizations uo
+                 join public.organizations o on o.id = uo.organization_id
+                where uo.user_id = a.user_id and uo.revoked_at is null
+                  and ($1 or not coalesce((o.settings ->> 'excluir_das_metricas')::boolean, false)))
+       group by a.user_id)
+    select jsonb_build_object(
+      'agora', count(*) filter (where em > now() - interval '1 hour'),
+      'hoje', count(*) filter (where em > now() - interval '24 hours'),
+      'semana', count(*) filter (where em > now() - interval '7 days'))
+      from visto$q$, v_coluna)
+    into v_resultado using p_incluir_teste;
+  return v_resultado;
+end;
+$$;
+
+revoke all on function public.fn_admin_usuarios_ativos(boolean) from public, anon, authenticated;
+grant execute on function public.fn_admin_usuarios_ativos(boolean) to service_role;

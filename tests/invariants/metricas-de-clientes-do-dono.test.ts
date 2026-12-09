@@ -157,6 +157,11 @@ describe("fn_admin_metricas_clientes", () => {
     expect(Number(r.clientes[0].ia_usd_cents)).toBe(150);
   });
 
+  it("quem está usando: responde mesmo sem as colunas de horário do Auth", () => {
+    const saida = sql(`select public.fn_admin_usuarios_ativos(true)::text;`).split("\n").filter(Boolean).pop();
+    expect(JSON.parse(saida as string)).toHaveProperty("agora");
+  });
+
   it("anon e authenticated não executam a função (dado pessoal)", () => {
     for (const papel of ["anon", "authenticated"]) {
       const saida = sql(`

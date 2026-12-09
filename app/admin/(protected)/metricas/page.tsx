@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import {
   lerAquisicao,
   lerClientes,
+  lerUsuariosAtivos,
   lerCrescimento,
   lerCustos,
   lerIA,
@@ -201,9 +202,13 @@ async function AbaClientes(
   const plano = sp.plano && sp.plano !== "todos" ? sp.plano.slice(0, 60) : null;
   const situacao = situacaoValida(sp.situacao);
   const { desde, ate } = periodoEmDias(dias);
-  const leitura = await lerClientes({ desde, ate, plano, situacao, incluirTeste });
+  const [leitura, ativos] = await Promise.all([
+    lerClientes({ desde, ate, plano, situacao, incluirTeste }),
+    lerUsuariosAtivos(incluirTeste),
+  ]);
   if (!leitura.ok) return <Falha>{t("Não consegui ler os clientes agora. Tente de novo em instantes.")}</Falha>;
   const r = leitura.dados;
+  const pessoas = (n: number | null | undefined) => (typeof n === "number" ? inteiro(n) : "—");
 
   const filtros = (extra: Record<string, string | null>) => {
     const q = new URLSearchParams({ aba: "clientes", dias: String(dias) });
@@ -260,6 +265,16 @@ async function AbaClientes(
           {t("Filtrar")}
         </Button>
       </form>
+
+      <div className="grid grid-cols-3 gap-4">
+        <Indicador
+          titulo={t("Usando agora")}
+          valor={pessoas(ativos.ok ? ativos.dados.agora : null)}
+          nota={t("Pessoas com o sistema aberto na última hora")}
+        />
+        <Indicador titulo={t("Usaram hoje")} valor={pessoas(ativos.ok ? ativos.dados.hoje : null)} />
+        <Indicador titulo={t("Usaram nos últimos 7 dias")} valor={pessoas(ativos.ok ? ativos.dados.semana : null)} />
+      </div>
 
       <div>
         <p className="mb-2 text-xs text-muted-foreground">

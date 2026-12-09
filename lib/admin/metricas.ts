@@ -189,6 +189,15 @@ export const lerCrescimento = (dias = 90, incluirTeste = false) =>
 export const lerIA = (dias = 30) =>
   chamar<MetricasIA>("fn_admin_metricas_ia", { p_dias: Math.min(Math.max(Math.trunc(dias) || 30, 1), 365) });
 
+/** Quem usou o sistema: sessão renovada na última hora / 24 h / 7 dias. Nulo se o Auth não expõe o horário. */
+export interface UsuariosAtivos {
+  agora: number | null;
+  hoje: number | null;
+  semana: number | null;
+}
+export const lerUsuariosAtivos = (incluirTeste: boolean) =>
+  chamar<UsuariosAtivos>("fn_admin_usuarios_ativos", { p_incluir_teste: incluirTeste });
+
 export const lerClientes = (f: FiltroDeClientes) =>
   chamar<MetricasClientes>("fn_admin_metricas_clientes", {
     p_desde: f.desde.toISOString(),

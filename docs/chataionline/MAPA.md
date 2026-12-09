@@ -318,3 +318,6 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
   update num Postgres 16 local — o Docker Hub é bloqueado nesta máquina, então o `pnpm test:db` rodou
   com um dublê do `docker` apontando para o Postgres local) e
   `tests/unit/metricas-clientes-planilha.test.ts` (5 casos). Ainda sem prova pela tela.
+- **Quem está usando** (`fn_admin_usuarios_ativos`, na mesma 0578): sessão do Supabase Auth renovada na
+  última hora / 24 h / 7 dias (`auth.sessions.refreshed_at`/`updated_at`, lidas por SQL dinâmico —
+  sem elas, nulo). Cartões "Usando agora", "Usaram hoje" e "Usaram nos últimos 7 dias" na aba Clientes.
