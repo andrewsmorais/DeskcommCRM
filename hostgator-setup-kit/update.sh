@@ -37,6 +37,12 @@ done
 # em 401. Ver `recusar_projeto_de_outra_arvore` em _common.sh.
 recusar_projeto_de_outra_arvore || die "Atualização interrompida para não quebrar a instalação que está no ar."
 
+# ── 0. Uma atualização por vez ───────────────────────────────────────────────
+# Antes de qualquer efeito: backup, vigília, git e banco. Ver
+# `segurar_trava_da_atualizacao` em _common.sh — sem ela, o agente do cron
+# disparava uma volta de versão no meio de uma atualização feita à mão.
+segurar_trava_da_atualizacao 60 || die "Já tem outra atualização rodando nesta VPS (a automática, a do botão da tela ou outra janela do terminal). Espere ela terminar e rode de novo. Para ver qual é: pgrep -fa 'hostgator-setup-kit/(update|agent).sh'. NÃO mexi em nada."
+
 # Single-server: o Supabase desta VPS também tem dono. E o e-mail de acesso
 # (GoTrue) acompanha o SMTP do CRM AQUI, antes da decisão de versão: é este
 # comando que o instalador ensina a rodar depois de configurar /admin/email, e

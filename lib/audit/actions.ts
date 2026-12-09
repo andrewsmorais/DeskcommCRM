@@ -230,6 +230,8 @@ export const AUDIT_ACTIONS = [
   "platform_admin.inbox_listed",
   "platform_admin.conversation_viewed",
   "platform_admin.tenants_listed",
+  // Planilha de clientes (nome, e-mail, telefone) baixada das Métricas — dado pessoal.
+  "platform_admin.clientes_exportados",
   "platform_admin.tenant_viewed",
   "tenant.created_by_platform_admin",
   "platform_admin.tenant_health_viewed",

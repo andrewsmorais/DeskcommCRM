@@ -230,8 +230,10 @@ cd "$PROJ" || exit 1
 # Como no repositório de verdade (`.gitignore`: `.env*`): o .env não é
 # versionado. Versionado, toda escrita do kit nele antes do checkout (o par
 # VAPID nasce antes da decisão de versão) virava "alteração local" e a
-# atualização recusava — um defeito do fixture, não do produto.
-printf '.env*\n' > .gitignore
+# atualização recusava — um defeito do fixture, não do produto. O mesmo vale
+# para a trava `.update.lock`, que o `update.sh` cria a cada run (o repositório
+# de verdade a ignora): versionada, a tag seguinte a traria e o checkout recusaria.
+printf '.env*\n.update.lock\n' > .gitignore
 git init --quiet
 git add -A
 git commit --quiet -m "v0.9.0"
@@ -429,7 +431,7 @@ cp -R "$PROJ/hostgator-setup-kit" "$SRC/"
 mkdir -p "$SRC/supabase"; printf 'select 1;\n' > "$SRC/supabase/baseline.sql"
 # shellcheck disable=SC2016  # o ${APP_IMAGE} é literal DENTRO do compose
 printf 'services:\n  app:\n    image: \${APP_IMAGE:-x}\n' > "$SRC/docker-compose.prod.yml"
-printf '.env\n' > "$SRC/.gitignore"
+printf '.env\n.update.lock\n' > "$SRC/.gitignore"
 cd "$SRC" || exit 1
 git init --quiet
 git add -A; git commit --quiet -m "release antiga"; git tag v0.9.0

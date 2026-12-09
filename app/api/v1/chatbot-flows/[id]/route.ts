@@ -357,6 +357,26 @@ export async function DELETE(_req: NextRequest, ctx: Ctx) {
   if (!UUID_RX.test(id)) return fail("invalid_request", "id inválido.", 400, { requestId });
   const db = await createClient();
 
+  // Apagar leva junto, em cascata, as sessões em andamento: um fluxo LIGADO
+  // deixaria no meio do caminho quem está conversando com ele agora. A tela
+  // pede para desligar antes; a rota garante o mesmo para quem chama direto.
+  const { data: atual, error: erroLeitura } = await db
+    .from("chatbot_flows")
+    .select("id, is_active")
+    .eq("id", id)
+    .eq("organization_id", auth.org.orgId)
+    .maybeSingle();
+  if (erroLeitura) return fail("internal_error", "Não foi possível apagar o fluxo.", 500, { requestId });
+  if (!atual) return fail("not_found", "Fluxo não encontrado.", 404, { requestId });
+  if ((atual as { is_active: boolean }).is_active) {
+    return fail(
+      "state_conflict",
+      "Desligue o chatbot antes de excluir: há conversas que podem estar passando por ele agora.",
+      409,
+      { requestId },
+    );
+  }
+
   const { error } = await db
     .from("chatbot_flows")
     .delete()

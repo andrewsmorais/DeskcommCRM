@@ -49846,6 +49846,245 @@ end;
 $$;
 revoke execute on function public.fn_linha_nao_muda_de_empresa() from public, anon;
 
+-- ---- metricas de clientes do dono (migration 0578) ----
+create or replace function public.fn_admin_metricas_clientes(
+  p_desde timestamptz,
+  p_ate timestamptz,
+  p_plano text default null,
+  p_situacao text default null,
+  p_incluir_teste boolean default false,
+  p_limite integer default 500
+)
+returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  with orgs as (
+    select o.id, o.display_name as name, o.created_at
+      from public.organizations o
+     where p_incluir_teste or not coalesce((o.settings ->> 'excluir_das_metricas')::boolean, false)
+  ),
+  reembolso as (
+    select e.organization_id, max(e.created_at) as em
+      from public.event_log e
+     where e.event_type = 'reembolso.confirmado'
+     group by e.organization_id
+  ),
+  dono as (
+    -- O primeiro administrador da empresa é o contato (quem comprou no checkout).
+    select distinct on (uo.organization_id)
+           uo.organization_id, u.email,
+           coalesce(u.raw_user_meta_data ->> 'full_name', u.raw_user_meta_data ->> 'name') as nome,
+           nullif(regexp_replace(coalesce(u.raw_user_meta_data ->> 'phone', ''), '\D', '', 'g'), '') as telefone
+      from public.user_organizations uo
+      join auth.users u on u.id = uo.user_id
+     where uo.revoked_at is null and uo.role = 'admin'
+     order by uo.organization_id, uo.created_at
+  ),
+  ia as (
+    select l.organization_id, coalesce(sum(l.cost_cents), 0) as usd_cents
+      from public.llm_calls l
+     where l.created_at >= p_desde and l.created_at < p_ate
+     group by l.organization_id
+  ),
+  base as (
+    select o.id as organization_id,
+           o.name as empresa,
+           o.created_at as entrou_em,
+           coalesce(pl.slug, s.plan_type, 'sem_plano') as plano,
+           case
+             when r.organization_id is not null then 'reembolsado'
+             when s.id is null then 'sem_assinatura'
+             when s.status = 'trialing' and s.current_period_end > now() then 'teste'
+             when s.status = 'trialing' then 'teste_vencido'
+             when s.status = 'active' and s.current_period_end > now() then 'pagando'
+             when s.status in ('active', 'past_due') then 'atrasado'
+             when s.status = 'pending' then 'pendente'
+             when s.status = 'suspended' then 'suspenso'
+             when s.status = 'canceled' then 'cancelado'
+             else 'pendente'
+           end as situacao,
+           -- Valor do mês: o contratado (já com os seats) dividido pelo ciclo;
+           -- sem ele, o preço de tabela do plano.
+           round(case
+             when s.contracted_amount_cents is not null then
+               s.contracted_amount_cents / case
+                 when s.billing_cycle in ('yearly', 'annual', 'anual') then 12.0
+                 when s.billing_cycle in ('quarterly', 'trimestral') then 3.0
+                 else 1.0 end
+             else coalesce(s.seats, 1) * case
+               when s.billing_cycle in ('yearly', 'annual', 'anual') then coalesce(pl.price_yearly, 0) / 12.0
+               when s.billing_cycle in ('quarterly', 'trimestral') then coalesce(pl.price_quarterly, 0) / 3.0
+               else coalesce(pl.price_monthly, 0) end
+           end)::bigint as mensal_cents,
+           s.created_at as assinou_em,
+           s.canceled_at as cancelou_em,
+           r.em as reembolsado_em,
+           d.nome, d.email, d.telefone,
+           coalesce(ia.usd_cents, 0) as ia_usd_cents
+      from orgs o
+      left join public.subscriptions s on s.organization_id = o.id
+      left join public.plans pl on pl.id = s.plan_id
+      left join reembolso r on r.organization_id = o.id
+      left join dono d on d.organization_id = o.id
+      left join ia on ia.organization_id = o.id
+  ),
+  do_plano as (
+    select * from base where p_plano is null or plano = p_plano
+  ),
+  -- A data que conta para o período depende da situação pedida: quem saiu,
+  -- pela data da saída; o resto, pela data em que a empresa entrou.
+  lista as (
+    select * from do_plano b
+     where (p_situacao is null or b.situacao = p_situacao)
+       and case
+             when p_situacao = 'cancelado' then coalesce(b.cancelou_em, b.entrou_em)
+             when p_situacao = 'reembolsado' then b.reembolsado_em
+             else b.entrou_em
+           end between p_desde and p_ate
+  )
+  select jsonb_build_object(
+    'resumo_atual', (
+      select jsonb_build_object(
+        'total', count(*),
+        'teste', count(*) filter (where situacao = 'teste'),
+        'teste_vencido', count(*) filter (where situacao = 'teste_vencido'),
+        'pagando', count(*) filter (where situacao = 'pagando'),
+        'atrasado', count(*) filter (where situacao = 'atrasado'),
+        'pendente', count(*) filter (where situacao = 'pendente'),
+        'suspenso', count(*) filter (where situacao = 'suspenso'),
+        'cancelado', count(*) filter (where situacao = 'cancelado'),
+        'reembolsado', count(*) filter (where situacao = 'reembolsado'),
+        'sem_assinatura', count(*) filter (where situacao = 'sem_assinatura'),
+        'mrr_cents', coalesce(sum(mensal_cents) filter (where situacao = 'pagando'), 0))
+        from do_plano),
+    'no_periodo', (
+      select jsonb_build_object(
+        'cadastros', count(*) filter (where entrou_em between p_desde and p_ate),
+        'assinaturas', count(*) filter (where assinou_em between p_desde and p_ate),
+        'cancelamentos', count(*) filter (where cancelou_em between p_desde and p_ate),
+        'reembolsos', count(*) filter (where reembolsado_em between p_desde and p_ate),
+        'ia_usd_cents', coalesce(sum(ia_usd_cents), 0))
+        from do_plano),
+    'por_plano', coalesce((
+      select jsonb_agg(x order by x ->> 'plano') from (
+        select jsonb_build_object(
+          'plano', plano,
+          'total', count(*),
+          'teste', count(*) filter (where situacao = 'teste'),
+          'pagando', count(*) filter (where situacao = 'pagando'),
+          'atrasado', count(*) filter (where situacao = 'atrasado'),
+          'cancelado', count(*) filter (where situacao = 'cancelado'),
+          'reembolsado', count(*) filter (where situacao = 'reembolsado'),
+          'mrr_cents', coalesce(sum(mensal_cents) filter (where situacao = 'pagando'), 0)) x
+          from base group by plano) t), '[]'::jsonb),
+    'clientes', coalesce((
+      select jsonb_agg(to_jsonb(c) - 'assinou_em' order by c.entrou_em desc) from (
+        select * from lista order by entrou_em desc
+         limit least(greatest(coalesce(p_limite, 500), 1), 5000)) c), '[]'::jsonb),
+    'clientes_total', (select count(*) from lista)
+  );
+$$;
+
+revoke all on function public.fn_admin_metricas_clientes(timestamptz, timestamptz, text, text, boolean, integer)
+  from public, anon, authenticated;
+grant execute on function public.fn_admin_metricas_clientes(timestamptz, timestamptz, text, text, boolean, integer)
+  to service_role;
+
+-- Quem está usando o sistema (pedido do dono, 09/12/2026: "quantas pessoas estão
+-- online"). Não há presença no produto; a melhor régua disponível é a sessão do
+-- Supabase Auth: com a tela aberta, o navegador renova o token a cada hora, e a
+-- renovação atualiza `auth.sessions.refreshed_at`/`updated_at`. "Agora" = sessão
+-- renovada na última hora. Lida por SQL dinâmico porque as colunas de horário
+-- dependem da versão do Auth (e não existem no banco de teste): sem elas, nulo.
+create or replace function public.fn_admin_usuarios_ativos(p_incluir_teste boolean default false)
+returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_coluna text;
+  v_resultado jsonb;
+begin
+  select string_agg(format('a.%I', column_name), ', ' order by column_name desc)
+    into v_coluna
+    from information_schema.columns
+   where table_schema = 'auth' and table_name = 'sessions'
+     and column_name in ('refreshed_at', 'updated_at');
+  if v_coluna is null then
+    return jsonb_build_object('agora', null, 'hoje', null, 'semana', null);
+  end if;
+  execute format($q$
+    with visto as (
+      select a.user_id, max(coalesce(%s)) as em
+        from auth.sessions a
+       where exists (
+               select 1 from public.user_organizations uo
+                 join public.organizations o on o.id = uo.organization_id
+                where uo.user_id = a.user_id and uo.revoked_at is null
+                  and ($1 or not coalesce((o.settings ->> 'excluir_das_metricas')::boolean, false)))
+       group by a.user_id)
+    select jsonb_build_object(
+      'agora', count(*) filter (where em > now() - interval '1 hour'),
+      'hoje', count(*) filter (where em > now() - interval '24 hours'),
+      'semana', count(*) filter (where em > now() - interval '7 days'))
+      from visto$q$, v_coluna)
+    into v_resultado using p_incluir_teste;
+  return v_resultado;
+end;
+$$;
+
+revoke all on function public.fn_admin_usuarios_ativos(boolean) from public, anon, authenticated;
+grant execute on function public.fn_admin_usuarios_ativos(boolean) to service_role;
+-- ---- plano sob medida abaixo do pacote (migration 0579) ----
+create or replace function public.fn_limite_do_plano(p_org uuid, p_limite text)
+returns integer language plpgsql stable security definer set search_path = public as $$
+declare
+  -- Os pacotes da página (lib/billing/catalogo.ts, PLANOS_COMERCIAIS).
+  pacotes constant jsonb := '{
+    "essencial": {"whatsapp": 2, "pipelines": 2, "agentes_ia": 1, "chatbots": 1, "usuarios": 2},
+    "impulso":   {"whatsapp": 4, "pipelines": 4, "agentes_ia": 2, "chatbots": 2, "usuarios": 4},
+    "escala":    {"whatsapp": 6, "pipelines": 6, "agentes_ia": 3, "chatbots": 3, "usuarios": 6}
+  }'::jsonb;
+  v_plano text;
+  v_limite integer;
+  v_proposta jsonb;
+  v_valor numeric;
+  s record;
+begin
+  if p_limite not in ('whatsapp', 'pipelines', 'agentes_ia', 'chatbots', 'usuarios') then
+    raise exception 'limite_desconhecido' using errcode = '22023';
+  end if;
+  v_plano := public.fn_plano_vigente_da_org(p_org);
+  if v_plano is null then return null; end if;
+  if v_plano in ('inativo', 'desconhecido') then return 0; end if;
+  v_limite := (pacotes -> v_plano ->> p_limite)::integer;
+
+  select sub.limites_personalizados, sub.troca_tipo, sub.troca_plano, sub.troca_efetiva_em
+    into s
+    from public.subscriptions sub
+   where sub.organization_id = p_org
+   order by sub.created_at desc nulls last, sub.id desc
+   limit 1;
+  -- Plano sob medida (Escala com números do dono): de 1 a 1000, inteiro.
+  -- Desde a 0579 pode ficar ABAIXO do pacote: o dono combina o preço.
+  if v_plano = 'escala' and jsonb_typeof(s.limites_personalizados) = 'object' then
+    v_proposta := s.limites_personalizados -> p_limite;
+    if jsonb_typeof(v_proposta) = 'number' then
+      v_valor := (v_proposta #>> '{}')::numeric;
+      if v_valor = trunc(v_valor) and v_valor >= 1 and v_valor <= 1000 then
+        v_limite := v_valor::integer;
+      end if;
+    end if;
+  end if;
+  -- Descida pendente: criar já respeita o plano menor.
+  if s.troca_tipo = 'downgrade' and s.troca_plano in ('essencial', 'impulso', 'escala')
+     and s.troca_plano <> v_plano then
+    v_limite := least(v_limite, (pacotes -> s.troca_plano ->> p_limite)::integer);
+  end if;
+  return v_limite;
+end;
+$$;
+revoke execute on function public.fn_limite_do_plano(uuid, text) from public, anon, authenticated;
+grant execute on function public.fn_limite_do_plano(uuid, text) to service_role;
 -- ---- grupos de contatos (migration 0580) ----
 -- Os grupos (etiquetas) da organização e quantos contatos cada um tem.
 create or replace function public.fn_grupos_de_contatos(p_org uuid)
