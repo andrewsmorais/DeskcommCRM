@@ -51,6 +51,7 @@ import { mesmoRascunho } from "@/lib/ai/agents/mesmo-rascunho";
 import { VozDoAgente } from "./VozDoAgente";
 import { ToolPicker } from "./ToolPicker";
 import { ObjetivoDoAgente } from "./ObjetivoDoAgente";
+import { JeitoDeConversar } from "./JeitoDeConversar";
 import { TriggerEditor, type TriggerValue } from "./TriggerEditor";
 import { HandoffKeywordsInput } from "./HandoffKeywordsInput";
 import { FollowupFlowPicker } from "./FollowupFlowPicker";
@@ -1282,6 +1283,14 @@ export function AgentForm(props: Props) {
 
         {/* COLUMN 2 */}
         <div className="space-y-4">
+          {/* Jeito de falar + quando mandar o link (09/12/2026): escreve um
+              trecho nas instruções logo abaixo — nada fica escondido da pessoa. */}
+          <JeitoDeConversar
+            instrucoes={form.system_prompt}
+            disabled={disabled}
+            onAplicar={(novas) => patch({ system_prompt: novas })}
+          />
+
           {/* Prompt */}
           <Card className="space-y-2 p-4">
             <div className="flex items-center justify-between">
