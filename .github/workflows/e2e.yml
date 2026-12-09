@@ -1376,8 +1376,12 @@ jobs:
             -e SRH_MODE=env -e SRH_TOKEN=e2e-token-nao-e-segredo \
             -e SRH_CONNECTION_STRING=redis://redis:6379 "$SRH_IMAGE"
 
+          # A MESMA versão do WhatsApp Web que a produção usa (docker-compose.prod.yml):
+          # medido em 09/12/2026, sem ela o NOWEB conectava e o WhatsApp recusava o
+          # registro em laço ("Connection Failure"), e o QR nunca saía.
           docker run -d --name waha -p 3000:3000 \
-            -e WHATSAPP_HOOK_URL -e WAHA_NO_API_KEY -e WHATSAPP_DEFAULT_ENGINE "$WAHA_IMAGE"
+            -e WHATSAPP_HOOK_URL -e WAHA_NO_API_KEY -e WHATSAPP_DEFAULT_ENGINE \
+            -e WAHA_NOWEB_WA_VERSION=auto-web "$WAHA_IMAGE"
 
           docker ps --format '{{.Names}} {{.Image}} {{.Status}} {{.Ports}}'
 
@@ -1990,6 +1994,17 @@ jobs:
             evidence/confirmar-email-pela-tela/
           if-no-files-found: ignore
           retention-days: 30
+
+      # Quando a parte cai, o que o WAHA disse é a primeira pergunta: medido em
+      # 09/12/2026, o J1.5 (QR code) falhou em todo PR sem que o log dissesse
+      # por quê — o `docker logs` só existia no caminho do WAHA que não sobe.
+      - name: O que o WAHA disse (só quando a parte falha)
+        if: failure()
+        run: |
+          docker ps -a --filter name=waha --format '{{.Names}} {{.Image}} {{.Status}}' || true
+          curl -s http://127.0.0.1:3000/api/sessions?all=true -H "X-Api-Key: $WAHA_API_KEY" | head -c 3000 || true
+          echo
+          docker logs --tail 120 waha 2>&1 || true
 
       - uses: actions/upload-artifact@v7
         if: failure()
