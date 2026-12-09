@@ -1,0 +1,12 @@
+---
+impacto: capacidade_nova
+secao: adicionado
+titulo: Campanhas com espera sorteada entre mensagens e pausa a cada N envios
+---
+
+Na criação e na edição de uma campanha, o atraso entre mensagens passa a ter
+mínimo e máximo: a espera antes de cada envio é sorteada nesse intervalo, para
+o disparo não ter ritmo de máquina. Também é possível pedir uma pausa maior a
+cada N mensagens (por exemplo, de 120 a 140 segundos a cada 10). O banco
+recusa combinações sem sentido, como máximo menor que o mínimo ou pausa com
+campo faltando. A atualização aplica a mudança sozinha; não há ação manual.

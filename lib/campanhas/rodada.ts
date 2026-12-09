@@ -90,11 +90,16 @@ interface CampanhaRow {
   janela_fim_hora: number | null;
   teto_diario: number | null;
   teto_horario: number | null;
+  intervalo_max_segundos: number | null;
+  pausa_a_cada: number | null;
+  pausa_min_segundos: number | null;
+  pausa_max_segundos: number | null;
 }
 
 const COLUNAS_DA_CAMPANHA =
   "id, organization_id, channel_session_id, name, message_body, content_version, " +
-  "intervalo_segundos, janela_inicio_hora, janela_fim_hora, teto_diario, teto_horario";
+  "intervalo_segundos, janela_inicio_hora, janela_fim_hora, teto_diario, teto_horario, " +
+  "intervalo_max_segundos, pausa_a_cada, pausa_min_segundos, pausa_max_segundos";
 
 export async function rodarUmaRodadaDeCampanha(
   admin: SupabaseClient,
@@ -329,6 +334,10 @@ async function rodarUmaCampanha(
     janelaFimHora: campanha.janela_fim_hora,
     tetoDiario: campanha.teto_diario,
     tetoHorario: campanha.teto_horario,
+    intervaloMaxSegundos: campanha.intervalo_max_segundos,
+    pausaACada: campanha.pausa_a_cada,
+    pausaMinSegundos: campanha.pausa_min_segundos,
+    pausaMaxSegundos: campanha.pausa_max_segundos,
   };
   const numeros = await numerosDaCampanha(admin, campanha);
   // O fuso da janela da campanha é o do número PRINCIPAL: ela é uma decisão da

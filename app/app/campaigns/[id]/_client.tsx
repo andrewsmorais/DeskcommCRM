@@ -415,6 +415,10 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
   const t = useT();
   const editar = useEditarCampanha(campanha.id);
   const [intervalo, setIntervalo] = useState(texto(campanha.intervalo_segundos));
+  const [intervaloMax, setIntervaloMax] = useState(texto(campanha.intervalo_max_segundos ?? null));
+  const [pausaACada, setPausaACada] = useState(texto(campanha.pausa_a_cada ?? null));
+  const [pausaMin, setPausaMin] = useState(texto(campanha.pausa_min_segundos ?? null));
+  const [pausaMax, setPausaMax] = useState(texto(campanha.pausa_max_segundos ?? null));
   const [tetoDia, setTetoDia] = useState(texto(campanha.teto_diario));
   const [tetoHora, setTetoHora] = useState(texto(campanha.teto_horario));
   const [inicio, setInicio] = useState(texto(campanha.janela_inicio_hora));
@@ -434,7 +438,12 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <CampoDeRitmo id="r-intervalo" rotulo={t("Intervalo mínimo entre mensagens (segundos)")} valor={intervalo} onChange={setIntervalo} />
+        <CampoDeRitmo id="r-intervalo" rotulo={t("Antes de cada mensagem: mínimo (segundos)")} valor={intervalo} onChange={setIntervalo} />
+        <CampoDeRitmo id="r-intervalo-max" rotulo={t("Antes de cada mensagem: máximo (segundos)")} valor={intervaloMax} onChange={setIntervaloMax} />
+        <CampoDeRitmo id="r-pausa-a-cada" rotulo={t("Pausa a cada quantas mensagens")} valor={pausaACada} onChange={setPausaACada} />
+        <div />
+        <CampoDeRitmo id="r-pausa-min" rotulo={t("Pausa: mínimo (segundos)")} valor={pausaMin} onChange={setPausaMin} />
+        <CampoDeRitmo id="r-pausa-max" rotulo={t("Pausa: máximo (segundos)")} valor={pausaMax} onChange={setPausaMax} />
         <CampoDeRitmo id="r-dia" rotulo={t("Máximo por dia")} valor={tetoDia} onChange={setTetoDia} />
         <CampoDeRitmo id="r-hora" rotulo={t("Máximo por hora")} valor={tetoHora} onChange={setTetoHora} />
         <div />
@@ -448,6 +457,10 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
           onClick={() =>
             editar.mutate({
               intervalo_segundos: numero(intervalo),
+              intervalo_max_segundos: numero(intervaloMax),
+              pausa_a_cada: numero(pausaACada),
+              pausa_min_segundos: numero(pausaMin),
+              pausa_max_segundos: numero(pausaMax),
               teto_diario: numero(tetoDia),
               teto_horario: numero(tetoHora),
               janela_inicio_hora: numero(inicio),

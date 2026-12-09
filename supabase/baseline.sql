@@ -49846,6 +49846,33 @@ end;
 $$;
 revoke execute on function public.fn_linha_nao_muda_de_empresa() from public, anon;
 
+-- ---- atraso aleatorio e pausa da campanha (migration 0581) ----
+alter table public.campaigns add column if not exists intervalo_max_segundos integer;
+alter table public.campaigns add column if not exists pausa_a_cada integer;
+alter table public.campaigns add column if not exists pausa_min_segundos integer;
+alter table public.campaigns add column if not exists pausa_max_segundos integer;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'campaigns_intervalo_max_check') then
+    alter table public.campaigns add constraint campaigns_intervalo_max_check check (
+      intervalo_max_segundos is null
+      or (intervalo_max_segundos between 1 and 86400
+          and intervalo_segundos is not null
+          and intervalo_max_segundos >= intervalo_segundos));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'campaigns_pausa_check') then
+    alter table public.campaigns add constraint campaigns_pausa_check check (
+      (pausa_a_cada is null and pausa_min_segundos is null and pausa_max_segundos is null)
+      or (pausa_a_cada is not null
+          and pausa_min_segundos is not null
+          and pausa_max_segundos is not null
+          and pausa_a_cada between 1 and 1000
+          and pausa_min_segundos between 1 and 86400
+          and pausa_max_segundos between pausa_min_segundos and 86400));
+  end if;
+end $$;
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ DE PROPÓSITO, NENHUMA FUNÇÃO É CRIADA DEPOIS DESTE BLOCO. Apêndice que cria

@@ -46,6 +46,10 @@ export interface CampanhaDetalhada extends CampanhaDaLista {
   paused_at: string | null;
   failure_code: string | null;
   intervalo_segundos: number | null;
+  intervalo_max_segundos?: number | null;
+  pausa_a_cada?: number | null;
+  pausa_min_segundos?: number | null;
+  pausa_max_segundos?: number | null;
   janela_inicio_hora: number | null;
   janela_fim_hora: number | null;
   teto_diario: number | null;

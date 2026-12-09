@@ -16,7 +16,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { carregarCampanha } from "@/lib/campanhas/acoes";
 import { ehEditavel, ehTerminal } from "@/lib/campanhas/maquina-de-estados";
 import { gravarPool, lerPoolExtra } from "@/lib/campanhas/pool-de-numeros";
-import { editarCampanhaSchema } from "@/lib/campanhas/schemas";
+import { editarCampanhaSchema, ritmoCoerente } from "@/lib/campanhas/schemas";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -30,6 +30,7 @@ const COLUNAS =
   "audience_filter, audience_version, content_version, snapshot_total, snapshot_eligible, " +
   "snapshot_excluded, scheduled_at, prepared_at, started_at, paused_at, completed_at, " +
   "cancelled_at, failure_code, intervalo_segundos, janela_inicio_hora, janela_fim_hora, " +
+  "intervalo_max_segundos, pausa_a_cada, pausa_min_segundos, pausa_max_segundos, " +
   "teto_diario, teto_horario, pipeline_id, stage_id, agent_id, created_at, created_by";
 
 export async function GET(
@@ -110,6 +111,10 @@ export async function PATCH(
     "janela_fim_hora",
     "teto_diario",
     "teto_horario",
+    "intervalo_max_segundos",
+    "pausa_a_cada",
+    "pausa_min_segundos",
+    "pausa_max_segundos",
   ] as const;
   const mexeEmConteudo = Object.entries(entrada).some(
     ([campo, valor]) =>
@@ -144,6 +149,24 @@ export async function PATCH(
     );
   }
 
+  // O ritmo vale como um todo (CHECK da 0581): confere o que fica DEPOIS da
+  // mudança, juntando o que veio com o que a campanha já tem.
+  {
+    const atual = campanha as unknown as Record<string, number | null | undefined>;
+    const valor = (campo: string) =>
+      (entrada as Record<string, unknown>)[campo] !== undefined
+        ? ((entrada as Record<string, unknown>)[campo] as number | null)
+        : (atual[campo] ?? null);
+    const erro = ritmoCoerente({
+      intervalo_segundos: valor("intervalo_segundos"),
+      intervalo_max_segundos: valor("intervalo_max_segundos"),
+      pausa_a_cada: valor("pausa_a_cada"),
+      pausa_min_segundos: valor("pausa_min_segundos"),
+      pausa_max_segundos: valor("pausa_max_segundos"),
+    });
+    if (erro) return fail("validation_failed", t(erro), 422, { requestId });
+  }
+
   const mudanca: Record<string, unknown> = { updated_by: authz.user.id };
   for (const campo of [
     "name",
@@ -155,6 +178,10 @@ export async function PATCH(
     "janela_fim_hora",
     "teto_diario",
     "teto_horario",
+    "intervalo_max_segundos",
+    "pausa_a_cada",
+    "pausa_min_segundos",
+    "pausa_max_segundos",
     "channel_session_id",
     "pipeline_id",
     "stage_id",

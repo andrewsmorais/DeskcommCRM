@@ -303,3 +303,17 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
   `tests/checkout*.test.ts` e `tests/cartao.test.ts` da página. Fragmento:
   `.changes/email-confirmado-e-um-cartao-um-teste.md`. **Ainda sem prova pela tela** da tela
   "Confirme seu e-mail" (precisa do e-mail ligado; fazer com a conta de cliente na VPS).
+
+## 09/12 — Campanha com atraso sorteado e pausa a cada N mensagens (Opus 5.5 alto)
+
+- Pedido do dono (print "Configurações de atraso": 17–35 s antes de cada mensagem; 120–140 s
+  depois de cada 10). Migration **0581**: `campaigns.intervalo_max_segundos`, `pausa_a_cada`,
+  `pausa_min_segundos`, `pausa_max_segundos`, com CHECKs `campaigns_intervalo_max_check` e
+  `campaigns_pausa_check` (a pausa exige os três campos — achado no teste: sem `is not null`
+  explícito o CHECK deixava passar campo vazio).
+- Regra pura em `lib/campanhas/ritmo.ts` (`sorteioEstavel`, `esperaExigida`): o sorteio usa o
+  horário do último envio como semente, então a mesma rodada sempre calcula a mesma espera.
+  Validação em `ritmoCoerente` (`lib/campanhas/schemas.ts`), usada no POST e no PATCH.
+- Telas: Nova campanha (bloco "Atraso entre mensagens") e o ritmo na página da campanha.
+- Testes: `lib/campanhas/ritmo-atraso.test.ts`, `tests/invariants/atraso-da-campanha.test.ts`.
+  Fragmento `.changes/atraso-sorteado-da-campanha.md`. Ainda sem prova pela tela.
