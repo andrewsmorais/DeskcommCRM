@@ -238,4 +238,55 @@ describe("POST /api/v1/admin/tenants/[id]/plano — plano sob medida", () => {
     expect(res.status).toBe(422);
     expect(asaas.criadas).toHaveLength(0);
   });
+
+  // Auditoria de 09/12/2026: "viva" é a recorrência que ninguém cancelou, e não
+  // uma lista de situações. `pending` (checkout sem a 1ª fatura paga) e
+  // `suspended` (estorno/chargeback) seguem cobrando no Asaas.
+  for (const status of ["pending", "suspended"] as const) {
+    it(`assinatura '${status}' com recorrência acesa também exige confirmação`, async () => {
+      estado.clienteSalvo = "cus_existente";
+      estado.assinatura = { plan_type: "impulso", status, asaas_subscription_id: "sub_antiga", canceled_at: null };
+      const res = await pedir({
+        valor_mensal_cents: 19990,
+        limites: ABAIXO,
+        cobrar_no_asaas: true,
+        primeiro_vencimento: daqui(3),
+      });
+      expect(res.status).toBe(409);
+      expect(asaas.criadas).toHaveLength(0);
+      expect(estado.upserts).toHaveLength(0);
+    });
+
+    it(`assinatura '${status}' confirmada: a recorrência antiga é cancelada antes de trocar`, async () => {
+      estado.clienteSalvo = "cus_existente";
+      estado.assinatura = { plan_type: "impulso", status, asaas_subscription_id: "sub_antiga", canceled_at: null };
+      const res = await pedir({
+        valor_mensal_cents: 19990,
+        limites: ABAIXO,
+        cobrar_no_asaas: true,
+        primeiro_vencimento: daqui(3),
+        substituir_assinatura_asaas: true,
+      });
+      expect(res.status).toBe(200);
+      expect(asaas.apagadas).toContain("sub_antiga");
+    });
+  }
+
+  it("recorrência já cancelada (canceled_at) não trava nem é cancelada de novo", async () => {
+    estado.clienteSalvo = "cus_existente";
+    estado.assinatura = {
+      plan_type: "impulso",
+      status: "past_due",
+      asaas_subscription_id: "sub_antiga",
+      canceled_at: "2026-12-01T00:00:00Z",
+    };
+    const res = await pedir({
+      valor_mensal_cents: 19990,
+      limites: ABAIXO,
+      cobrar_no_asaas: true,
+      primeiro_vencimento: daqui(3),
+    });
+    expect(res.status).toBe(200);
+    expect(asaas.apagadas).not.toContain("sub_antiga");
+  });
 });

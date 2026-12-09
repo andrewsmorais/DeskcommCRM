@@ -50242,6 +50242,16 @@ begin
   end if;
 end $$;
 
+-- ---- janela que gira das campanhas (migration 0584) ----
+-- Auditoria de 09/12/2026: 30 campanhas paradas ocupavam a janela única do
+-- worker para sempre. Cada rodada carimba quem olhou; a janela ordena por isso.
+alter table public.campaigns add column if not exists ultima_avaliacao_em timestamptz;
+comment on column public.campaigns.ultima_avaliacao_em is
+  'Quando a rodada do worker de campanhas olhou esta campanha pela última vez. Só ordena a janela (0584).';
+create index if not exists campaigns_janela_que_gira_idx
+  on public.campaigns (ultima_avaliacao_em asc nulls first, started_at asc)
+  where status = 'running';
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ DE PROPÓSITO, NENHUMA FUNÇÃO É CRIADA DEPOIS DESTE BLOCO. Apêndice que cria
