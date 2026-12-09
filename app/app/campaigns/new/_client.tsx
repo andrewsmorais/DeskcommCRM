@@ -34,7 +34,7 @@ import {
 } from "@/hooks/campanhas/useDestinoDaCampanha";
 import { VARIAVEIS_DA_CAMPANHA, DESCRICAO_DA_VARIAVEL } from "@/lib/campanhas/renderizador";
 
-export function NovaCampanha() {
+export function NovaCampanha({ gruposIniciais = [] }: { gruposIniciais?: string[] } = {}) {
   const t = useT();
   const router = useRouter();
   const canais = useChannelSessions();
@@ -45,7 +45,7 @@ export function NovaCampanha() {
   const [canal, setCanal] = useState("");
   const [baseLegal, setBaseLegal] = useState<"consent" | "legitimate_interest">("consent");
   const [liaRef, setLiaRef] = useState("");
-  const [comAlgumaTag, setComAlgumaTag] = useState("");
+  const [comAlgumaTag, setComAlgumaTag] = useState(gruposIniciais.join(", "));
   const [semTags, setSemTags] = useState("");
   const [semInteracao, setSemInteracao] = useState("");
   const [limite, setLimite] = useState("100");

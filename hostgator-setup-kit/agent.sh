@@ -312,6 +312,10 @@ PIN_FALTANDO="$(pin_incompleto .env)" || PIN_FALTANDO=""
 # e o próximo ciclo (5 minutos) pega.
 exec 9>"$LOCK"
 flock -n 9 || exit 0
+# O `update.sh` também pega esta trava (`segurar_trava_da_atualizacao`). Quando
+# quem o chama é este agente, ele herda o descritor 9 já travado — e esta marca
+# diz a ele para usar o herdado em vez de abrir outro e esperar por nós.
+export DESKCOMM_TRAVA_HERDADA=1
 
 # ── 3. O app caiu logo após uma atualização? (#2757) ───────────────────────
 #

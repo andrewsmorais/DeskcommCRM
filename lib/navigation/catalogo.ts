@@ -257,6 +257,18 @@ export const NAV_CATALOG = [
     modulo: "disparo_em_massa",
   },
   {
+    // Os grupos são as etiquetas dos contatos (migration 0580): a campanha para
+    // vários grupos é o filtro "com alguma etiqueta". Pedido do dono, 09/12/2026.
+    href: "/app/campaigns/grupos",
+    label: "Grupos de contatos",
+    description: "Junte contatos em grupos, una grupos e mande campanha para vários de uma vez.",
+    icon: "UsersThree",
+    group: "crm",
+    section: "O dia a dia da venda",
+    modulo: "disparo_em_massa",
+    minRole: "manager",
+  },
+  {
     href: "/app/contacts",
     label: "Contatos",
     description: "As pessoas do outro lado da conversa e seu histórico.",

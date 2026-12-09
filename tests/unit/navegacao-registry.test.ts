@@ -181,6 +181,8 @@ describe("hubSections", () => {
       "/app/prospecting",
       "/app/kanban",
       "/app/campaigns",
+      // Grupos de contatos (0580): ao lado da campanha que os usa — 09/12/2026.
+      "/app/campaigns/grupos",
       "/app/contacts",
       "/app/companies",
       "/app/people",

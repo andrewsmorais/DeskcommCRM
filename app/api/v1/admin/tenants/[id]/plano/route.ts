@@ -24,11 +24,16 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { apagarCobranca, deleteSubscription } from "@/lib/asaas";
+import {
+  apagarCobranca,
+  clienteDaOrganizacao,
+  criarAssinaturaMensal,
+  deleteSubscription,
+  linkDaPrimeiraFatura,
+} from "@/lib/asaas";
 import { getOrganizationBilling } from "@/lib/billing";
 import {
   LISTA_DE_EXTRAS,
-  PLANOS_COMERCIAIS,
   extrasLidos,
   limitesEfetivos,
   type ExtraCobradoAParte,
@@ -37,24 +42,70 @@ import {
 export const dynamic = "force-dynamic";
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const base = PLANOS_COMERCIAIS.escala;
-const minimo = (n: number) => z.number().int().min(n).max(1000);
+// Plano sob medida (0579): de 1 a 1000 em cada número, inclusive abaixo do
+// pacote do Escala — o preço é o que o dono combinou.
+const numero = z.number().int().min(1).max(1000);
+const DATA = /^\d{4}-\d{2}-\d{2}$/;
+/** Dias de acesso depois do vencimento da fatura, enquanto o pagamento compensa. */
+const FOLGA_DIAS = 5;
 
-const bodySchema = z.object({
-  /** Até quando o Escala fica ativo (renovação manual, como a proposta). */
-  ate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data no formato AAAA-MM-DD"),
-  /** Valor mensal combinado, em centavos — alimenta o MRR do painel. */
-  valor_mensal_cents: z.number().int().min(0).max(100_000_000),
-  limites: z.object({
-    whatsapp: minimo(base.whatsapp),
-    agentes_ia: minimo(base.agentes_ia),
-    chatbots: minimo(base.chatbots),
-    pipelines: minimo(base.pipelines),
-    usuarios: minimo(base.usuarios),
-  }),
-  /** Confirma substituir uma assinatura do Asaas ainda em vigor. */
-  substituir_assinatura_asaas: z.boolean().optional(),
-});
+const bodySchema = z
+  .object({
+    /** Até quando vale, quando NÃO é cobrado pelo Asaas (renovação manual). */
+    ate: z.string().regex(DATA, "Data no formato AAAA-MM-DD").optional(),
+    /** Valor mensal combinado, em centavos — alimenta o MRR e, com Asaas, a cobrança. */
+    valor_mensal_cents: z.number().int().min(0).max(100_000_000),
+    limites: z.object({
+      whatsapp: numero,
+      agentes_ia: numero,
+      chatbots: numero,
+      pipelines: numero,
+      usuarios: numero,
+    }),
+    /** Cobrar todo mês pelo Asaas, com o valor combinado (recorrência mensal). */
+    cobrar_no_asaas: z.boolean().optional(),
+    /** Vencimento da primeira fatura no Asaas. */
+    primeiro_vencimento: z.string().regex(DATA, "Data no formato AAAA-MM-DD").optional(),
+    /** CPF ou CNPJ, só quando a empresa ainda não é cliente no Asaas. */
+    cpf_cnpj: z.string().trim().max(20).optional(),
+    /** Confirma substituir uma assinatura do Asaas ainda em vigor. */
+    substituir_assinatura_asaas: z.boolean().optional(),
+  })
+  .superRefine((b, ctx) => {
+    if (b.cobrar_no_asaas) {
+      if (!b.primeiro_vencimento)
+        ctx.addIssue({ code: "custom", path: ["primeiro_vencimento"], message: "Escolha o primeiro vencimento." });
+      if (b.valor_mensal_cents < 500)
+        ctx.addIssue({ code: "custom", path: ["valor_mensal_cents"], message: "O Asaas cobra a partir de R$ 5,00." });
+    } else if (!b.ate) {
+      ctx.addIssue({ code: "custom", path: ["ate"], message: "Escolha até quando o plano vale." });
+    }
+  });
+
+/** Contato de quem comprou: o primeiro administrador da empresa. */
+async function contatoDaOrganizacao(
+  admin: ReturnType<typeof createAdminClient>,
+  organizationId: string,
+): Promise<{ email: string | null; nome: string | null; telefone: string | null }> {
+  const { data: membro } = await admin
+    .from("user_organizations")
+    .select("user_id")
+    .eq("organization_id", organizationId)
+    .eq("role", "admin")
+    .is("revoked_at", null)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (!membro?.user_id) return { email: null, nome: null, telefone: null };
+  const { data } = await admin.auth.admin.getUserById(membro.user_id as string);
+  const meta = (data?.user?.user_metadata ?? {}) as Record<string, unknown>;
+  const texto = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  return {
+    email: data?.user?.email ?? null,
+    nome: texto(meta.full_name) ?? texto(meta.name),
+    telefone: texto(meta.phone),
+  };
+}
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -122,14 +173,22 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     });
   }
   const body = parsed.data;
-  const fim = new Date(`${body.ate}T23:59:59-03:00`);
+  const cobrarNoAsaas = body.cobrar_no_asaas === true;
+  // Com o Asaas, o acesso vai até o vencimento da 1ª fatura mais a folga; cada
+  // pagamento confirmado estende o período (aviso do Asaas na página de vendas).
+  const fim = cobrarNoAsaas
+    ? new Date(new Date(`${body.primeiro_vencimento}T23:59:59-03:00`).getTime() + FOLGA_DIAS * 86_400_000)
+    : new Date(`${body.ate}T23:59:59-03:00`);
   if (Number.isNaN(fim.getTime()) || fim.getTime() <= Date.now()) {
-    return fail("validation_failed", "A data final precisa ser no futuro.", 422, { requestId });
+    return fail("validation_failed", "A data precisa ser no futuro.", 422, { requestId });
+  }
+  if (cobrarNoAsaas && body.primeiro_vencimento! < new Date().toISOString().slice(0, 10)) {
+    return fail("validation_failed", "O primeiro vencimento não pode ser no passado.", 422, { requestId });
   }
 
   const admin = createAdminClient();
   const [{ data: org }, { data: plano }, { data: atual, error: erroAtual }] = await Promise.all([
-    admin.from("organizations").select("id, slug").eq("id", id).maybeSingle(),
+    admin.from("organizations").select("id, slug, display_name, legal_name").eq("id", id).maybeSingle(),
     admin.from("plans").select("id").eq("slug", "escala").maybeSingle(),
     admin
       .from("subscriptions")
@@ -158,10 +217,58 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     );
   }
 
+  // ── Cobrança no Asaas: a recorrência NOVA nasce antes de a antiga sair ────
+  // Assim uma falha no meio nunca deixa a empresa sem cobrança nenhuma: se a
+  // nova não nasce, nada muda; se a antiga não sai, a nova é desfeita.
+  let novaAssinatura: string | null = null;
+  let clienteAsaas: string | null = null;
+  if (cobrarNoAsaas) {
+    try {
+      const { data: salvo } = await admin
+        .from("asaas_customers")
+        .select("asaas_customer_id")
+        .eq("organization_id", id)
+        .maybeSingle();
+      const contato = await contatoDaOrganizacao(admin, id);
+      clienteAsaas =
+        (salvo?.asaas_customer_id as string | undefined) ??
+        (await clienteDaOrganizacao({
+          organizationId: id,
+          nome: String(org.legal_name || org.display_name || org.slug),
+          email: contato.email,
+          cpfCnpj: body.cpf_cnpj ?? null,
+          telefone: contato.telefone,
+        }));
+      if (!salvo?.asaas_customer_id) {
+        await admin
+          .from("asaas_customers")
+          .insert({ organization_id: id, asaas_customer_id: clienteAsaas, name: contato.nome, email: contato.email });
+      }
+      novaAssinatura = await criarAssinaturaMensal({
+        cliente: clienteAsaas,
+        valorCents: body.valor_mensal_cents,
+        primeiroVencimento: body.primeiro_vencimento!,
+        descricao: `Plano sob medida — ${String(org.display_name || org.slug)}`,
+        organizationId: id,
+      });
+    } catch (erro) {
+      const semDocumento = erro instanceof Error && erro.message === "asaas_cpf_cnpj_required";
+      return fail(
+        semDocumento ? "validation_failed" : "upstream_unavailable",
+        semDocumento
+          ? "Esta empresa ainda não é cliente no Asaas: informe o CPF ou CNPJ para criar a cobrança."
+          : "Não foi possível criar a cobrança no Asaas. Nada foi mudado; tente de novo.",
+        semDocumento ? 422 : 503,
+        { requestId, details: semDocumento ? { campo: "cpf_cnpj" } : undefined },
+      );
+    }
+  }
+
   if (asaasEmVigor && atual?.asaas_subscription_id) {
     try {
       await deleteSubscription(atual.asaas_subscription_id);
     } catch {
+      if (novaAssinatura) await deleteSubscription(novaAssinatura).catch(() => undefined);
       return fail(
         "upstream_unavailable",
         "Não foi possível cancelar a recorrência no Asaas. Nada foi mudado; tente de novo ou cancele por lá antes.",
@@ -186,9 +293,11 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     current_period_start: agora,
     current_period_end: fim.toISOString(),
     canceled_at: null,
-    // Desliga do Asaas: o Escala é cobrado pela proposta, não pela assinatura
-    // automática. Sem isso, um webhook da assinatura antiga reescreveria a linha.
-    asaas_subscription_id: null,
+    // Sem Asaas, desliga a linha da recorrência antiga (um aviso dela não
+    // reescreve mais a linha). Com Asaas, liga à recorrência NOVA: é pelo id
+    // dela que o aviso de pagamento estende o período a cada mês.
+    asaas_subscription_id: novaAssinatura,
+    ...(clienteAsaas ? { asaas_customer_id: clienteAsaas } : {}),
     contracted_amount_cents: body.valor_mensal_cents,
     contracted_currency: "BRL",
     contracted_at: agora,
@@ -208,7 +317,11 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   const { error } = await admin
     .from("subscriptions")
     .upsert(linha, { onConflict: "organization_id" });
-  if (error) return fail("internal_error", "Não foi possível ativar o Escala.", 500, { requestId });
+  if (error) {
+    if (novaAssinatura) await deleteSubscription(novaAssinatura).catch(() => undefined);
+    return fail("internal_error", "Não foi possível ativar o plano sob medida.", 500, { requestId });
+  }
+  const linkDaFatura = novaAssinatura ? await linkDaPrimeiraFatura(novaAssinatura).catch(() => null) : null;
 
   void audit({
     action: "billing.escala_ativado",
@@ -225,11 +338,20 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       valor_mensal_cents: body.valor_mensal_cents,
       limites: body.limites,
       substituiu_asaas: Boolean(asaasEmVigor),
+      cobranca: cobrarNoAsaas ? "asaas_mensal" : "manual",
+      primeiro_vencimento: body.primeiro_vencimento ?? null,
     },
   });
 
   return ok(
-    { organization_id: id, plano: "escala", ate: fim.toISOString(), limites: body.limites },
+    {
+      organization_id: id,
+      plano: "escala",
+      ate: fim.toISOString(),
+      limites: body.limites,
+      cobranca: cobrarNoAsaas ? "asaas_mensal" : "manual",
+      link_da_fatura: linkDaFatura,
+    },
     { requestId },
   );
 }

@@ -9,17 +9,25 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   lerAquisicao,
+  lerClientes,
+  lerUsuariosAtivos,
   lerCrescimento,
   lerCustos,
   lerIA,
   lerLucro,
   lerReceita,
+  periodoEmDias,
   ROTULO_DA_ORIGEM,
+  ROTULO_DA_SITUACAO,
   ROTULO_DO_PLANO,
+  SITUACOES,
+  situacaoValida,
+  type Situacao,
 } from "@/lib/admin/metricas";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { loadAuthUser } from "@/lib/auth/server";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { tagDeIdioma } from "@/lib/i18n/datas";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { formatCentsBRL, formatCentsUSD } from "@/lib/money";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -31,7 +39,8 @@ export const metadata = { title: "Métricas — Admin Plataforma" };
 export const dynamic = "force-dynamic";
 
 const ABAS = [
-  { id: "receita", rotulo: "Receita e clientes" },
+  { id: "clientes", rotulo: "Clientes" },
+  { id: "receita", rotulo: "Receita" },
   { id: "aquisicao", rotulo: "Aquisição" },
   { id: "ia", rotulo: "IA" },
   { id: "lucro", rotulo: "Custos e lucro" },
@@ -72,7 +81,14 @@ const inteiro = (n: number) => n.toLocaleString("pt-BR");
 export default async function MetricasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ aba?: string; teste?: string; cambio?: string }>;
+  searchParams: Promise<{
+    aba?: string;
+    teste?: string;
+    cambio?: string;
+    dias?: string;
+    plano?: string;
+    situacao?: string;
+  }>;
 }) {
   // A página é a porta dos dados de TODAS as empresas: o gate se repete aqui,
   // mesmo com o layout de /admin já o fazendo.
@@ -82,7 +98,7 @@ export default async function MetricasPage({
   const t: Traduz = (texto) => traduzir(texto, idioma);
 
   const sp = await searchParams;
-  const aba: AbaId = ABAS.some((a) => a.id === sp.aba) ? (sp.aba as AbaId) : "receita";
+  const aba: AbaId = ABAS.some((a) => a.id === sp.aba) ? (sp.aba as AbaId) : "clientes";
   const incluirTeste = sp.teste === "1";
   const cambio = Number((sp.cambio ?? "").replace(",", "."));
   const cambioUsado = Number.isFinite(cambio) && cambio > 0 ? cambio : 5.5;
@@ -134,10 +150,300 @@ export default async function MetricasPage({
         ))}
       </nav>
 
+      {aba === "clientes" ? await AbaClientes(sp, incluirTeste, t, tagDeIdioma(idioma)) : null}
       {aba === "receita" ? await AbaReceita(incluirTeste, t) : null}
       {aba === "aquisicao" ? await AbaAquisicao(incluirTeste, t) : null}
       {aba === "ia" ? await AbaIA(t) : null}
       {aba === "lucro" ? await AbaLucro(cambioUsado, incluirTeste, t) : null}
+    </div>
+  );
+}
+
+const PERIODOS = [
+  { dias: 7, rotulo: "Últimos 7 dias" },
+  { dias: 30, rotulo: "Últimos 30 dias" },
+  { dias: 90, rotulo: "Últimos 90 dias" },
+  { dias: 365, rotulo: "Último ano" },
+  { dias: 1095, rotulo: "Desde o começo (3 anos)" },
+] as const;
+
+/** As situações em destaque no topo, na ordem em que o dono as lê. */
+const CARTOES: Situacao[] = ["teste", "pagando", "atrasado", "teste_vencido", "cancelado", "reembolsado"];
+
+const COR_DA_SITUACAO: Record<Situacao, string> = {
+  teste: "bg-info-bg text-info-fg",
+  teste_vencido: "bg-muted text-muted-foreground",
+  pagando: "bg-success-bg text-success-fg",
+  atrasado: "bg-warning-bg text-warning-fg",
+  pendente: "bg-muted text-muted-foreground",
+  suspenso: "bg-destructive/10 text-destructive",
+  cancelado: "bg-destructive/10 text-destructive",
+  reembolsado: "bg-destructive/10 text-destructive",
+  sem_assinatura: "bg-muted text-muted-foreground",
+};
+
+/** Link do WhatsApp do contato; telefone brasileiro sem DDI ganha o 55. */
+function linkDoWhatsapp(telefone: string | null): string | null {
+  const d = (telefone ?? "").replace(/\D/g, "");
+  if (d.length < 10) return null;
+  return `https://wa.me/${d.length <= 11 ? `55${d}` : d}`;
+}
+
+const dataCurta = (iso: string | null, tag: string) => (iso ? new Date(iso).toLocaleDateString(tag) : "—");
+
+async function AbaClientes(
+  sp: { dias?: string; plano?: string; situacao?: string },
+  incluirTeste: boolean,
+  t: Traduz,
+  tagDaData: string,
+) {
+  const diasPedidos = Number(sp.dias);
+  const dias = PERIODOS.some((p) => p.dias === diasPedidos) ? diasPedidos : 30;
+  const plano = sp.plano && sp.plano !== "todos" ? sp.plano.slice(0, 60) : null;
+  const situacao = situacaoValida(sp.situacao);
+  const { desde, ate } = periodoEmDias(dias);
+  const [leitura, ativos] = await Promise.all([
+    lerClientes({ desde, ate, plano, situacao, incluirTeste }),
+    lerUsuariosAtivos(incluirTeste),
+  ]);
+  if (!leitura.ok) return <Falha>{t("Não consegui ler os clientes agora. Tente de novo em instantes.")}</Falha>;
+  const r = leitura.dados;
+  const pessoas = (n: number | null | undefined) => (typeof n === "number" ? inteiro(n) : "—");
+
+  const filtros = (extra: Record<string, string | null>) => {
+    const q = new URLSearchParams({ aba: "clientes", dias: String(dias) });
+    if (plano) q.set("plano", plano);
+    if (situacao) q.set("situacao", situacao);
+    if (incluirTeste) q.set("teste", "1");
+    for (const [k, v] of Object.entries(extra)) {
+      if (v === null) q.delete(k);
+      else q.set(k, v);
+    }
+    return q;
+  };
+  const planosConhecidos = Array.from(new Set(["essencial", "impulso", "escala", ...r.por_plano.map((l) => l.plano)]));
+  const qPlanilha = filtros({ aba: null });
+
+  return (
+    <div className="space-y-6">
+      <form method="get" action="/admin/metricas" className="flex flex-wrap items-end gap-3 rounded-lg border p-4">
+        <input type="hidden" name="aba" value="clientes" />
+        {incluirTeste ? <input type="hidden" name="teste" value="1" /> : null}
+        <label className="space-y-1 text-sm">
+          <span className="block text-xs text-muted-foreground">{t("Período")}</span>
+          <select name="dias" defaultValue={String(dias)} className="h-9 rounded-md border bg-background px-2">
+            {PERIODOS.map((p) => (
+              <option key={p.dias} value={p.dias}>
+                {t(p.rotulo)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="space-y-1 text-sm">
+          <span className="block text-xs text-muted-foreground">{t("Plano")}</span>
+          <select name="plano" defaultValue={plano ?? "todos"} className="h-9 rounded-md border bg-background px-2">
+            <option value="todos">{t("Todos os planos")}</option>
+            {planosConhecidos.map((p) => (
+              <option key={p} value={p}>
+                {ROTULO_DO_PLANO[p] ?? p}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="space-y-1 text-sm">
+          <span className="block text-xs text-muted-foreground">{t("Situação")}</span>
+          <select name="situacao" defaultValue={situacao ?? ""} className="h-9 rounded-md border bg-background px-2">
+            <option value="">{t("Todas as situações")}</option>
+            {SITUACOES.map((s) => (
+              <option key={s} value={s}>
+                {t(ROTULO_DA_SITUACAO[s])}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button type="submit" size="sm">
+          {t("Filtrar")}
+        </Button>
+      </form>
+
+      <div className="grid grid-cols-3 gap-4">
+        <Indicador
+          titulo={t("Usando agora")}
+          valor={pessoas(ativos.ok ? ativos.dados.agora : null)}
+          nota={t("Pessoas com o sistema aberto na última hora")}
+        />
+        <Indicador titulo={t("Usaram hoje")} valor={pessoas(ativos.ok ? ativos.dados.hoje : null)} />
+        <Indicador titulo={t("Usaram nos últimos 7 dias")} valor={pessoas(ativos.ok ? ativos.dados.semana : null)} />
+      </div>
+
+      <div>
+        <p className="mb-2 text-xs text-muted-foreground">
+          {t("Situação de hoje de cada empresa")}
+          {plano ? ` · ${ROTULO_DO_PLANO[plano] ?? plano}` : ""} · {t("clique para ver a lista")}
+        </p>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+          {CARTOES.map((s) => (
+            <Link
+              key={s}
+              href={`/admin/metricas?${filtros({ situacao: s }).toString()}`}
+              aria-current={situacao === s ? "true" : undefined}
+              className={cn(
+                "rounded-lg border p-3 transition-colors hover:border-primary/50",
+                situacao === s && "border-primary",
+              )}
+            >
+              <p className="text-xs text-muted-foreground">{t(ROTULO_DA_SITUACAO[s])}</p>
+              <p className="text-2xl font-semibold tabular-nums">{inteiro(r.resumo_atual[s] ?? 0)}</p>
+            </Link>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          {t("Total de empresas")}: {inteiro(r.resumo_atual.total)} · {t("Receita mensal de quem está pagando")}:{" "}
+          {formatCentsBRL(r.resumo_atual.mrr_cents)}
+          {r.resumo_atual.pendente ? ` · ${t("Pagamento pendente")}: ${inteiro(r.resumo_atual.pendente)}` : ""}
+          {r.resumo_atual.suspenso ? ` · ${t("Suspensos")}: ${inteiro(r.resumo_atual.suspenso)}` : ""}
+          {r.resumo_atual.sem_assinatura ? ` · ${t("Sem assinatura")}: ${inteiro(r.resumo_atual.sem_assinatura)}` : ""}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <Indicador titulo={t("Cadastros no período")} valor={inteiro(r.no_periodo.cadastros)} />
+        <Indicador titulo={t("Assinaturas no período")} valor={inteiro(r.no_periodo.assinaturas)} />
+        <Indicador titulo={t("Cancelamentos no período")} valor={inteiro(r.no_periodo.cancelamentos)} />
+        <Indicador titulo={t("Reembolsos no período")} valor={inteiro(r.no_periodo.reembolsos)} />
+        <Indicador
+          titulo={t("Gasto de IA no período")}
+          valor={formatCentsUSD(r.no_periodo.ia_usd_cents)}
+          nota={t("Em dólar, como a OpenAI cobra")}
+        />
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{t("Empresas por plano")}</CardTitle>
+          <CardDescription>{t("Quantas estão em cada situação, em cada plano.")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {r.por_plano.length === 0 ? (
+            <Vazio>{t("Nenhuma empresa ainda.")}</Vazio>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("Plano")}</TableHead>
+                  <TableHead className="text-right">{t("Total")}</TableHead>
+                  <TableHead className="text-right">{t("Em teste grátis")}</TableHead>
+                  <TableHead className="text-right">{t("Pagando")}</TableHead>
+                  <TableHead className="text-right">{t("Atrasado")}</TableHead>
+                  <TableHead className="text-right">{t("Cancelado")}</TableHead>
+                  <TableHead className="text-right">{t("Reembolsado")}</TableHead>
+                  <TableHead className="text-right">MRR</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {r.por_plano.map((l) => (
+                  <TableRow key={l.plano}>
+                    <TableCell>{ROTULO_DO_PLANO[l.plano] ?? l.plano}</TableCell>
+                    <TableCell className="text-right tabular-nums">{inteiro(l.total)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{inteiro(l.teste)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{inteiro(l.pagando)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{inteiro(l.atrasado)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{inteiro(l.cancelado)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{inteiro(l.reembolsado)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatCentsBRL(l.mrr_cents)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
+          <div>
+            <CardTitle className="text-base">
+              {t("Lista de clientes")} ({inteiro(r.clientes_total)})
+            </CardTitle>
+            <CardDescription>
+              {situacao === "cancelado"
+                ? t("Quem cancelou no período, com o contato para remarketing.")
+                : situacao === "reembolsado"
+                  ? t("Quem foi reembolsado no período, com o contato para remarketing.")
+                  : t("Empresas que entraram no período, com o contato de quem comprou.")}
+            </CardDescription>
+          </div>
+          <Button asChild variant="outline" size="sm">
+            <a href={`/api/v1/admin/metricas/clientes?${qPlanilha.toString()}`}>{t("Baixar planilha")}</a>
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {r.clientes.length === 0 ? (
+            <Vazio>{t("Ninguém com esses filtros.")}</Vazio>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("Empresa")}</TableHead>
+                  <TableHead>{t("Contato")}</TableHead>
+                  <TableHead>{t("Plano")}</TableHead>
+                  <TableHead>{t("Situação")}</TableHead>
+                  <TableHead className="text-right">{t("Mensal")}</TableHead>
+                  <TableHead>{t("Entrou")}</TableHead>
+                  <TableHead>{t("Saiu")}</TableHead>
+                  <TableHead className="text-right">{t("IA no período")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {r.clientes.map((c) => {
+                  const zap = linkDoWhatsapp(c.telefone);
+                  return (
+                    <TableRow key={c.organization_id}>
+                      <TableCell>
+                        <Link href={`/admin/tenants/${c.organization_id}`} className="font-medium hover:underline">
+                          {c.empresa}
+                        </Link>
+                        {c.nome ? <p className="text-xs text-muted-foreground">{c.nome}</p> : null}
+                      </TableCell>
+                      <TableCell className="text-xs">
+                        {c.email ? <p>{c.email}</p> : null}
+                        {c.telefone ? (
+                          <p>
+                            {c.telefone}
+                            {zap ? (
+                              <>
+                                {" · "}
+                                <a href={zap} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                                  WhatsApp
+                                </a>
+                              </>
+                            ) : null}
+                          </p>
+                        ) : null}
+                      </TableCell>
+                      <TableCell>{ROTULO_DO_PLANO[c.plano] ?? c.plano}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={cn("border-0", COR_DA_SITUACAO[c.situacao])}>
+                          {t(ROTULO_DA_SITUACAO[c.situacao] ?? c.situacao)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">{formatCentsBRL(Number(c.mensal_cents))}</TableCell>
+                      <TableCell className="tabular-nums">{dataCurta(c.entrou_em, tagDaData)}</TableCell>
+                      <TableCell className="tabular-nums">{dataCurta(c.reembolsado_em ?? c.cancelou_em, tagDaData)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{formatCentsUSD(Number(c.ia_usd_cents))}</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+          {r.clientes_total > r.clientes.length ? (
+            <p className="mt-3 text-xs text-muted-foreground">
+              {t("Mostrando as mais recentes. A planilha traz até 5.000 linhas.")}
+            </p>
+          ) : null}
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -314,6 +314,90 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
 - **Para o dono usar:** painel › Gerenciar organizações › a própria empresa › Plano sob medida
   (sem Asaas, data longe) › marcar o extra › Sistema › ligar "Campanhas e prospecção".
 
+## 09/12 — Subida da 2.1.0 na VPS e a trava da atualização (Opus 5.5 alto)
+
+- **VPS no ar:** CRM **2.1.0** (`healthy`, 201 regras de isolamento conferidas) e página de vendas
+  no ramo `chataionline/escala-no-checkout` (commit `faa9786`), com `ORIGEM_CARTAO_CABECALHO=x-real-ip`
+  e a porta 3001 fechada: o pm2 roda `next start -H 172.16.2.1 -p 3001` (só o Caddy alcança).
+  Comandos e motivo em `docs/publicar-na-vps.md` da página.
+- **O que deu errado na subida, e por quê:** o `update.sh` rodado à mão não segurava `.update.lock`.
+  Com o CRM parado aplicando o banco, o `agent.sh` do cron viu a vigília armada e o app sem
+  responder e disparou `update.sh --to v2.0.0 --force` junto. As duas aplicaram o baseline ao mesmo
+  tempo e a conferência acusou `tenant_isolation_ai_purpose_bindings_write` "ausente" (mais o alarme
+  falso dos honorários, do `update.sh` antigo). Saída usada: desligar o agente no cron, esperar a
+  volta terminar, `git checkout v2.1.0` e `flock -n .update.lock bash hostgator-setup-kit/update.sh
+  --to v2.1.0 --force`.
+- **Conserto no kit** (branch `fix/atualizacao-segura-a-trava`): `segurar_trava_da_atualizacao`
+  (`_common.sh`) no começo do `update.sh`, antes de qualquer efeito; o `agent.sh` exporta
+  `DESKCOMM_TRAVA_HERDADA=1` para o filho usar o descritor 9 herdado (sem isso o botão da tela
+  travaria esperando pelo próprio agente). Teste: `tests/shell/uma-atualizacao-por-vez.test.sh`,
+  com as duas sabotagens provadas. Fragmento `.changes/atualizacao-uma-por-vez.md` (patch).
+- **Página de vendas:** o `package-lock.json` estava sem o `vitest` e o `npm ci` da VPS quebrava
+  (`reading 'edgesOut'`). Lock regenerado com `legacy-peer-deps` + `.npmrc` (commit `b45561a`).
+- **Fila combinada com o dono (nesta ordem):** compra de teste pela página (Sonnet médio); agente
+  de vendas no número comercial, pela tela (Sonnet médio); plano exclusivo por empresa no painel
+  do dono (Opus alto; a rota `POST /api/v1/admin/tenants/[id]/plano` já existe, conferir a tela);
+  prospecção só para a empresa do dono + as ~71 melhorias do original desde 17/11 (Opus alto);
+  link que abre o checkout já no plano (`?plano=`, Sonnet médio); excluir agente e chatbot
+  ("suporte rascunho" sem botão de excluir — esperando a foto do dono); design novo por último.
+
+## 09/12 — Plano sob medida com cobrança mensal no Asaas (Opus 5.5 alto)
+
+- Pedido do dono: montar um plano para uma empresa ("4 agentes, 2 chatbots…") e cobrar o valor
+  combinado todo mês. A tela (`components/admin/tenants/PlanoDoTenant.tsx`) e a rota
+  (`POST /api/v1/admin/tenants/[id]/plano`) já existiam como "Ativar o Escala (proposta)", só para
+  cima do pacote e sem cobrança.
+- Migration **0579**: `fn_limite_do_plano` aceita a proposta de 1 a 1000 (abaixo do pacote também);
+  `limitesEfetivos` e `escalaComProposta` com a mesma régua.
+- Com "Cobrar todo mês pelo Asaas": cliente do Asaas pela organização (`externalReference`; CPF/CNPJ
+  só se ainda não existe), recorrência MENSAL `billingType: UNDEFINED`, linha ligada ao
+  `asaas_subscription_id` novo (o aviso de pagamento da página de vendas estende o período), acesso
+  até o 1º vencimento + 5 dias, link da 1ª fatura na tela. A recorrência nova nasce antes de a antiga
+  sair; qualquer falha desfaz a nova.
+- Provas: `tests/unit/plano-sob-medida.test.ts` (8 casos; sabotar o desfazer reprova) e o caso novo em
+  `tests/invariants/limites-do-plano-no-banco.test.ts` (12 casos, baseline install + update, Postgres
+  16 local). **Não medido:** chamada real ao Asaas (sandbox) e prova pela tela.
+
+## 09/12 — Métricas de clientes do painel do dono (Opus 5.5 alto)
+
+- Pedido do dono: quantas empresas em teste, pagando, atrasadas, canceladas, reembolsadas, por
+  plano, gasto de IA, e o contato (e-mail, telefone) para remarketing, com filtros.
+- Migration **0578** `fn_admin_metricas_clientes(desde, até, plano, situação)` (só `service_role`).
+  Situação pela régua de `lib/billing.ts`; reembolso = `reembolso.confirmado` no `event_log`
+  (o webhook da página de vendas emite); telefone = `auth.users.raw_user_meta_data.phone` do checkout.
+- Tela: aba **Clientes** (primeira) em `/admin/metricas`; planilha em
+  `GET /api/v1/admin/metricas/clientes` (CSV com BOM e `;`, proteção contra fórmula, auditoria
+  `platform_admin.clientes_exportados` sem os contatos).
+- Provas: `tests/invariants/metricas-de-clientes-do-dono.test.ts` (6 casos, baseline install +
+  update num Postgres 16 local — o Docker Hub é bloqueado nesta máquina, então o `pnpm test:db` rodou
+  com um dublê do `docker` apontando para o Postgres local) e
+  `tests/unit/metricas-clientes-planilha.test.ts` (5 casos). Ainda sem prova pela tela.
+- **Quem está usando** (`fn_admin_usuarios_ativos`, na mesma 0578): sessão do Supabase Auth renovada na
+  última hora / 24 h / 7 dias (`auth.sessions.refreshed_at`/`updated_at`, lidas por SQL dinâmico —
+  sem elas, nulo). Cartões "Usando agora", "Usaram hoje" e "Usaram nos últimos 7 dias" na aba Clientes.
+
+## 09/12 — Excluir chatbot pela tela (Opus 5.5 alto)
+
+- A rota `DELETE /api/v1/chatbot-flows/[id]` existia, mas a lista de chatbots não tinha botão
+  (relato do dono). Agora o cartão tem menu ⋯ › Excluir, com confirmação. Fluxo **ligado** é
+  recusado (409 `state_conflict`) na rota e na tela, porque apagar leva em cascata as sessões em
+  andamento. Teste `tests/unit/chatbot-excluir.test.ts` (sabotagem da guarda reprova).
+- Agentes não precisam disso: o menu ⋯ do cartão já tem **Arquivar** (o agente padrão da
+  organização não pode ser arquivado).
+- Ainda sem prova pela tela num banco fresco: conferir na VPS depois da próxima versão.
+
+## 09/12 — Grupos de contatos (Opus 5.5 alto)
+
+- Pedido do dono: criar grupos, juntar grupos, excluir grupo e campanha para vários grupos.
+- O grupo é a **etiqueta** do contato: a campanha para vários grupos é o filtro "com alguma
+  etiqueta" que já existia (até 10). Migration **0580**: `fn_grupos_de_contatos`,
+  `fn_juntar_grupos`, `fn_excluir_grupo`, `fn_adicionar_ao_grupo` (SECURITY INVOKER, RLS de quem
+  chama + `organization_id` explícito).
+- Tela `/app/campaigns/grupos` (no hub do CRM, `minRole: manager`, módulo + extra como as
+  campanhas); rota `/api/v1/campaign-groups`; a importação de contatos aceita `grupo` e põe nele
+  também quem já existia; `/app/campaigns/new?grupos=a,b` já nasce com o público.
+- Provas: invariante `grupos-de-contatos.test.ts` (5, install + update), rota (4), importação (2 novos).
+
 ## 09/12 — Campanha com arquivo (foto, vídeo, áudio), atraso sorteado e pausa (Opus 5.5 alto)
 
 - Pedido do dono (print "Configurações de atraso": 17–35 s antes de cada mensagem; 120–140 s

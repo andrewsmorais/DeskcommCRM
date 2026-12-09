@@ -11,7 +11,8 @@
  *   - Impulso:   4 números, 2 agentes, 2 chatbots, 4 funis, 4 usuários.
  *   - Escala:    6 números, 3 agentes, 3 chatbots, 6 funis, 6 usuários. O dono
  *     da plataforma ainda pode SUBIR esses números para uma organização
- *     (`subscriptions.limites_personalizados`, migration 0492), nunca baixar.
+ *     (`subscriptions.limites_personalizados`, migration 0492); desde a 0579 de 1 a
+ *     1000, inclusive abaixo do pacote (plano sob medida, preço combinado com o dono).
  *
  * A regra de quantidade é "um número para cada agente ou chatbot, e um funil
  * para cada número". Campanhas só existem com o módulo `disparo_em_massa`
@@ -142,7 +143,7 @@ export function limitesEfetivos(
   for (const chave of LIMITES_DO_PLANO) {
     const v = extra[chave];
     efetivos[chave] =
-      typeof v === "number" && Number.isInteger(v) && v >= base[chave] && v <= 1000
+      typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 1000
         ? v
         : base[chave];
   }
@@ -155,7 +156,9 @@ export function limitesEfetivos(
  */
 export function escalaComProposta(personalizados: unknown): boolean {
   const efetivos = limitesEfetivos("escala", personalizados);
-  return LIMITES_DO_PLANO.some((k) => efetivos[k] > PLANOS_COMERCIAIS.escala[k]);
+  // Desde a 0579 a proposta pode ficar ABAIXO do pacote: qualquer número
+  // diferente do pacote é preço combinado com o dono, que a troca sozinha não sabe cobrar.
+  return LIMITES_DO_PLANO.some((k) => efetivos[k] !== PLANOS_COMERCIAIS.escala[k]);
 }
 
 /**
