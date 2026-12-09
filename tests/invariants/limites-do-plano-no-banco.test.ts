@@ -209,6 +209,24 @@ describe("0563 — limites do plano dentro do banco", () => {
     await chatbot(escala, true);
   });
 
+  it("plano sob medida (0579): o número do dono vale também ABAIXO do pacote, nunca abaixo de 1", async () => {
+    const limite = async () =>
+      Number(
+        (await pool.query("select public.fn_limite_do_plano($1,'agentes_ia') as n", [escala])).rows[0].n,
+      );
+    await pool.query(
+      `update subscriptions set limites_personalizados = '{"agentes_ia": 1}'::jsonb where organization_id = $1`,
+      [escala],
+    );
+    expect(await limite()).toBe(1);
+    await pool.query(
+      `update subscriptions set limites_personalizados = '{"agentes_ia": 0}'::jsonb where organization_id = $1`,
+      [escala],
+    );
+    expect(await limite()).toBe(3);
+    await pool.query(`update subscriptions set limites_personalizados = null where organization_id = $1`, [escala]);
+  });
+
   it("descida pendente: criar já respeita o plano menor", async () => {
     await chatbot(descendo, true);
     await recusado(chatbot(descendo, true));
