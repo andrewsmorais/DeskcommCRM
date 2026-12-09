@@ -12499,6 +12499,17 @@ export const DICIONARIO: Traducoes = {
       es: "Email aún no está disponible. In-app (toast) y Push (Chrome) ya funcionan para las cinco categorías.",
     },
   "Excluindo…": { es: "Eliminando…" },
+  "Chatbot excluído.": { es: "Chatbot eliminado." },
+  "Não foi possível excluir o chatbot.": { es: "No fue posible eliminar el chatbot." },
+  "Ações do chatbot": { es: "Acciones del chatbot" },
+  "Este chatbot está ligado. Desligue-o antes de excluir, para não interromper quem está conversando com ele agora.":
+    {
+      es: "Este chatbot está activado. Desactívalo antes de eliminarlo, para no interrumpir a quien está conversando con él ahora.",
+    },
+  "O chatbot some da lista junto com o histórico de conversas e as estatísticas dele. Isso não pode ser desfeito.":
+    {
+      es: "El chatbot desaparece de la lista junto con su historial de conversaciones y sus estadísticas. Esto no se puede deshacer.",
+    },
   "Usando agora": { es: "Usando ahora" },
   "Pessoas com o sistema aberto na última hora": { es: "Personas con el sistema abierto en la última hora" },
   "Usaram hoje": { es: "Usaron hoy" },

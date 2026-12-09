@@ -375,3 +375,13 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
 - **Quem está usando** (`fn_admin_usuarios_ativos`, na mesma 0578): sessão do Supabase Auth renovada na
   última hora / 24 h / 7 dias (`auth.sessions.refreshed_at`/`updated_at`, lidas por SQL dinâmico —
   sem elas, nulo). Cartões "Usando agora", "Usaram hoje" e "Usaram nos últimos 7 dias" na aba Clientes.
+
+## 09/12 — Excluir chatbot pela tela (Opus 5.5 alto)
+
+- A rota `DELETE /api/v1/chatbot-flows/[id]` existia, mas a lista de chatbots não tinha botão
+  (relato do dono). Agora o cartão tem menu ⋯ › Excluir, com confirmação. Fluxo **ligado** é
+  recusado (409 `state_conflict`) na rota e na tela, porque apagar leva em cascata as sessões em
+  andamento. Teste `tests/unit/chatbot-excluir.test.ts` (sabotagem da guarda reprova).
+- Agentes não precisam disso: o menu ⋯ do cartão já tem **Arquivar** (o agente padrão da
+  organização não pode ser arquivado).
+- Ainda sem prova pela tela num banco fresco: conferir na VPS depois da próxima versão.
