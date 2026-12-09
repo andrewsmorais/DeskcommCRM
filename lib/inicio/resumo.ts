@@ -217,7 +217,8 @@ export async function lerResumoDoInicio(
         if (error || !data) return null;
         return data.map((s) => ({
           id: s.id,
-          nome: s.display_name || "WhatsApp",
+          // Nome que a pessoa deu ao número em Conexões; sem ele, o rótulo genérico.
+          nome: typeof s.display_name === "string" && s.display_name.trim() ? s.display_name : "WhatsApp",
           telefone: s.phone_number,
           conectado: s.status === "WORKING",
         }));
