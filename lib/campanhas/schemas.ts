@@ -36,6 +36,13 @@ export const ritmoSchema = z.object({
         .refine((j) => j.fim > j.inicio, { message: "O horário do dia precisa terminar depois de começar." })
         .nullable(),
     )
+    // Pelo menos UM dia que envia (auditoria de 09/12/2026): a semana inteira
+    // desligada deixava a campanha "em andamento" para sempre, sem enviar nem
+    // concluir. Dia AUSENTE da lista usa o horário geral — só `null` desliga.
+    .refine(
+      (d) => (["0", "1", "2", "3", "4", "5", "6"] as const).some((k) => d[k] !== null),
+      { message: "A campanha precisa enviar em pelo menos um dia da semana." },
+    )
     .nullable()
     .optional(),
 });

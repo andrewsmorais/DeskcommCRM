@@ -76,9 +76,13 @@ export async function POST(
   // Campanhas (disparo em massa) só na empresa que tem o extra ligado pelo
   // dono da plataforma — o mesmo da prospecção (pedido de 09/12/2026).
   const semOExtra = await exigirExtra(authz.org.orgId, "prospeccao", { requestId });
-  if (semOExtra) return semOExtra;
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const { id, acao } = await ctx.params;
+  // PARAR é sempre permitido (auditoria de 09/12/2026). Sem esta exceção, a
+  // empresa que perdeu o extra — ou que caiu numa leitura indisponível do plano,
+  // em que o worker segue enviando — não conseguia pausar nem cancelar a própria
+  // campanha. Só o que pode ENVIAR precisa do extra.
+  if (semOExtra && acao !== "pausar" && acao !== "cancelar") return semOExtra;
 
   if (!ehAcao(acao)) {
     return fail("not_found", t("Ação de campanha desconhecida."), 404, { requestId });

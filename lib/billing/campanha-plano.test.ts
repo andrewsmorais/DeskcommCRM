@@ -127,6 +127,7 @@ function banco({ pausaAplicada = true, erroNaPausa = false } = {}) {
       gte: () => builder,
       or: () => builder,
       not: () => builder,
+      in: () => builder,
       order: () => builder,
       limit: () => builder,
       maybeSingle: async () => resposta(),

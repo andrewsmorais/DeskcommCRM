@@ -192,7 +192,9 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     admin.from("plans").select("id").eq("slug", "escala").maybeSingle(),
     admin
       .from("subscriptions")
-      .select("id, plan_type, status, asaas_subscription_id, current_period_end, troca_tipo, troca_pagamento_id")
+      .select(
+        "id, plan_type, status, canceled_at, asaas_subscription_id, current_period_end, troca_tipo, troca_pagamento_id",
+      )
       .eq("organization_id", id)
       .maybeSingle(),
   ]);
@@ -205,9 +207,17 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   // Qualquer recorrência viva no Asaas — inclusive a de um Escala comprado no
   // checkout, que desde 19/11 é o caso comum — continuaria cobrando junto da
   // proposta. Só substitui com confirmação, e aí a recorrência é cancelada lá.
-  const asaasEmVigor =
-    atual?.asaas_subscription_id &&
-    ["active", "trialing", "past_due"].includes(String(atual.status));
+  //
+  // "Viva" é a recorrência que NINGUÉM cancelou — e não uma lista de situações.
+  // Até a auditoria de 09/12/2026 a conta era `status in (active, trialing,
+  // past_due)`, e duas situações escapavam com a recorrência acesa no Asaas:
+  // `pending` (o checkout criou a recorrência e a 1ª fatura ainda não foi paga)
+  // e `suspended` (estorno/chargeback, que não apaga a recorrência). Nas duas, a
+  // proposta entrava sem aviso, a recorrência antiga NÃO era cancelada e a linha
+  // passava a apontar para outra — o cliente seguia cobrado por uma recorrência
+  // que o webhook não casa mais com nada. Quem marca o fim de verdade é
+  // `canceled_at`: o cancelamento pelo CRM e o SUBSCRIPTION_DELETED gravam ali.
+  const asaasEmVigor = Boolean(atual?.asaas_subscription_id) && !atual?.canceled_at;
   if (asaasEmVigor && !body.substituir_assinatura_asaas) {
     return fail(
       "state_conflict",

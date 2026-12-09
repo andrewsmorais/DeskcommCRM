@@ -424,3 +424,20 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
   `podeMandarAgora` (`lib/campanhas/ritmo.ts`), dia calculado no fuso do número
   (`diaDaSemanaNoFuso`). Tela: `components/campanhas/HorarioPorDia.tsx`, nas telas de criar e de
   editar o ritmo (muda até com a campanha rodando, como o resto do ritmo).
+
+## 09/12 — Consertos da auditoria de segurança (run-2) (Opus 5.5 alto)
+
+- Auditoria `quick` com a skill do dono (`~/security-audit-skill/ChatAI-Online/run-2/`): 6 caçadores,
+  1 crítico final e 2 verificadores independentes. **2 achados confirmados**, os dois consertados aqui:
+  1. **Médio — janela única das campanhas.** `lib/campanhas/rodada.ts` lia 30 campanhas `running` por
+     `started_at` para a instalação inteira; 30 paradas (sem o extra, semana desligada, número caído)
+     escondiam as campanhas das outras empresas para sempre. Conserto: migration **0584**
+     (`campaigns.ultima_avaliacao_em` + índice parcial), a rodada carimba quem olhou e ordena por isso
+     (`lib/campanhas/janela-que-gira.test.ts`). E ainda: `janela_por_dia` com os 7 dias nulos é recusada
+     no Zod, e **pausar/cancelar não exigem mais o extra** (`tests/unit/campanha-parar-sem-o-extra.test.ts`).
+  2. **Baixo — plano sob medida.** A trava do Asaas só via `active/trialing/past_due`; `pending` e
+     `suspended` passavam sem confirmação e a recorrência antiga ficava cobrando. Agora "viva" =
+     `asaas_subscription_id` presente e `canceled_at` nulo (`tests/unit/plano-sob-medida.test.ts`).
+- Lacunas que o crítico achou e ficaram para outra rodada (perfil `quick`): concorrência/retentativa do
+  POST do plano sob medida, e volume total de arquivos de campanha no Storage. Ver `REPORT.md` da run-2.
+
