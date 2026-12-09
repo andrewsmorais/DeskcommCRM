@@ -8,6 +8,7 @@
  */
 import * as React from "react";
 import { toast } from "sonner";
+import { copyToClipboard } from "@/lib/clipboard";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -41,6 +42,12 @@ type Leitura = {
 const CHAVES: (keyof Limites)[] = ["whatsapp", "agentes_ia", "chatbots", "pipelines", "usuarios"];
 const EXTRAS = ["prospeccao", "ligacoes", "nota_de_voz"] as const;
 
+function daquiDias(dias: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + dias);
+  return d.toISOString().slice(0, 10);
+}
+
 function daquiUmMes(): string {
   const d = new Date();
   d.setMonth(d.getMonth() + 1);
@@ -65,6 +72,10 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
   const [valor, setValor] = React.useState("349,90");
   const [enviando, setEnviando] = React.useState(false);
   const [conflitoAsaas, setConflitoAsaas] = React.useState<string | null>(null);
+  const [cobrarNoAsaas, setCobrarNoAsaas] = React.useState(true);
+  const [vencimento, setVencimento] = React.useState(daquiDias(3));
+  const [cpfCnpj, setCpfCnpj] = React.useState("");
+  const [linkDaFatura, setLinkDaFatura] = React.useState<string | null>(null);
   const [extras, setExtras] = React.useState<string[]>([]);
   const rotulosDosExtras: Record<(typeof EXTRAS)[number], string> = {
     prospeccao: t("Prospecção e campanhas (disparo em massa)"),
@@ -113,9 +124,15 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ate,
           valor_mensal_cents: cents,
           limites,
+          ...(cobrarNoAsaas
+            ? {
+                cobrar_no_asaas: true,
+                primeiro_vencimento: vencimento,
+                ...(cpfCnpj.trim() ? { cpf_cnpj: cpfCnpj.trim() } : {}),
+              }
+            : { ate }),
           ...(substituir ? { substituir_assinatura_asaas: true } : {}),
         }),
       });
@@ -125,11 +142,16 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
         return;
       }
       if (!res.ok) {
-        toast.error(corpo?.error?.message ?? t("Não foi possível ativar o Escala."));
+        toast.error(corpo?.error?.message ?? t("Não foi possível ativar o plano sob medida."));
         return;
       }
       setConflitoAsaas(null);
-      toast.success(t("Escala ativado."));
+      setLinkDaFatura(typeof corpo?.data?.link_da_fatura === "string" ? corpo.data.link_da_fatura : null);
+      toast.success(
+        cobrarNoAsaas
+          ? t("Plano sob medida ativado e cobrança mensal criada no Asaas.")
+          : t("Plano sob medida ativado."),
+      );
       await carregar();
     } finally {
       setEnviando(false);
@@ -212,9 +234,9 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
       </div>
 
       <div className="space-y-3 border-t pt-4">
-        <h3 className="text-sm font-semibold">{t("Ativar o Escala (proposta fechada)")}</h3>
+        <h3 className="text-sm font-semibold">{t("Plano sob medida")}</h3>
         <p className="text-xs text-muted-foreground">
-          {t("O Escala normal é contratado pela página de vendas. Use isto só para quem fechou uma proposta acima do pacote.")}
+          {t("Monte os números e o valor que você combinou com esta empresa — acima ou abaixo dos pacotes da página. Os recursos são os do Escala.")}
         </p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {CHAVES.map((chave) => (
@@ -225,7 +247,7 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
               <Input
                 id={`escala-${chave}`}
                 type="number"
-                min={base[chave]}
+                min={1}
                 max={1000}
                 value={limites[chave]}
                 onChange={(e) =>
@@ -233,7 +255,7 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
                 }
               />
               <p className="text-[11px] text-muted-foreground">
-                {t("mínimo")} {base[chave]}
+                {t("no Escala")}: {base[chave]}
               </p>
             </div>
           ))}
@@ -245,18 +267,84 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
             </Label>
             <Input id="escala-valor" value={valor} onChange={(e) => setValor(e.target.value)} />
           </div>
-          <div className="space-y-1">
-            <Label htmlFor="escala-ate" className="text-xs">
-              {t("Ativo até")}
+          {cobrarNoAsaas ? (
+            <div className="space-y-1">
+              <Label htmlFor="escala-vencimento" className="text-xs">
+                {t("Primeiro vencimento")}
+              </Label>
+              <Input
+                id="escala-vencimento"
+                type="date"
+                value={vencimento}
+                onChange={(e) => setVencimento(e.target.value)}
+              />
+            </div>
+          ) : (
+            <div className="space-y-1">
+              <Label htmlFor="escala-ate" className="text-xs">
+                {t("Ativo até")}
+              </Label>
+              <Input
+                id="escala-ate"
+                type="date"
+                value={ate}
+                onChange={(e) => setAte(e.target.value)}
+              />
+            </div>
+          )}
+        </div>
+
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={cobrarNoAsaas}
+            disabled={enviando}
+            data-testid="cobrar-no-asaas"
+            onChange={(e) => setCobrarNoAsaas(e.target.checked)}
+          />
+          {t("Cobrar todo mês pelo Asaas (Pix, boleto ou cartão, à escolha do cliente)")}
+        </label>
+        {cobrarNoAsaas ? (
+          <div className="space-y-1 sm:max-w-xs">
+            <Label htmlFor="escala-documento" className="text-xs">
+              {t("CPF ou CNPJ (só se a empresa ainda não pagou pelo Asaas)")}
             </Label>
             <Input
-              id="escala-ate"
-              type="date"
-              value={ate}
-              onChange={(e) => setAte(e.target.value)}
+              id="escala-documento"
+              inputMode="numeric"
+              value={cpfCnpj}
+              onChange={(e) => setCpfCnpj(e.target.value)}
             />
+            <p className="text-[11px] text-muted-foreground">
+              {t("O acesso vale até 5 dias depois de cada vencimento; cada pagamento estende mais um mês.")}
+            </p>
           </div>
-        </div>
+        ) : (
+          <p className="text-[11px] text-muted-foreground">
+            {t("Sem Asaas, ninguém é cobrado: você recebe por fora e renova a data à mão.")}
+          </p>
+        )}
+
+        {linkDaFatura ? (
+          <div className="space-y-2 rounded-md border border-success/40 bg-success-bg p-3 text-sm">
+            <p>{t("Link da primeira fatura — mande para o cliente pelo WhatsApp ou e-mail:")}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <a href={linkDaFatura} target="_blank" rel="noopener noreferrer" className="break-all text-primary underline">
+                {linkDaFatura}
+              </a>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={async () => {
+                  if (await copyToClipboard(linkDaFatura)) toast.success(t("Link copiado."));
+                  else toast.error(t("Não consegui copiar. Selecione o link e copie à mão."));
+                }}
+              >
+                {t("Copiar")}
+              </Button>
+            </div>
+          </div>
+        ) : null}
 
         {conflitoAsaas ? (
           <div className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
@@ -267,13 +355,13 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
               disabled={enviando}
               onClick={() => void ativar(true)}
             >
-              {t("Já cancelei no Asaas — substituir")}
+              {t("Substituir a cobrança antiga pela nova")}
             </Button>
           </div>
         ) : null}
 
         <Button disabled={enviando} onClick={() => void ativar(false)} data-testid="ativar-escala">
-          {a?.plano === "escala" ? t("Atualizar o Escala") : t("Ativar o Escala")}
+          {a?.plano === "escala" ? t("Atualizar o plano sob medida") : t("Ativar o plano sob medida")}
         </Button>
       </div>
     </Card>

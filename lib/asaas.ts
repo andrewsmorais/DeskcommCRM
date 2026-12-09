@@ -139,6 +139,87 @@ export async function apagarCobranca(id: string) {
   if (!r.ok) throw new Error("asaas_delete_failed");
 }
 
+const ID_DE_CLIENTE = /^cus_[a-zA-Z0-9_]+$/;
+
+/**
+ * O cliente do Asaas DESTA organização: procurado pela referência externa (o id
+ * da organização) e criado se não existir. Nunca pelo CPF/CNPJ — duas empresas
+ * do mesmo dono teriam a mesma pessoa no Asaas e a cobrança de uma cairia na
+ * outra (o mesmo critério da página de vendas desde 03/12/2026).
+ */
+export async function clienteDaOrganizacao(p: {
+  organizationId: string;
+  nome: string;
+  email: string | null;
+  cpfCnpj: string | null;
+  telefone: string | null;
+}): Promise<string> {
+  const ref = encodeURIComponent(p.organizationId);
+  const achado = await chamar("GET", `/v3/customers?externalReference=${ref}&limit=1`);
+  const lista = achado.dados?.data;
+  if (!achado.ok || !Array.isArray(lista)) throw new Error("asaas_customer_unreadable");
+  const existente = (lista[0] as Record<string, unknown> | undefined)?.id;
+  if (typeof existente === "string" && ID_DE_CLIENTE.test(existente)) return existente;
+
+  const documento = (p.cpfCnpj ?? "").replace(/\D/g, "");
+  if (documento.length !== 11 && documento.length !== 14) throw new Error("asaas_cpf_cnpj_required");
+  const criado = await chamar("POST", "/v3/customers", {
+    name: p.nome.slice(0, 120),
+    cpfCnpj: documento,
+    ...(p.email ? { email: p.email } : {}),
+    ...(p.telefone ? { mobilePhone: p.telefone.replace(/\D/g, "") } : {}),
+    externalReference: p.organizationId,
+  });
+  const id = criado.dados?.id;
+  if (!criado.ok || typeof id !== "string" || !ID_DE_CLIENTE.test(id))
+    throw new Error("asaas_customer_failed");
+  return id;
+}
+
+/**
+ * Recorrência MENSAL com o valor combinado. `billingType: UNDEFINED`: quem paga
+ * escolhe PIX, boleto ou cartão no link do Asaas, que também manda a fatura por
+ * e-mail a cada mês. A referência externa é a organização — é por ela, e pelo
+ * id da assinatura, que o aviso de pagamento acha a linha certa.
+ */
+export async function criarAssinaturaMensal(p: {
+  cliente: string;
+  valorCents: number;
+  primeiroVencimento: string;
+  descricao: string;
+  organizationId: string;
+}): Promise<string> {
+  if (
+    !ID_DE_CLIENTE.test(p.cliente) ||
+    !Number.isInteger(p.valorCents) ||
+    p.valorCents <= 0 ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(p.primeiroVencimento)
+  )
+    throw new Error("asaas_unavailable");
+  const r = await chamar("POST", "/v3/subscriptions", {
+    customer: p.cliente,
+    billingType: "UNDEFINED",
+    value: p.valorCents / 100,
+    nextDueDate: p.primeiroVencimento,
+    cycle: "MONTHLY",
+    description: p.descricao.slice(0, 500),
+    externalReference: p.organizationId,
+  });
+  const id = r.dados?.id;
+  if (!r.ok || typeof id !== "string" || !ID_DE_ASSINATURA.test(id))
+    throw new Error("asaas_subscription_failed");
+  return id;
+}
+
+/** Link da primeira fatura da recorrência (para o dono mandar ao cliente). Nulo se ainda não saiu. */
+export async function linkDaPrimeiraFatura(id: string): Promise<string | null> {
+  if (!ID_DE_ASSINATURA.test(id)) return null;
+  const r = await chamar("GET", `/v3/subscriptions/${id}/payments?limit=1`);
+  const lista = r.dados?.data;
+  if (!r.ok || !Array.isArray(lista) || lista.length === 0) return null;
+  return linkDoAsaas((lista[0] as Record<string, unknown>).invoiceUrl);
+}
+
 export function linkDoAsaas(v: unknown): string | null {
   if (typeof v !== "string") return null;
   try {

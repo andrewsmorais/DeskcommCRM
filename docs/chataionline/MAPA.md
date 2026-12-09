@@ -340,3 +340,20 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
   prospecção só para a empresa do dono + as ~71 melhorias do original desde 17/11 (Opus alto);
   link que abre o checkout já no plano (`?plano=`, Sonnet médio); excluir agente e chatbot
   ("suporte rascunho" sem botão de excluir — esperando a foto do dono); design novo por último.
+
+## 09/12 — Plano sob medida com cobrança mensal no Asaas (Opus 5.5 alto)
+
+- Pedido do dono: montar um plano para uma empresa ("4 agentes, 2 chatbots…") e cobrar o valor
+  combinado todo mês. A tela (`components/admin/tenants/PlanoDoTenant.tsx`) e a rota
+  (`POST /api/v1/admin/tenants/[id]/plano`) já existiam como "Ativar o Escala (proposta)", só para
+  cima do pacote e sem cobrança.
+- Migration **0579**: `fn_limite_do_plano` aceita a proposta de 1 a 1000 (abaixo do pacote também);
+  `limitesEfetivos` e `escalaComProposta` com a mesma régua.
+- Com "Cobrar todo mês pelo Asaas": cliente do Asaas pela organização (`externalReference`; CPF/CNPJ
+  só se ainda não existe), recorrência MENSAL `billingType: UNDEFINED`, linha ligada ao
+  `asaas_subscription_id` novo (o aviso de pagamento da página de vendas estende o período), acesso
+  até o 1º vencimento + 5 dias, link da 1ª fatura na tela. A recorrência nova nasce antes de a antiga
+  sair; qualquer falha desfaz a nova.
+- Provas: `tests/unit/plano-sob-medida.test.ts` (8 casos; sabotar o desfazer reprova) e o caso novo em
+  `tests/invariants/limites-do-plano-no-banco.test.ts` (12 casos, baseline install + update, Postgres
+  16 local). **Não medido:** chamada real ao Asaas (sandbox) e prova pela tela.
