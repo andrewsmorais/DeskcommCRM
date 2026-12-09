@@ -304,6 +304,16 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
   `.changes/email-confirmado-e-um-cartao-um-teste.md`. **Ainda sem prova pela tela** da tela
   "Confirme seu e-mail" (precisa do e-mail ligado; fazer com a conta de cliente na VPS).
 
+## 09/12 — Campanhas só com o extra (Opus 5.5 alto)
+
+- A prospecção já exigia o extra `prospeccao` (rotas e worker); as campanhas, não — ligar o módulo
+  `disparo_em_massa` as dava a todos. Agora as 15 autenticações das rotas `campaign*`, a rodada do
+  `campaign-worker`, os layouts de `/app/campaigns` e `/app/prospecting` e o menu conferem o extra.
+  O nome do extra virou "Prospecção e campanhas (disparo em massa)". Decisão registrada em
+  `DECISOES-DO-DONO.md`. Teste: `tests/unit/campanhas-so-com-o-extra.test.ts` (16 casos).
+- **Para o dono usar:** painel › Gerenciar organizações › a própria empresa › Plano sob medida
+  (sem Asaas, data longe) › marcar o extra › Sistema › ligar "Campanhas e prospecção".
+
 ## 09/12 — Subida da 2.1.0 na VPS e a trava da atualização (Opus 5.5 alto)
 
 - **VPS no ar:** CRM **2.1.0** (`healthy`, 201 regras de isolamento conferidas) e página de vendas
