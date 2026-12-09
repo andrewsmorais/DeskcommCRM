@@ -357,3 +357,21 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
 - Provas: `tests/unit/plano-sob-medida.test.ts` (8 casos; sabotar o desfazer reprova) e o caso novo em
   `tests/invariants/limites-do-plano-no-banco.test.ts` (12 casos, baseline install + update, Postgres
   16 local). **Não medido:** chamada real ao Asaas (sandbox) e prova pela tela.
+
+## 09/12 — Métricas de clientes do painel do dono (Opus 5.5 alto)
+
+- Pedido do dono: quantas empresas em teste, pagando, atrasadas, canceladas, reembolsadas, por
+  plano, gasto de IA, e o contato (e-mail, telefone) para remarketing, com filtros.
+- Migration **0578** `fn_admin_metricas_clientes(desde, até, plano, situação)` (só `service_role`).
+  Situação pela régua de `lib/billing.ts`; reembolso = `reembolso.confirmado` no `event_log`
+  (o webhook da página de vendas emite); telefone = `auth.users.raw_user_meta_data.phone` do checkout.
+- Tela: aba **Clientes** (primeira) em `/admin/metricas`; planilha em
+  `GET /api/v1/admin/metricas/clientes` (CSV com BOM e `;`, proteção contra fórmula, auditoria
+  `platform_admin.clientes_exportados` sem os contatos).
+- Provas: `tests/invariants/metricas-de-clientes-do-dono.test.ts` (6 casos, baseline install +
+  update num Postgres 16 local — o Docker Hub é bloqueado nesta máquina, então o `pnpm test:db` rodou
+  com um dublê do `docker` apontando para o Postgres local) e
+  `tests/unit/metricas-clientes-planilha.test.ts` (5 casos). Ainda sem prova pela tela.
+- **Quem está usando** (`fn_admin_usuarios_ativos`, na mesma 0578): sessão do Supabase Auth renovada na
+  última hora / 24 h / 7 dias (`auth.sessions.refreshed_at`/`updated_at`, lidas por SQL dinâmico —
+  sem elas, nulo). Cartões "Usando agora", "Usaram hoje" e "Usaram nos últimos 7 dias" na aba Clientes.
