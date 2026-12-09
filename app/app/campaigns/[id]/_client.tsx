@@ -18,6 +18,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { EstadoDaCampanha } from "@/components/campanhas/EstadoDaCampanha";
+import { HorarioPorDia, type JanelaPorDiaValor } from "@/components/campanhas/HorarioPorDia";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -27,6 +28,7 @@ import {
   useAcaoDeCampanha,
   useCampanha,
   useDestinatarios,
+  useArquivoDaCampanha,
   useEditarCampanha,
   useMetricasDaCampanha,
   type AcaoDeCampanha,
@@ -109,7 +111,10 @@ export function DetalheDaCampanha({ id }: { id: string }) {
           </div>
           {c.failure_code && (
             <p className="mt-1 text-sm text-warning-fg">
-              {t("Último problema")}: {c.failure_code}
+              {t("Último problema")}:{" "}
+              {c.failure_code === "midia_indisponivel"
+                ? t("O arquivo da campanha não foi encontrado. Escolha o arquivo de novo e retome a campanha.")
+                : c.failure_code}
             </p>
           )}
         </div>
@@ -213,6 +218,8 @@ export function DetalheDaCampanha({ id }: { id: string }) {
       <NumerosDaCampanha campanha={c} />
 
       <RitmoDaCampanha campanha={c} />
+
+      <ArquivoDaCampanha campanha={c} />
 
       <Card className="space-y-2 p-4">
         <h2 className="font-medium">{t("Mensagem")}</h2>
@@ -415,10 +422,15 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
   const t = useT();
   const editar = useEditarCampanha(campanha.id);
   const [intervalo, setIntervalo] = useState(texto(campanha.intervalo_segundos));
+  const [intervaloMax, setIntervaloMax] = useState(texto(campanha.intervalo_max_segundos ?? null));
+  const [pausaACada, setPausaACada] = useState(texto(campanha.pausa_a_cada ?? null));
+  const [pausaMin, setPausaMin] = useState(texto(campanha.pausa_min_segundos ?? null));
+  const [pausaMax, setPausaMax] = useState(texto(campanha.pausa_max_segundos ?? null));
   const [tetoDia, setTetoDia] = useState(texto(campanha.teto_diario));
   const [tetoHora, setTetoHora] = useState(texto(campanha.teto_horario));
   const [inicio, setInicio] = useState(texto(campanha.janela_inicio_hora));
   const [fim, setFim] = useState(texto(campanha.janela_fim_hora));
+  const [porDia, setPorDia] = useState<JanelaPorDiaValor | null>(campanha.janela_por_dia ?? null);
 
   const encerrada = campanha.status === "completed" || campanha.status === "cancelled";
   if (encerrada) return null;
@@ -434,13 +446,19 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <CampoDeRitmo id="r-intervalo" rotulo={t("Intervalo mínimo entre mensagens (segundos)")} valor={intervalo} onChange={setIntervalo} />
+        <CampoDeRitmo id="r-intervalo" rotulo={t("Antes de cada mensagem: mínimo (segundos)")} valor={intervalo} onChange={setIntervalo} />
+        <CampoDeRitmo id="r-intervalo-max" rotulo={t("Antes de cada mensagem: máximo (segundos)")} valor={intervaloMax} onChange={setIntervaloMax} />
+        <CampoDeRitmo id="r-pausa-a-cada" rotulo={t("Pausa a cada quantas mensagens")} valor={pausaACada} onChange={setPausaACada} />
+        <div />
+        <CampoDeRitmo id="r-pausa-min" rotulo={t("Pausa: mínimo (segundos)")} valor={pausaMin} onChange={setPausaMin} />
+        <CampoDeRitmo id="r-pausa-max" rotulo={t("Pausa: máximo (segundos)")} valor={pausaMax} onChange={setPausaMax} />
         <CampoDeRitmo id="r-dia" rotulo={t("Máximo por dia")} valor={tetoDia} onChange={setTetoDia} />
         <CampoDeRitmo id="r-hora" rotulo={t("Máximo por hora")} valor={tetoHora} onChange={setTetoHora} />
         <div />
         <CampoDeRitmo id="r-inicio" rotulo={t("Enviar só a partir das (hora)")} valor={inicio} onChange={setInicio} />
         <CampoDeRitmo id="r-fim" rotulo={t("Parar de enviar às (hora)")} valor={fim} onChange={setFim} />
       </div>
+      <HorarioPorDia valor={porDia} onChange={setPorDia} />
       <div className="flex items-center gap-3">
         <Button
           size="sm"
@@ -448,10 +466,15 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
           onClick={() =>
             editar.mutate({
               intervalo_segundos: numero(intervalo),
+              intervalo_max_segundos: numero(intervaloMax),
+              pausa_a_cada: numero(pausaACada),
+              pausa_min_segundos: numero(pausaMin),
+              pausa_max_segundos: numero(pausaMax),
               teto_diario: numero(tetoDia),
               teto_horario: numero(tetoHora),
               janela_inicio_hora: numero(inicio),
               janela_fim_hora: numero(fim),
+              janela_por_dia: porDia,
             })
           }
         >
@@ -461,6 +484,70 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
           <span className="text-sm text-success-fg">{t("Ritmo salvo.")}</span>
         )}
       </div>
+    </Card>
+  );
+}
+
+const ROTULO_DO_ARQUIVO = { image: "Foto", video: "Vídeo", audio: "Áudio" } as const;
+
+function ArquivoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
+  const t = useT();
+  const { subir, tirar } = useArquivoDaCampanha(campanha.id);
+  const podeMudar = campanha.status === "draft" || campanha.status === "paused";
+  const midia = campanha.midia ?? null;
+  const ocupado = subir.isPending || tirar.isPending;
+  return (
+    <Card className="space-y-3 p-4" data-testid="arquivo-da-campanha">
+      <h2 className="font-medium">{t("Arquivo junto da mensagem")}</h2>
+      {midia ? (
+        <p className="text-sm">
+          {t(ROTULO_DO_ARQUIVO[midia.tipo])}
+          {midia.nome ? ` · ${midia.nome}` : ""} · {(midia.media_size_bytes / (1024 * 1024)).toFixed(1)} MB
+        </p>
+      ) : (
+        <p className="text-sm text-muted-foreground">{t("Sem arquivo: a campanha manda só o texto.")}</p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        {t(
+          "Foto e vídeo vão com o texto como legenda (até 1024 caracteres). Áudio vai logo depois do texto, como mensagem de voz. Foto até 5 MB; vídeo e áudio até 16 MB.",
+        )}
+      </p>
+      {podeMudar ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Label htmlFor="arquivo-da-campanha" className="sr-only">
+            {t("Escolher arquivo")}
+          </Label>
+          <Input
+            id="arquivo-da-campanha"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,video/mp4,video/3gpp,video/quicktime,audio/*"
+            disabled={ocupado}
+            className="max-w-xs"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) subir.mutate(f);
+              e.target.value = "";
+            }}
+          />
+          {midia && (
+            <Button type="button" variant="outline" size="sm" disabled={ocupado} onClick={() => tirar.mutate()}>
+              {t("Tirar arquivo")}
+            </Button>
+          )}
+          {subir.isPending && <span className="text-sm text-muted-foreground">{t("Enviando arquivo…")}</span>}
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          {t("Para trocar o arquivo, pause a campanha.")}
+        </p>
+      )}
+      {midia && (
+        <p className="text-xs text-muted-foreground">
+          {t(
+            "Atenção: o mesmo arquivo para muita gente pesa mais na régua de bloqueio do WhatsApp do que texto. Use o atraso entre mensagens e a pausa.",
+          )}
+        </p>
+      )}
     </Card>
   );
 }

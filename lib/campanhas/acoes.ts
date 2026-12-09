@@ -45,6 +45,11 @@ export interface CampanhaCarregada {
   janela_fim_hora: number | null;
   teto_diario: number | null;
   teto_horario: number | null;
+  intervalo_max_segundos: number | null;
+  pausa_a_cada: number | null;
+  pausa_min_segundos: number | null;
+  pausa_max_segundos: number | null;
+  janela_por_dia: unknown;
   description: string | null;
 }
 
@@ -54,7 +59,8 @@ export type Desfecho<T = unknown> = ({ ok: true } & T) | Recusa;
 const COLUNAS =
   "id, organization_id, name, status, channel_session_id, message_body, base_legal, lia_ref, " +
   "audience_filter, audience_version, content_version, scheduled_at, description, " +
-  "intervalo_segundos, janela_inicio_hora, janela_fim_hora, teto_diario, teto_horario";
+  "intervalo_segundos, janela_inicio_hora, janela_fim_hora, teto_diario, teto_horario, " +
+  "intervalo_max_segundos, pausa_a_cada, pausa_min_segundos, pausa_max_segundos, janela_por_dia";
 
 export async function carregarCampanha(
   admin: SupabaseClient,
@@ -351,6 +357,11 @@ export async function duplicarAcao(
       janela_fim_hora: c.janela_fim_hora,
       teto_diario: c.teto_diario,
       teto_horario: c.teto_horario,
+      intervalo_max_segundos: c.intervalo_max_segundos,
+      pausa_a_cada: c.pausa_a_cada,
+      pausa_min_segundos: c.pausa_min_segundos,
+      pausa_max_segundos: c.pausa_max_segundos,
+      janela_por_dia: c.janela_por_dia,
       created_by: autorId,
       // Nada de destinatário, resultado, agenda ou carimbo de execução: a cópia
       // é uma INTENÇÃO nova, e herdar números faria a tela mostrar entrega de

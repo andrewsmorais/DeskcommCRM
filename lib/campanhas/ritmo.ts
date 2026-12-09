@@ -21,15 +21,33 @@
  * silêncio, e a mais cara quando erra.
  */
 
-import { horaNoFuso } from "./relogio";
+import { diaDaSemanaNoFuso, horaNoFuso } from "./relogio";
 
 export interface RitmoDaCampanha {
   intervaloSegundos: number | null;
+  /** Teto do sorteio do intervalo (0581). Nulo = intervalo fixo. */
+  intervaloMaxSegundos?: number | null;
+  /** Pausa maior depois de cada N mensagens do dia (0581). Nulo = sem pausa. */
+  pausaACada?: number | null;
+  pausaMinSegundos?: number | null;
+  pausaMaxSegundos?: number | null;
   janelaInicioHora: number | null;
   janelaFimHora: number | null;
+  /**
+   * Horário por dia da semana (0583). Chave "0" (domingo) a "6" (sábado):
+   * `{inicio, fim}` = a janela daquele dia; `null` = não envia naquele dia.
+   * Dia sem chave usa a janela geral acima.
+   */
+  janelaPorDia?: JanelaPorDia | null;
   tetoDiario: number | null;
   tetoHorario: number | null;
 }
+
+export interface JanelaDoDia {
+  inicio: number;
+  fim: number;
+}
+export type JanelaPorDia = Partial<Record<"0" | "1" | "2" | "3" | "4" | "5" | "6", JanelaDoDia | null>>;
 
 export interface EstadoDoEnvio {
   /** Quando a ÚLTIMA mensagem desta campanha saiu. `null` = nenhuma ainda. */
@@ -82,26 +100,80 @@ export function podeMandarAgora(
     };
   }
 
-  if (ritmo.janelaInicioHora !== null && ritmo.janelaFimHora !== null) {
+  const dia = String(diaDaSemanaNoFuso(agora, fuso)) as keyof JanelaPorDia;
+  const doDia = ritmo.janelaPorDia && dia in ritmo.janelaPorDia ? ritmo.janelaPorDia[dia] : undefined;
+  if (doDia === null) {
+    return { pode: false, motivo: "fora_da_janela", detalhe: "A campanha não envia neste dia da semana." };
+  }
+  const inicio = doDia ? doDia.inicio : ritmo.janelaInicioHora;
+  const fim = doDia ? doDia.fim : ritmo.janelaFimHora;
+  if (inicio !== null && fim !== null) {
     const hora = horaNoFuso(agora, fuso);
-    if (hora < ritmo.janelaInicioHora || hora >= ritmo.janelaFimHora) {
+    if (hora < inicio || hora >= fim) {
       return {
         pode: false,
         motivo: "fora_da_janela",
-        detalhe: `Fora do horário da campanha (${ritmo.janelaInicioHora}h-${ritmo.janelaFimHora}h).`,
+        detalhe: `Fora do horário da campanha (${inicio}h-${fim}h).`,
       };
     }
   }
 
-  if (ritmo.intervaloSegundos !== null && estado.ultimoEnvio) {
+  const exigido = esperaExigida(ritmo, estado);
+  if (exigido !== null && estado.ultimoEnvio) {
     const decorrido = (agora.getTime() - estado.ultimoEnvio.getTime()) / 1000;
-    if (decorrido < ritmo.intervaloSegundos) {
-      const faltam = Math.ceil(ritmo.intervaloSegundos - decorrido);
+    if (decorrido < exigido) {
+      const faltam = Math.ceil(exigido - decorrido);
       return { pode: false, motivo: "intervalo", detalhe: `Faltam ${faltam}s para o próximo envio.` };
     }
   }
 
   return { pode: true };
+}
+
+/**
+ * Sorteio ESTÁVEL entre `min` e `max`: a semente é o horário do último envio.
+ * Precisa ser o mesmo número em todo tique até a próxima mensagem sair — um
+ * sorteio novo a cada minuto do cron faria a espera "andar" e quase sempre
+ * cair no menor valor. Muda a cada envio, que é o que importa para o WhatsApp
+ * não ver um ritmo de máquina.
+ */
+export function sorteioEstavel(min: number, max: number, semente: number): number {
+  if (max <= min) return min;
+  let x = Math.floor(Math.abs(semente)) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x45d9f3b) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x45d9f3b) >>> 0;
+  x = (x ^ (x >>> 16)) >>> 0;
+  return min + (x % (max - min + 1));
+}
+
+/**
+ * Quantos segundos a próxima mensagem espera depois da anterior (0581):
+ *   - o intervalo, sorteado entre `intervaloSegundos` e `intervaloMaxSegundos`;
+ *   - e, quando as mensagens do dia fecham um bloco de `pausaACada`, a pausa
+ *     maior, sorteada entre o mínimo e o máximo dela — vale a maior das duas.
+ * Nulo quando a campanha não tem intervalo nem pausa (decide o número).
+ */
+export function esperaExigida(ritmo: RitmoDaCampanha, estado: EstadoDoEnvio): number | null {
+  const semente = estado.ultimoEnvio ? Math.floor(estado.ultimoEnvio.getTime() / 1000) : 0;
+  let exigido: number | null = null;
+  if (ritmo.intervaloSegundos !== null) {
+    exigido = sorteioEstavel(
+      ritmo.intervaloSegundos,
+      ritmo.intervaloMaxSegundos ?? ritmo.intervaloSegundos,
+      semente,
+    );
+  }
+  const { pausaACada, pausaMinSegundos, pausaMaxSegundos } = ritmo;
+  if (
+    pausaACada &&
+    pausaMinSegundos &&
+    estado.enviadasHoje > 0 &&
+    estado.enviadasHoje % pausaACada === 0
+  ) {
+    const pausa = sorteioEstavel(pausaMinSegundos, pausaMaxSegundos ?? pausaMinSegundos, semente + 1);
+    exigido = Math.max(exigido ?? 0, pausa);
+  }
+  return exigido;
 }
 
 /**

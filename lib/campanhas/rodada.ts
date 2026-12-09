@@ -51,9 +51,10 @@ import { motivoParaExcluir, recusouMarketing } from "./elegibilidade";
 import { hashDoEndereco } from "./exclusoes";
 import { renderizar } from "./renderizador";
 import { escolherNumero, poolDaCampanha, type NumeroDisponivel } from "./rodizio";
-import { podeMandarAgora, proximaTentativa, type RitmoDaCampanha } from "./ritmo";
+import { podeMandarAgora, proximaTentativa, type JanelaPorDia, type RitmoDaCampanha } from "./ritmo";
 import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { TEXTO_DA_EXCLUSAO } from "./tipos";
+import { assinarMidia, lerMidia, planoDeEnvio } from "./midia";
 
 export interface ResultadoDaRodada {
   /** Mensagens que saíram de fato. */
@@ -91,11 +92,19 @@ interface CampanhaRow {
   janela_fim_hora: number | null;
   teto_diario: number | null;
   teto_horario: number | null;
+  intervalo_max_segundos: number | null;
+  pausa_a_cada: number | null;
+  pausa_min_segundos: number | null;
+  pausa_max_segundos: number | null;
+  janela_por_dia: JanelaPorDia | null;
+  /** O arquivo que vai junto (0582). Nulo = só texto. */
+  midia: unknown;
 }
 
 const COLUNAS_DA_CAMPANHA =
   "id, organization_id, channel_session_id, name, message_body, content_version, " +
-  "intervalo_segundos, janela_inicio_hora, janela_fim_hora, teto_diario, teto_horario";
+  "intervalo_segundos, janela_inicio_hora, janela_fim_hora, teto_diario, teto_horario, " +
+  "intervalo_max_segundos, pausa_a_cada, pausa_min_segundos, pausa_max_segundos, midia, janela_por_dia";
 
 export async function rodarUmaRodadaDeCampanha(
   admin: SupabaseClient,
@@ -343,6 +352,11 @@ async function rodarUmaCampanha(
     janelaFimHora: campanha.janela_fim_hora,
     tetoDiario: campanha.teto_diario,
     tetoHorario: campanha.teto_horario,
+    intervaloMaxSegundos: campanha.intervalo_max_segundos,
+    pausaACada: campanha.pausa_a_cada,
+    pausaMinSegundos: campanha.pausa_min_segundos,
+    pausaMaxSegundos: campanha.pausa_max_segundos,
+    janelaPorDia: campanha.janela_por_dia,
   };
   const numeros = await numerosDaCampanha(admin, campanha);
   // O fuso da janela da campanha é o do número PRINCIPAL: ela é uma decisão da
@@ -467,29 +481,67 @@ async function rodarUmaCampanha(
       .update({ conversation_id: boundary.conversation_id, channel_session_id: sessionEscolhida })
       .eq("id", alvo.id);
 
-    const mensagem = await sendMessageHandler(
-      admin,
-      {
+    // ─── As bolhas ───
+    // Sem arquivo: uma bolha de texto (como sempre foi). Foto e vídeo: uma bolha,
+    // com o texto como legenda. Áudio: o texto primeiro e o áudio logo depois —
+    // nota de voz não leva legenda. A bolha que o destinatário ACOMPANHA (ack,
+    // `message_id`) é a última: é ela que diz se o conteúdo chegou.
+    const midia = lerMidia(campanha.midia);
+    const bolhas = planoDeEnvio(midia, corpo);
+    let urlDaMidia: string | null = null;
+    if (midia) {
+      urlDaMidia = await assinarMidia(admin, midia);
+      if (!urlDaMidia) {
+        await pausarPorArquivoAusente(admin, campanha, alvo.id);
+        return { enviadas: 0, pulados: 0, concluidas: 0, detalhe: "midia_indisponivel" };
+      }
+    }
+
+    const ctxDoEnvio = (internalMessageId: string, sufixo: string) =>
+      ({
         organization_id: campanha.organization_id,
         serviceBoundary: boundary,
         proactiveContext: { organizationId: campanha.organization_id, contactId: alvo.contact_id },
         actor: { type: "webhook_source", id: `campaign:${campanha.id}` },
-        requestId: `campaign:${campanha.id}:${alvo.id}`,
-        internalMessageId: messageId,
-      } as Parameters<typeof sendMessageHandler>[1],
-      {
-        conversation_id: boundary.conversation_id,
-        type: "text",
-        body: corpo,
-        metadata: {
-          source: "campaign",
-          campaign_id: campanha.id,
-          campaign_recipient_id: alvo.id,
-          campaign_content_version: campanha.content_version,
-          idempotency_key: `campaign:${alvo.id}`,
-        },
-      } as Parameters<typeof sendMessageHandler>[2],
-    );
+        requestId: `campaign:${campanha.id}:${alvo.id}${sufixo}`,
+        internalMessageId,
+      }) as Parameters<typeof sendMessageHandler>[1];
+    const metadata = (sufixo: string) => ({
+      source: "campaign",
+      campaign_id: campanha.id,
+      campaign_recipient_id: alvo.id,
+      campaign_content_version: campanha.content_version,
+      idempotency_key: `campaign:${alvo.id}${sufixo}`,
+    });
+
+    let mensagem: unknown = null;
+    for (let i = 0; i < bolhas.length; i++) {
+      const bolha = bolhas[i]!;
+      const ultima = i === bolhas.length - 1;
+      // A última bolha usa o id e a chave de SEMPRE: uma campanha só de texto
+      // continua idêntica ao que era antes do arquivo existir.
+      const sufixo = ultima ? "" : `:${i}`;
+      const id = ultima ? messageId : randomUUID();
+      const entrada =
+        bolha.tipo === "text"
+          ? { conversation_id: boundary.conversation_id, type: "text", body: bolha.corpo, metadata: metadata(sufixo) }
+          : {
+              conversation_id: boundary.conversation_id,
+              type: bolha.tipo,
+              media_url: urlDaMidia!,
+              media_mime: midia!.media_mime,
+              media_size_bytes: midia!.media_size_bytes,
+              ...(bolha.legenda ? { body: bolha.legenda } : {}),
+              metadata: metadata(sufixo),
+            };
+      mensagem = await sendMessageHandler(
+        admin,
+        ctxDoEnvio(id, sufixo),
+        entrada as Parameters<typeof sendMessageHandler>[2],
+      );
+      // Texto que não saiu: o áudio não vai sozinho, sem a apresentação.
+      if ((mensagem as { status?: string }).status === "failed") break;
+    }
     await recordSend(pool, campanha.organization_id, sessionEscolhida, agora);
 
     // O desfecho vem do ESTADO da mensagem, nunca da ausência de exceção — o
@@ -523,6 +575,40 @@ async function rodarUmaCampanha(
   } catch (err) {
     logger.warn("[campanha] envio falhou", { campanha: campanha.id, destinatario: alvo.id });
     return { enviadas: 0, pulados: 0, concluidas: 0, detalhe: await registrarExcecaoDoEnvio(admin, alvo.id, err) };
+  }
+}
+
+/**
+ * O arquivo da campanha sumiu do Storage (apagado à mão, bucket trocado). Mandar
+ * só o texto seria mandar outra campanha; insistir a cada tique seria girar em
+ * falso. O destinatário volta para a fila, intacto, e a campanha PAUSA com o
+ * motivo na tela ("Último problema"), esperando alguém trocar o arquivo.
+ */
+async function pausarPorArquivoAusente(
+  admin: SupabaseClient,
+  campanha: CampanhaRow,
+  destinatarioId: string,
+): Promise<void> {
+  await admin
+    .from("campaign_recipients")
+    .update({ status: "pending", sending_at: null })
+    .eq("id", destinatarioId)
+    .eq("status", "sending");
+  const { data } = await admin
+    .from("campaigns")
+    .update({ status: "paused", failure_code: "midia_indisponivel" })
+    .eq("organization_id", campanha.organization_id)
+    .eq("id", campanha.id)
+    .eq("status", "running")
+    .select("id");
+  if (data?.length) {
+    void audit({
+      action: "campaign.paused",
+      organizationId: campanha.organization_id,
+      resourceType: "campaign",
+      resourceId: campanha.id,
+      metadata: { reason: "midia_indisponivel" },
+    });
   }
 }
 

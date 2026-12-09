@@ -186,6 +186,9 @@ const SITES: { arquivo: string; fronteira: string; papel?: "gerador" | "validado
   // A mídia da resposta rápida (migration 0521): `<org>/templates/<template>/<uuid>.<ext>`,
   // três uuids e um segmento fixo — a mesma forma do chatbot, abaixo do teto da chave.
   { arquivo: "app/api/v1/message-templates/[id]/midias/route.ts", fronteira: "storage.chave-de-objeto" },
+  // O arquivo da campanha (migration 0582): `<org>/campanhas/<campanha>/<uuid>.<ext>`,
+  // três uuids e um segmento fixo — a mesma forma da resposta rápida.
+  { arquivo: "app/api/v1/campaigns/[id]/midia/route.ts", fronteira: "storage.chave-de-objeto" },
   // Chave de idempotência: os geradores (manda UUID) e os validadores (exige UUID).
   { arquivo: "app/onboarding/connect-whatsapp/_client.tsx", fronteira: "api.idempotency-key", papel: "gerador" },
   { arquivo: "components/extensions/ExtensionsManager.tsx", fronteira: "api.idempotency-key", papel: "gerador" },
