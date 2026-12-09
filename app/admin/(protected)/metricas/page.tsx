@@ -26,6 +26,7 @@ import {
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { loadAuthUser } from "@/lib/auth/server";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { tagDeIdioma } from "@/lib/i18n/datas";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { formatCentsBRL, formatCentsUSD } from "@/lib/money";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -148,7 +149,7 @@ export default async function MetricasPage({
         ))}
       </nav>
 
-      {aba === "clientes" ? await AbaClientes(sp, incluirTeste, t) : null}
+      {aba === "clientes" ? await AbaClientes(sp, incluirTeste, t, tagDeIdioma(idioma)) : null}
       {aba === "receita" ? await AbaReceita(incluirTeste, t) : null}
       {aba === "aquisicao" ? await AbaAquisicao(incluirTeste, t) : null}
       {aba === "ia" ? await AbaIA(t) : null}
@@ -187,12 +188,13 @@ function linkDoWhatsapp(telefone: string | null): string | null {
   return `https://wa.me/${d.length <= 11 ? `55${d}` : d}`;
 }
 
-const dataCurta = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("pt-BR") : "—");
+const dataCurta = (iso: string | null, tag: string) => (iso ? new Date(iso).toLocaleDateString(tag) : "—");
 
 async function AbaClientes(
   sp: { dias?: string; plano?: string; situacao?: string },
   incluirTeste: boolean,
   t: Traduz,
+  tagDaData: string,
 ) {
   const diasPedidos = Number(sp.dias);
   const dias = PERIODOS.some((p) => p.dias === diasPedidos) ? diasPedidos : 30;
@@ -411,8 +413,8 @@ async function AbaClientes(
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{formatCentsBRL(Number(c.mensal_cents))}</TableCell>
-                      <TableCell className="tabular-nums">{dataCurta(c.entrou_em)}</TableCell>
-                      <TableCell className="tabular-nums">{dataCurta(c.reembolsado_em ?? c.cancelou_em)}</TableCell>
+                      <TableCell className="tabular-nums">{dataCurta(c.entrou_em, tagDaData)}</TableCell>
+                      <TableCell className="tabular-nums">{dataCurta(c.reembolsado_em ?? c.cancelou_em, tagDaData)}</TableCell>
                       <TableCell className="text-right tabular-nums">{formatCentsUSD(Number(c.ia_usd_cents))}</TableCell>
                     </TableRow>
                   );
