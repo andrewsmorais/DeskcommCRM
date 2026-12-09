@@ -30,6 +30,7 @@ interface Resumo {
 /** Só as fronteiras externas são dubladas; multipart, CSV e schemas são reais. */
 function banco(opcoes: {
   existentes?: Array<{
+    id?: string;
     phone_number?: string;
     email_normalized?: string;
     organization_id?: string;
@@ -94,8 +95,9 @@ function banco(opcoes: {
   return { tentativas, rpc };
 }
 
-async function importar(linhas: string[]): Promise<Resumo> {
+async function importar(linhas: string[], grupo?: string): Promise<Resumo> {
   const form = new FormData();
+  if (grupo) form.set("grupo", grupo);
   form.set("file", new File(
     [["nome,telefone,email", ...linhas].join("\n")],
     "contatos.csv",
@@ -397,3 +399,27 @@ describe("POST /api/v1/contacts/import — arquivo .vcf do celular", () => {
   });
 });
 
+describe("POST /api/v1/contacts/import — planilha para um grupo (0580)", () => {
+  it("contato novo nasce no grupo e quem já existia entra nele", async () => {
+    const db = banco({ existentes: [{ id: "ja-existia", phone_number: PHONE }] });
+    db.rpc.mockImplementation(async (fn: string) =>
+      fn === "fn_adicionar_ao_grupo" ? { data: 1, error: null } : { error: null },
+    );
+    const resumo = await importar([`Ana,${PHONE},`, "Bia,+5521988887777,"], "clinicas");
+
+    expect(resumo).toMatchObject({ imported: 1, skipped_duplicates: 1, adicionados_ao_grupo: 1 });
+    expect(db.tentativas[0]).toMatchObject({ tags: ["clinicas"] });
+    expect(db.rpc).toHaveBeenCalledWith("fn_adicionar_ao_grupo", {
+      p_org: ORG,
+      p_contatos: ["ja-existia"],
+      p_nome: "clinicas",
+    });
+  });
+
+  it("sem grupo, nada muda: nenhuma chamada ao grupo e o resumo de sempre", async () => {
+    const db = banco({ existentes: [{ id: "ja-existia", phone_number: PHONE }] });
+    const resumo = await importar([`Ana,${PHONE},`]);
+    expect(resumo).toEqual({ total_linhas: 1, imported: 0, skipped_duplicates: 1, errors: [] });
+    expect(db.rpc).not.toHaveBeenCalledWith("fn_adicionar_ao_grupo", expect.anything());
+  });
+});

@@ -313,3 +313,15 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
   `DECISOES-DO-DONO.md`. Teste: `tests/unit/campanhas-so-com-o-extra.test.ts` (16 casos).
 - **Para o dono usar:** painel › Gerenciar organizações › a própria empresa › Plano sob medida
   (sem Asaas, data longe) › marcar o extra › Sistema › ligar "Campanhas e prospecção".
+
+## 09/12 — Grupos de contatos (Opus 5.5 alto)
+
+- Pedido do dono: criar grupos, juntar grupos, excluir grupo e campanha para vários grupos.
+- O grupo é a **etiqueta** do contato: a campanha para vários grupos é o filtro "com alguma
+  etiqueta" que já existia (até 10). Migration **0580**: `fn_grupos_de_contatos`,
+  `fn_juntar_grupos`, `fn_excluir_grupo`, `fn_adicionar_ao_grupo` (SECURITY INVOKER, RLS de quem
+  chama + `organization_id` explícito).
+- Tela `/app/campaigns/grupos` (no hub do CRM, `minRole: manager`, módulo + extra como as
+  campanhas); rota `/api/v1/campaign-groups`; a importação de contatos aceita `grupo` e põe nele
+  também quem já existia; `/app/campaigns/new?grupos=a,b` já nasce com o público.
+- Provas: invariante `grupos-de-contatos.test.ts` (5, install + update), rota (4), importação (2 novos).

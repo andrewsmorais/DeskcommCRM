@@ -1043,6 +1043,9 @@ export const AUDIT_ACTIONS = [
   // as ações que fazem mensagem sair para gente que não pediu, e "quem mandou
   // isso, e quando?" precisa de resposta. Edição de rascunho não audita — não
   // saiu nada dela.
+  // Grupos de contatos (etiquetas) das campanhas — migration 0580.
+  "campaign_group.merged",
+  "campaign_group.deleted",
   "campaign.created",
   "campaign.prepared",
   "campaign.test_sent",
