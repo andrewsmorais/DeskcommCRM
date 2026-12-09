@@ -303,3 +303,13 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
   `tests/checkout*.test.ts` e `tests/cartao.test.ts` da página. Fragmento:
   `.changes/email-confirmado-e-um-cartao-um-teste.md`. **Ainda sem prova pela tela** da tela
   "Confirme seu e-mail" (precisa do e-mail ligado; fazer com a conta de cliente na VPS).
+
+## 09/12 — Excluir chatbot pela tela (Opus 5.5 alto)
+
+- A rota `DELETE /api/v1/chatbot-flows/[id]` existia, mas a lista de chatbots não tinha botão
+  (relato do dono). Agora o cartão tem menu ⋯ › Excluir, com confirmação. Fluxo **ligado** é
+  recusado (409 `state_conflict`) na rota e na tela, porque apagar leva em cascata as sessões em
+  andamento. Teste `tests/unit/chatbot-excluir.test.ts` (sabotagem da guarda reprova).
+- Agentes não precisam disso: o menu ⋯ do cartão já tem **Arquivar** (o agente padrão da
+  organização não pode ser arquivado).
+- Ainda sem prova pela tela num banco fresco: conferir na VPS depois da próxima versão.

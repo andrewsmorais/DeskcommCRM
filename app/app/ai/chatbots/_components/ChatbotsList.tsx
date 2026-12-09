@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, GitBranch, Circle, Star } from "lucide-react";
+import { Plus, GitBranch, Circle, Star, MoreHorizontal, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -21,6 +22,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -62,7 +69,9 @@ export function ChatbotsList({
   const router = useRouter();
   const t = useT();
   const tagDeData = useTagDeIdioma();
-  const [flows] = useState(initial);
+  const [flows, setFlows] = useState(initial);
+  const [paraExcluir, setParaExcluir] = useState<Flow | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
   const [open, setOpen] = useState(false);
   const [nome, setNome] = useState("");
   const [descricao, setDescricao] = useState("");
@@ -86,6 +95,29 @@ export function ChatbotsList({
       }
     } finally {
       setCriando(false);
+    }
+  }
+
+  async function excluirFluxo() {
+    if (!paraExcluir) return;
+    setExcluindo(true);
+    try {
+      const res = await fetch(`/api/v1/chatbot-flows/${paraExcluir.id}`, { method: "DELETE" });
+      if (res.ok) {
+        setFlows((atuais) => atuais.filter((f) => f.id !== paraExcluir.id));
+        toast.success(t("Chatbot excluído."));
+        setParaExcluir(null);
+        router.refresh();
+        return;
+      }
+      const corpo = (await res.json().catch(() => null)) as
+        | { error?: { message?: string } }
+        | null;
+      toast.error(corpo?.error?.message ?? t("Não foi possível excluir o chatbot."));
+    } catch {
+      toast.error(t("Não foi possível excluir o chatbot."));
+    } finally {
+      setExcluindo(false);
     }
   }
 
@@ -178,11 +210,35 @@ export function ChatbotsList({
                     <GitBranch className="w-4 h-4 shrink-0 text-muted-foreground" />
                     <CardTitle className="text-base truncate">{flow.name}</CardTitle>
                   </div>
-                  <span
-                    className={`shrink-0 text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLOR[flow.status]}`}
-                  >
-                    {STATUS_LABEL[flow.status]}
-                  </span>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <span
+                      className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLOR[flow.status]}`}
+                    >
+                      {STATUS_LABEL[flow.status]}
+                    </span>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-7"
+                          aria-label={`${t("Ações do chatbot")} ${flow.name}`}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <MoreHorizontal className="w-4 h-4" aria-hidden />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                        <DropdownMenuItem
+                          className="text-destructive focus:text-destructive"
+                          onSelect={() => setParaExcluir(flow)}
+                        >
+                          <Trash2 className="w-4 h-4 mr-2" aria-hidden />
+                          {t("Excluir")}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                 </div>
                 {flow.description && (
                   <CardDescription className="line-clamp-2 text-xs mt-1">
@@ -238,6 +294,33 @@ export function ChatbotsList({
           ))}
         </div>
       )}
+
+      <Dialog open={paraExcluir !== null} onOpenChange={(aberto) => !aberto && setParaExcluir(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {t("Excluir")} &ldquo;{paraExcluir?.name}&rdquo;?
+            </DialogTitle>
+            <DialogDescription>
+              {paraExcluir?.is_active
+                ? t("Este chatbot está ligado. Desligue-o antes de excluir, para não interromper quem está conversando com ele agora.")
+                : t("O chatbot some da lista junto com o histórico de conversas e as estatísticas dele. Isso não pode ser desfeito.")}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setParaExcluir(null)} disabled={excluindo}>
+              {t("Cancelar")}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={excluirFluxo}
+              disabled={excluindo || Boolean(paraExcluir?.is_active)}
+            >
+              {excluindo ? t("Excluindo…") : t("Excluir de vez")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
