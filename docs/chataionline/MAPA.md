@@ -303,3 +303,18 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
   `tests/checkout*.test.ts` e `tests/cartao.test.ts` da página. Fragmento:
   `.changes/email-confirmado-e-um-cartao-um-teste.md`. **Ainda sem prova pela tela** da tela
   "Confirme seu e-mail" (precisa do e-mail ligado; fazer com a conta de cliente na VPS).
+
+## 09/12 — Métricas de clientes do painel do dono (Opus 5.5 alto)
+
+- Pedido do dono: quantas empresas em teste, pagando, atrasadas, canceladas, reembolsadas, por
+  plano, gasto de IA, e o contato (e-mail, telefone) para remarketing, com filtros.
+- Migration **0578** `fn_admin_metricas_clientes(desde, até, plano, situação)` (só `service_role`).
+  Situação pela régua de `lib/billing.ts`; reembolso = `reembolso.confirmado` no `event_log`
+  (o webhook da página de vendas emite); telefone = `auth.users.raw_user_meta_data.phone` do checkout.
+- Tela: aba **Clientes** (primeira) em `/admin/metricas`; planilha em
+  `GET /api/v1/admin/metricas/clientes` (CSV com BOM e `;`, proteção contra fórmula, auditoria
+  `platform_admin.clientes_exportados` sem os contatos).
+- Provas: `tests/invariants/metricas-de-clientes-do-dono.test.ts` (6 casos, baseline install +
+  update num Postgres 16 local — o Docker Hub é bloqueado nesta máquina, então o `pnpm test:db` rodou
+  com um dublê do `docker` apontando para o Postgres local) e
+  `tests/unit/metricas-clientes-planilha.test.ts` (5 casos). Ainda sem prova pela tela.
