@@ -130,3 +130,39 @@ describe("ritmoCoerente", () => {
     ).not.toBeNull();
   });
 });
+
+describe("horário por dia da semana (0583)", () => {
+  // 18/09/2026 é sexta-feira; 10h em São Paulo.
+  const SEXTA_10H = DEZ_DA_MANHA;
+  const SABADO_10H = new Date("2026-09-19T13:00:00.000Z");
+  const PARADO = { ultimoEnvio: null, enviadasHoje: 0, enviadasNaUltimaHora: 0 };
+
+  it("dia marcado como 'não envia' fica de fora, mesmo dentro da janela geral", () => {
+    const r = podeMandarAgora(
+      { ...BASE, janelaInicioHora: 8, janelaFimHora: 18, janelaPorDia: { "6": null } },
+      PARADO,
+      SABADO_10H,
+      FUSO,
+    );
+    expect(r.pode).toBe(false);
+    if (!r.pode) expect(r.motivo).toBe("fora_da_janela");
+    // A sexta não tem chave: segue a janela geral.
+    expect(
+      podeMandarAgora({ ...BASE, janelaInicioHora: 8, janelaFimHora: 18, janelaPorDia: { "6": null } }, PARADO, SEXTA_10H, FUSO),
+    ).toEqual({ pode: true });
+  });
+
+  it("horário próprio do dia vence o geral", () => {
+    const ritmo = { ...BASE, janelaInicioHora: 8, janelaFimHora: 18, janelaPorDia: { "5": { inicio: 11, fim: 12 } } };
+    expect(podeMandarAgora(ritmo, PARADO, SEXTA_10H, FUSO).pode).toBe(false);
+    const sexta11h = new Date("2026-09-18T14:30:00.000Z");
+    expect(podeMandarAgora(ritmo, PARADO, sexta11h, FUSO)).toEqual({ pode: true });
+  });
+
+  it("o dia é o do FUSO do número, não o do servidor", () => {
+    // 01h UTC de sábado ainda é sexta 22h em São Paulo.
+    const sextaNoiteSP = new Date("2026-09-19T01:00:00.000Z");
+    const ritmo = { ...BASE, janelaPorDia: { "6": null, "5": { inicio: 20, fim: 23 } } };
+    expect(podeMandarAgora(ritmo, PARADO, sextaNoiteSP, FUSO)).toEqual({ pode: true });
+  });
+});

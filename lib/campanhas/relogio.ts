@@ -19,3 +19,12 @@ export function horaNoFuso(instante: Date, fuso: string): number {
   }).formatToParts(instante);
   return Number(partes.find((p) => p.type === "hour")?.value ?? "0");
 }
+
+const DIAS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** O dia da semana no fuso do número: 0 = domingo … 6 = sábado. */
+export function diaDaSemanaNoFuso(instante: Date, fuso: string): number {
+  const curto = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: fuso }).format(instante);
+  const i = DIAS.indexOf(curto);
+  return i < 0 ? instante.getUTCDay() : i;
+}

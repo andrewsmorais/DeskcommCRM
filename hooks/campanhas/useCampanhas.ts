@@ -51,6 +51,8 @@ export interface CampanhaDetalhada extends CampanhaDaLista {
   pausa_a_cada?: number | null;
   pausa_min_segundos?: number | null;
   pausa_max_segundos?: number | null;
+  /** Horário por dia da semana (0583): "0" domingo … "6" sábado; `null` = não envia. */
+  janela_por_dia?: Partial<Record<string, { inicio: number; fim: number } | null>> | null;
   /** O arquivo que vai junto (0582). */
   midia?: {
     tipo: "image" | "video" | "audio";

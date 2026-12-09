@@ -97,3 +97,17 @@ describe("CHECK do arquivo da campanha (0582)", () => {
     expect(await tenta({ midia: JSON.stringify(["x"]) })).toBe("campaigns_midia_check");
   });
 });
+
+describe("CHECK do horário por dia (0583)", () => {
+  it("aceita dias de 0 a 6, com horário ou null", async () => {
+    expect(await tenta({ janela_por_dia: JSON.stringify({ "0": null, "6": { inicio: 8, fim: 12 } }) })).toBeNull();
+    expect(await tenta({ janela_por_dia: JSON.stringify({}) })).toBeNull();
+  });
+
+  it("recusa chave fora de 0–6 e o que não é objeto", async () => {
+    expect(await tenta({ janela_por_dia: JSON.stringify({ "7": null }) })).toBe("campaigns_janela_por_dia_check");
+    expect(await tenta({ janela_por_dia: JSON.stringify({ seg: null }) })).toBe("campaigns_janela_por_dia_check");
+    expect(await tenta({ janela_por_dia: JSON.stringify(["0"]) })).toBe("campaigns_janela_por_dia_check");
+    expect(await tenta({ janela_por_dia: JSON.stringify(5) })).toBe("campaigns_janela_por_dia_check");
+  });
+});

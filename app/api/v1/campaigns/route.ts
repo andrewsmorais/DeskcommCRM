@@ -162,6 +162,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       pausa_a_cada: entrada.pausa_a_cada ?? null,
       pausa_min_segundos: entrada.pausa_min_segundos ?? null,
       pausa_max_segundos: entrada.pausa_max_segundos ?? null,
+      janela_por_dia: entrada.janela_por_dia ?? null,
       pipeline_id: entrada.pipeline_id ?? null,
       stage_id: entrada.stage_id ?? null,
       agent_id: entrada.agent_id ?? null,

@@ -49891,6 +49891,23 @@ begin
   end if;
 end $$;
 
+-- ---- horario da campanha por dia da semana (migration 0583) ----
+
+alter table public.campaigns add column if not exists janela_por_dia jsonb;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'campaigns_janela_por_dia_check') then
+    alter table public.campaigns add constraint campaigns_janela_por_dia_check check (
+      janela_por_dia is null
+      -- `case` e não `and`: `-` sobre um escalar ERRA, e o Postgres não promete
+      -- a ordem de avaliação de um `and`. Sobra chave depois de tirar 0–6 = recusa.
+      or case when jsonb_typeof(janela_por_dia) = 'object'
+              then (janela_por_dia - array['0', '1', '2', '3', '4', '5', '6']) = '{}'::jsonb
+              else false end);
+  end if;
+end $$;
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ DE PROPÓSITO, NENHUMA FUNÇÃO É CRIADA DEPOIS DESTE BLOCO. Apêndice que cria

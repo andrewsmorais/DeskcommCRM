@@ -31,7 +31,7 @@ const COLUNAS =
   "audience_filter, audience_version, content_version, snapshot_total, snapshot_eligible, " +
   "snapshot_excluded, scheduled_at, prepared_at, started_at, paused_at, completed_at, " +
   "cancelled_at, failure_code, intervalo_segundos, janela_inicio_hora, janela_fim_hora, " +
-  "intervalo_max_segundos, pausa_a_cada, pausa_min_segundos, pausa_max_segundos, " +
+  "intervalo_max_segundos, pausa_a_cada, pausa_min_segundos, pausa_max_segundos, janela_por_dia, " +
   "teto_diario, teto_horario, pipeline_id, stage_id, agent_id, created_at, created_by, midia";
 
 export async function GET(
@@ -116,6 +116,7 @@ export async function PATCH(
     "pausa_a_cada",
     "pausa_min_segundos",
     "pausa_max_segundos",
+    "janela_por_dia",
   ] as const;
   const mexeEmConteudo = Object.entries(entrada).some(
     ([campo, valor]) =>
@@ -195,6 +196,7 @@ export async function PATCH(
     "pausa_a_cada",
     "pausa_min_segundos",
     "pausa_max_segundos",
+    "janela_por_dia",
     "channel_session_id",
     "pipeline_id",
     "stage_id",

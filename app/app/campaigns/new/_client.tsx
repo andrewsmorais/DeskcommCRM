@@ -18,6 +18,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
+import { HorarioPorDia, type JanelaPorDiaValor } from "@/components/campanhas/HorarioPorDia";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -56,6 +57,7 @@ export function NovaCampanha() {
   const [pausaMax, setPausaMax] = useState("");
   const [janelaInicio, setJanelaInicio] = useState("");
   const [janelaFim, setJanelaFim] = useState("");
+  const [janelaPorDia, setJanelaPorDia] = useState<JanelaPorDiaValor | null>(null);
   const [tetoDiario, setTetoDiario] = useState("");
   const [tetoHorario, setTetoHorario] = useState("");
   const [extras, setExtras] = useState<string[]>([]);
@@ -111,6 +113,7 @@ export function NovaCampanha() {
       pausa_max_segundos: pausaMax ? Number(pausaMax) : null,
       janela_inicio_hora: janelaInicio ? Number(janelaInicio) : null,
       janela_fim_hora: janelaFim ? Number(janelaFim) : null,
+      janela_por_dia: janelaPorDia,
       teto_diario: tetoDiario ? Number(tetoDiario) : null,
       teto_horario: tetoHorario ? Number(tetoHorario) : null,
       channel_session_ids: extras,
@@ -558,6 +561,7 @@ export function NovaCampanha() {
             />
           </div>
         </div>
+        <HorarioPorDia valor={janelaPorDia} onChange={setJanelaPorDia} />
       </Card>
 
       <div className="flex items-center justify-end gap-2">

@@ -18,6 +18,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { EstadoDaCampanha } from "@/components/campanhas/EstadoDaCampanha";
+import { HorarioPorDia, type JanelaPorDiaValor } from "@/components/campanhas/HorarioPorDia";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -429,6 +430,7 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
   const [tetoHora, setTetoHora] = useState(texto(campanha.teto_horario));
   const [inicio, setInicio] = useState(texto(campanha.janela_inicio_hora));
   const [fim, setFim] = useState(texto(campanha.janela_fim_hora));
+  const [porDia, setPorDia] = useState<JanelaPorDiaValor | null>(campanha.janela_por_dia ?? null);
 
   const encerrada = campanha.status === "completed" || campanha.status === "cancelled";
   if (encerrada) return null;
@@ -456,6 +458,7 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
         <CampoDeRitmo id="r-inicio" rotulo={t("Enviar só a partir das (hora)")} valor={inicio} onChange={setInicio} />
         <CampoDeRitmo id="r-fim" rotulo={t("Parar de enviar às (hora)")} valor={fim} onChange={setFim} />
       </div>
+      <HorarioPorDia valor={porDia} onChange={setPorDia} />
       <div className="flex items-center gap-3">
         <Button
           size="sm"
@@ -471,6 +474,7 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
               teto_horario: numero(tetoHora),
               janela_inicio_hora: numero(inicio),
               janela_fim_hora: numero(fim),
+              janela_por_dia: porDia,
             })
           }
         >

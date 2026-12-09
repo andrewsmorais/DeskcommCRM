@@ -21,7 +21,7 @@
  * silêncio, e a mais cara quando erra.
  */
 
-import { horaNoFuso } from "./relogio";
+import { diaDaSemanaNoFuso, horaNoFuso } from "./relogio";
 
 export interface RitmoDaCampanha {
   intervaloSegundos: number | null;
@@ -33,9 +33,21 @@ export interface RitmoDaCampanha {
   pausaMaxSegundos?: number | null;
   janelaInicioHora: number | null;
   janelaFimHora: number | null;
+  /**
+   * Horário por dia da semana (0583). Chave "0" (domingo) a "6" (sábado):
+   * `{inicio, fim}` = a janela daquele dia; `null` = não envia naquele dia.
+   * Dia sem chave usa a janela geral acima.
+   */
+  janelaPorDia?: JanelaPorDia | null;
   tetoDiario: number | null;
   tetoHorario: number | null;
 }
+
+export interface JanelaDoDia {
+  inicio: number;
+  fim: number;
+}
+export type JanelaPorDia = Partial<Record<"0" | "1" | "2" | "3" | "4" | "5" | "6", JanelaDoDia | null>>;
 
 export interface EstadoDoEnvio {
   /** Quando a ÚLTIMA mensagem desta campanha saiu. `null` = nenhuma ainda. */
@@ -88,13 +100,20 @@ export function podeMandarAgora(
     };
   }
 
-  if (ritmo.janelaInicioHora !== null && ritmo.janelaFimHora !== null) {
+  const dia = String(diaDaSemanaNoFuso(agora, fuso)) as keyof JanelaPorDia;
+  const doDia = ritmo.janelaPorDia && dia in ritmo.janelaPorDia ? ritmo.janelaPorDia[dia] : undefined;
+  if (doDia === null) {
+    return { pode: false, motivo: "fora_da_janela", detalhe: "A campanha não envia neste dia da semana." };
+  }
+  const inicio = doDia ? doDia.inicio : ritmo.janelaInicioHora;
+  const fim = doDia ? doDia.fim : ritmo.janelaFimHora;
+  if (inicio !== null && fim !== null) {
     const hora = horaNoFuso(agora, fuso);
-    if (hora < ritmo.janelaInicioHora || hora >= ritmo.janelaFimHora) {
+    if (hora < inicio || hora >= fim) {
       return {
         pode: false,
         motivo: "fora_da_janela",
-        detalhe: `Fora do horário da campanha (${ritmo.janelaInicioHora}h-${ritmo.janelaFimHora}h).`,
+        detalhe: `Fora do horário da campanha (${inicio}h-${fim}h).`,
       };
     }
   }

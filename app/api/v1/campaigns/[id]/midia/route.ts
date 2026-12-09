@@ -21,6 +21,7 @@ import type { NextRequest } from "next/server";
 import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
+import { exigirExtra } from "@/lib/billing/extras";
 import { carregarCampanha } from "@/lib/campanhas/acoes";
 import {
   BUCKET_DA_MIDIA,
@@ -49,12 +50,10 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-async function preparar(req: NextRequest, params: RouteParams["params"]) {
-  const requestId = randomUUID();
-  const desligado = await seDisparoEmMassaDesligado(requestId);
-  if (desligado) return { ok: false as const, response: desligado };
-  const authz = await requireRole("manager", { requestId, resource: "campaigns" });
-  if (!authz.ok) return { ok: false as const, response: authz.response };
+type Autorizado = Extract<Awaited<ReturnType<typeof requireRole>>, { ok: true }>;
+
+/** Depois da autenticação e do extra: a campanha, e se ela aceita mudar o arquivo. */
+async function carregar(authz: Autorizado, requestId: string, params: RouteParams["params"]) {
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const { id } = await params;
   const admin = createAdminClient();
@@ -84,7 +83,7 @@ async function preparar(req: NextRequest, params: RouteParams["params"]) {
       ),
     };
   }
-  return { ok: true as const, requestId, authz, t, id, admin, atual };
+  return { ok: true as const, t, id, admin, atual };
 }
 
 /** Apaga o arquivo antigo DEPOIS de a linha apontar para o novo (ou para nada). */
@@ -103,9 +102,17 @@ async function apagarAntigo(
 export async function POST(req: NextRequest, { params }: RouteParams): Promise<Response> {
   const negado = await requireSupportWrite();
   if (negado) return negado;
-  const p = await preparar(req, params);
+  const requestId = randomUUID();
+  const desligado = await seDisparoEmMassaDesligado(requestId);
+  if (desligado) return desligado;
+  const authz = await requireRole("manager", { requestId, resource: "campaigns" });
+  if (!authz.ok) return authz.response;
+  // Campanhas só na empresa com o extra (o mesmo da prospecção).
+  const semOExtra = await exigirExtra(authz.org.orgId, "prospeccao", { requestId });
+  if (semOExtra) return semOExtra;
+  const p = await carregar(authz, requestId, params);
   if (!p.ok) return p.response;
-  const { requestId, authz, t, id, admin, atual } = p;
+  const { t, id, admin, atual } = p;
 
   const corpo = await lerCorpoComTeto(req, MAIOR_TETO + 1_048_576, {
     requestId,
@@ -178,12 +185,20 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   return ok({ midia: nova }, { requestId });
 }
 
-export async function DELETE(req: NextRequest, { params }: RouteParams): Promise<Response> {
+export async function DELETE(_req: NextRequest, { params }: RouteParams): Promise<Response> {
   const negado = await requireSupportWrite();
   if (negado) return negado;
-  const p = await preparar(req, params);
+  const requestId = randomUUID();
+  const desligado = await seDisparoEmMassaDesligado(requestId);
+  if (desligado) return desligado;
+  const authz = await requireRole("manager", { requestId, resource: "campaigns" });
+  if (!authz.ok) return authz.response;
+  // Campanhas só na empresa com o extra (o mesmo da prospecção).
+  const semOExtra = await exigirExtra(authz.org.orgId, "prospeccao", { requestId });
+  if (semOExtra) return semOExtra;
+  const p = await carregar(authz, requestId, params);
   if (!p.ok) return p.response;
-  const { requestId, authz, t, id, admin, atual } = p;
+  const { t, id, admin, atual } = p;
 
   const { data: gravada } = await admin
     .from("campaigns")

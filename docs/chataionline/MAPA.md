@@ -325,3 +325,8 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
   assinada a cada envio (mesmo caminho da mídia da prospecção). Arquivo sumido → campanha pausa
   com `failure_code = midia_indisponivel`. Tela: bloco "Arquivo junto da mensagem" na página da
   campanha. Testes: `lib/campanhas/midia.test.ts`, `lib/campanhas/arquivo-na-rodada.test.ts`.
+- **Horário por dia da semana** (migration **0583**, `campaigns.janela_por_dia jsonb`, chave "0"
+  domingo … "6" sábado; `{inicio, fim}` ou `null` = não envia; sem chave = janela geral). Regra em
+  `podeMandarAgora` (`lib/campanhas/ritmo.ts`), dia calculado no fuso do número
+  (`diaDaSemanaNoFuso`). Tela: `components/campanhas/HorarioPorDia.tsx`, nas telas de criar e de
+  editar o ritmo (muda até com a campanha rodando, como o resto do ritmo).

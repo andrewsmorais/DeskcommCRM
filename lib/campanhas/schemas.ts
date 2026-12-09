@@ -27,6 +27,17 @@ export const ritmoSchema = z.object({
   pausa_a_cada: z.number().int().min(1).max(1000).nullable().optional(),
   pausa_min_segundos: z.number().int().min(1).max(86_400).nullable().optional(),
   pausa_max_segundos: z.number().int().min(1).max(86_400).nullable().optional(),
+  /** Horário por dia da semana (0583): "0" domingo … "6" sábado; `null` = não envia. */
+  janela_por_dia: z
+    .partialRecord(
+      z.enum(["0", "1", "2", "3", "4", "5", "6"]),
+      z
+        .object({ inicio: z.number().int().min(0).max(23), fim: z.number().int().min(1).max(24) })
+        .refine((j) => j.fim > j.inicio, { message: "O horário do dia precisa terminar depois de começar." })
+        .nullable(),
+    )
+    .nullable()
+    .optional(),
 });
 
 /** As mesmas regras do CHECK da 0581, para a recusa chegar em português e não como 23514. */

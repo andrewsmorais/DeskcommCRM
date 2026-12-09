@@ -50,7 +50,7 @@ import { motivoParaExcluir, recusouMarketing } from "./elegibilidade";
 import { hashDoEndereco } from "./exclusoes";
 import { renderizar } from "./renderizador";
 import { escolherNumero, poolDaCampanha, type NumeroDisponivel } from "./rodizio";
-import { podeMandarAgora, proximaTentativa, type RitmoDaCampanha } from "./ritmo";
+import { podeMandarAgora, proximaTentativa, type JanelaPorDia, type RitmoDaCampanha } from "./ritmo";
 import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { TEXTO_DA_EXCLUSAO } from "./tipos";
 import { assinarMidia, lerMidia, planoDeEnvio } from "./midia";
@@ -95,6 +95,7 @@ interface CampanhaRow {
   pausa_a_cada: number | null;
   pausa_min_segundos: number | null;
   pausa_max_segundos: number | null;
+  janela_por_dia: JanelaPorDia | null;
   /** O arquivo que vai junto (0582). Nulo = só texto. */
   midia: unknown;
 }
@@ -102,7 +103,7 @@ interface CampanhaRow {
 const COLUNAS_DA_CAMPANHA =
   "id, organization_id, channel_session_id, name, message_body, content_version, " +
   "intervalo_segundos, janela_inicio_hora, janela_fim_hora, teto_diario, teto_horario, " +
-  "intervalo_max_segundos, pausa_a_cada, pausa_min_segundos, pausa_max_segundos, midia";
+  "intervalo_max_segundos, pausa_a_cada, pausa_min_segundos, pausa_max_segundos, midia, janela_por_dia";
 
 export async function rodarUmaRodadaDeCampanha(
   admin: SupabaseClient,
@@ -341,6 +342,7 @@ async function rodarUmaCampanha(
     pausaACada: campanha.pausa_a_cada,
     pausaMinSegundos: campanha.pausa_min_segundos,
     pausaMaxSegundos: campanha.pausa_max_segundos,
+    janelaPorDia: campanha.janela_por_dia,
   };
   const numeros = await numerosDaCampanha(admin, campanha);
   // O fuso da janela da campanha é o do número PRINCIPAL: ela é uma decisão da
