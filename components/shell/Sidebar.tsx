@@ -136,7 +136,7 @@ export function SidebarContent({
     <div className="flow-sidebar flex min-h-0 flex-1 flex-col">
       <div
         className={cn(
-          "flow-sidebar-brand flex h-16 shrink-0 items-center border-b border-border/70 px-4",
+          "flow-sidebar-brand flex h-16 shrink-0 items-center px-4",
           collapsed ? "justify-center" : "justify-start",
         )}
       >
@@ -256,7 +256,7 @@ export function SidebarContent({
                     type="button"
                     onClick={() => toggleGrupo(group.id)}
                     aria-expanded={aberto}
-                    className="flow-nav-group flex w-full items-center justify-between rounded-lg px-3 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase text-text-subtle transition-colors hover:bg-surface-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+                    className="flow-nav-group flex w-full items-center justify-between rounded-full px-3 py-0.5 text-xs font-medium text-text-subtle transition-colors hover:bg-surface-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
                   >
                     {t(group.label)}
                     <CaretDown
@@ -328,7 +328,7 @@ export function SidebarContent({
           );
         })}
       </nav>
-      <div className="flow-sidebar-footer shrink-0 border-t border-border/70 p-2">
+      <div className="flow-sidebar-footer shrink-0 p-2">
         {rodape && (
           <Link
             href={rodape.href}
@@ -392,7 +392,11 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
         //
         // `shrink-0` porque item de flex encolhe por padrão, e uma barra de 60
         // espremida para caber é o mesmo defeito por outro caminho.
-        "flow-sidebar sticky top-0 z-30 flex h-svh shrink-0 flex-col border-r border-border/70 transition-[width] duration-200 motion-reduce:transition-none",
+        // Design de 09/12/2026: a barra é um PAINEL branco solto sobre o fundo,
+        // com cantos de 28px, como a coluna de ícones da referência. A margem
+        // vem de fora (`AppShell`), então a altura continua sendo a da tela
+        // inteira e a conta de "o menu cabe em 900px" não perde nada.
+        "flow-sidebar sticky top-0 z-30 flex h-svh shrink-0 flex-col overflow-hidden rounded-r-[28px] transition-[width] duration-200 motion-reduce:transition-none",
         collapsed ? "w-16" : "w-60",
       )}
     >

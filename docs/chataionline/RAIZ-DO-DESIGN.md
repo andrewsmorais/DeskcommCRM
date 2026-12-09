@@ -4,7 +4,9 @@
 > logo deixa igual aos outros. Para ficar diferente, a mudança é em camadas. Esta é a lista, da
 > mais profunda para a mais rasa. Hoje o visual é o "tema violeta" de 20/10/2026
 > (`docs/design/tema-violeta.md`, referência `docs/design/flowdash-reference.json`).
-> O redesign novo está ADIADO por decisão do dono (02/12).
+> **Design novo aplicado em 09/12/2026** (decisão do dono): a referência é o painel "Finexy" que ele
+> mandou em foto, com o laranja trocado pelo roxo `#432dd7`, nos temas claro e escuro. Prévia aprovada no
+> canvas "Design novo do CRM". O que mudou, camada por camada, está na tabela abaixo (coluna "Hoje").
 
 | Camada | Onde fica | O que muda |
 |---|---|---|
@@ -22,3 +24,15 @@ a régua do produto por `lib/branding/regua-do-produto.ts` (gerada do CSS): mude
 testes, regenere a régua.
 
 Regras da casa de design: `docs/design-system/README.md` (a doc vence o código em conflito).
+
+## Design de 09/12/2026 — o que mudou em cada camada
+
+| Camada | Hoje |
+|---|---|
+| 1. Tokens | fundo `#f2f2f2`, cartão branco, bloco interno `#f5f5f5`, texto `#1a1a1a`, cinza `#6b6b6b`; rampa roxa com o 600 em `#432dd7`; **tinta** (`--color-ink`) preta no claro e quase branca no escuro; escuro em `#111114`/`#1a1a1f`/`#232329`. |
+| 3. Fonte | Inter (`app/fonts/inter-100-900-latin.woff2`, `--font-inter`). |
+| 4. Peças | botão principal = tinta em pílula; `secondary` = pílula cinza; cartão com cantos de 22px e sem borda; campo com 12px. |
+| 5. Moldura | barra de cima com pílulas soltas: empresa, **seções do menu** (`components/shell/SecoesDoTopo.tsx`, os mesmos grupos da barra lateral) e ações; barra lateral como painel branco com cantos arredondados e item ativo em pílula preta. |
+
+Nenhuma tela entrou nem saiu: a barra lateral continua com todos os grupos e telas, e as pílulas do topo
+são atalhos para os mesmos grupos (o de Configurações fica só no rodapé da barra lateral).

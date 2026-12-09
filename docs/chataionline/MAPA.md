@@ -397,3 +397,18 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
   campanhas); rota `/api/v1/campaign-groups`; a importação de contatos aceita `grupo` e põe nele
   também quem já existia; `/app/campaigns/new?grupos=a,b` já nasce com o público.
 - Provas: invariante `grupos-de-contatos.test.ts` (5, install + update), rota (4), importação (2 novos).
+
+## 09/12 — Design novo (Opus 5.5 alto)
+
+- Referência: foto do painel "Finexy" mandada pelo dono, com o laranja trocado por `#432dd7`, mais tema
+  escuro. Prévia aprovada no canvas "Design novo do CRM". Regra do dono: **só visual**, nenhuma função
+  entra ou sai; a tela "Início" de cartões da prévia **não** foi feita.
+- Mudanças: tokens em `app/globals.css` (fundo `#f2f2f2`, rampa roxa, `--color-ink` para botão e pílula
+  ativa), fonte Inter (`app/fonts/inter-100-900-latin.woff2`), `components/ui` (botão em pílula preto,
+  cartão 22px sem borda, campo 12px), moldura (`TopBar` em pílulas, `SecoesDoTopo.tsx` novo com os mesmos
+  grupos da barra lateral, `Sidebar` como painel arredondado). Régua de contraste regenerada
+  (`lib/branding/regua-do-produto.ts`) e números dos testes de marca medidos de novo por fora.
+- Detalhes por camada em `docs/chataionline/RAIZ-DO-DESIGN.md`. Fragmento `.changes/design-novo-roxo.md`.
+- **Atenção na VPS:** se em Admin › Marca houver uma cor de destaque gravada, ela continua mandando nos
+  destaques (é a regra da marca própria); para ver o `#432dd7`, deixe a cor de Marca vazia ou ponha
+  `#432dd7` lá.

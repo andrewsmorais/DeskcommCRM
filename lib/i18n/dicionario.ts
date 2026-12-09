@@ -12499,6 +12499,7 @@ export const DICIONARIO: Traducoes = {
       es: "Email aún no está disponible. In-app (toast) y Push (Chrome) ya funcionan para las cinco categorías.",
     },
   "Excluindo…": { es: "Eliminando…" },
+  "Seções do menu": { es: "Secciones del menú" },
   "Campanha para os selecionados": { es: "Campaña para los seleccionados" },
   "Contatos no grupo": { es: "Contactos en el grupo" },
   "Criar grupo por planilha": { es: "Crear grupo por planilla" },

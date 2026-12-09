@@ -17,14 +17,15 @@ export function SearchTrigger() {
   return (
     <>
       <Button
-        variant="outline"
+        variant="ghost"
         size="sm"
         className="gap-2 text-muted-foreground"
+        aria-label={t("Buscar...")}
         onClick={() => setOpen(true)}
       >
         <MagnifyingGlass size={14} aria-hidden />
-        <span className="hidden md:inline">{t("Buscar...")}</span>
-        <kbd className="ml-2 hidden md:inline rounded-md border bg-muted px-1.5 py-0.5 text-[10px]">⌘K</kbd>
+        <span className="hidden 2xl:inline">{t("Buscar...")}</span>
+        <kbd className="ml-2 hidden 2xl:inline rounded-md border bg-muted px-1.5 py-0.5 text-[10px]">⌘K</kbd>
       </Button>
       <CommandPalette open={open} onOpenChange={setOpen} />
     </>

@@ -32,34 +32,37 @@
 
 :root {
   /* Surfaces (light) */
-  --color-bg: #eef1f6;
+  --color-bg: #f2f2f2;
   --color-surface: #ffffff;
-  --color-surface-elevated: #f6f8fc;
-  --color-overlay: rgba(15, 23, 42, 0.42);
+  --color-surface-elevated: #f5f5f5;
+  --color-overlay: rgba(17, 17, 20, 0.42);
 
   /* Text (light) */
-  --color-text: #0f172a;
+  --color-text: #1a1a1a;
   /* #64748b ficava a 4,2:1 sobre o fundo #eef1f6 (axe, WCAG AA pede 4,5:1).
      #5e6b80 é o mesmo cinza-azulado, um passo mais escuro: 4,77:1. */
-  --color-text-muted: #5e6b80;
-  --color-text-subtle: #5e6b80;
+  --color-text-muted: #6b6b6b;
+  --color-text-subtle: #6b6b6b;
 
   /* Borders (light) */
-  --color-border: #e9edf4;
-  --color-border-strong: #cbd5e1;
+  --color-border: #ececec;
+  --color-border-strong: #d4d4d4;
 
   /* Accent — violeta (11 stops) */
-  --color-accent-50: #f5f3ff;
-  --color-accent-100: #eef2ff;
-  --color-accent-200: #ddd6fe;
-  --color-accent-300: #c4b5fd;
-  --color-accent-400: #a78bfa;
-  --color-accent-500: #8b5cf6;
-  --color-accent-600: #6354df;
-  --color-accent-700: #5141bd;
-  --color-accent-800: #433291;
-  --color-accent-900: #34266d;
-  --color-accent-950: #1e1542;
+  --color-accent-50: #f1effd;
+  --color-accent-100: #e4e0fb;
+  --color-accent-200: #cac2f7;
+  --color-accent-300: #a99cf1;
+  --color-accent-400: #8673ea;
+  --color-accent-500: #5e48e0;
+  --color-accent-600: #432dd7;
+  --color-accent-700: #3622b4;
+  --color-accent-800: #2b1b8f;
+  --color-accent-900: #221670;
+  --color-accent-950: #150d45;
+  /* Tinta: o preto dos botões e da pílula ativa (design de 09/12/2026). */
+  --color-ink: #1a1a1a;
+  --color-ink-fg: #ffffff;
   --color-accent: var(--color-accent-600);
   --color-accent-fg: #ffffff;
   --color-accent-soft: var(--color-accent-100);
@@ -152,8 +155,8 @@
   --card-foreground: var(--color-text);
   --popover: var(--color-surface);
   --popover-foreground: var(--color-text);
-  --primary: var(--color-accent);
-  --primary-foreground: var(--color-accent-fg);
+  --primary: var(--color-ink);
+  --primary-foreground: var(--color-ink-fg);
   --secondary: var(--color-surface-elevated);
   --secondary-foreground: var(--color-text);
   --muted: var(--color-surface-elevated);
@@ -217,13 +220,16 @@
   --agenda-pessoa-7: #7b5bad; /* violeta */
   --agenda-pessoa-8: #cc77b1; /* framboesa */
   --flow-sidebar-bg: #ffffff;
-  --flow-nav-active-bg: var(--color-accent);
-  --flow-nav-active-text: var(--color-accent-fg);
+  --flow-nav-active-bg: var(--color-ink);
+  --flow-nav-active-text: var(--color-ink-fg);
   --flow-nav-active-border: transparent;
   --flow-nav-glow: none;
-  --flow-card-shadow: 0 1px 3px rgba(15, 23, 42, 0.03), 0 8px 24px -8px rgba(15, 23, 42, 0.07);
-  --flow-auth-glow: rgba(99, 102, 241, 0.08);
-  --flow-control-radius: 12px;
+  --flow-card-shadow: none;
+  --flow-auth-glow: rgba(67, 45, 215, 0.08);
+  --flow-control-radius: 999px;
+  /* Campo de texto e seleção: 12px, como a busca da referência (09/12/2026);
+     botão e pílula do menu é que viram pílula inteira. */
+  --flow-field-radius: 12px;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -260,17 +266,20 @@
    (lib/branding/css.ts), que só ganha consumidor com a tela de marca.
    ───────────────────────────────────────────────────────────────────────── */
 [data-theme="light"] {
-  --color-bg: #eef1f6;
+  --color-bg: #f2f2f2;
   --color-surface: #ffffff;
-  --color-surface-elevated: #f6f8fc;
-  --color-overlay: rgba(15, 23, 42, 0.42);
-  --color-text: #0f172a;
+  --color-surface-elevated: #f5f5f5;
+  --color-overlay: rgba(17, 17, 20, 0.42);
+  --color-text: #1a1a1a;
   /* #64748b ficava a 4,2:1 sobre o fundo #eef1f6 (axe, WCAG AA pede 4,5:1).
      #5e6b80 é o mesmo cinza-azulado, um passo mais escuro: 4,77:1. */
-  --color-text-muted: #5e6b80;
-  --color-text-subtle: #5e6b80;
-  --color-border: #e9edf4;
-  --color-border-strong: #cbd5e1;
+  --color-text-muted: #6b6b6b;
+  --color-text-subtle: #6b6b6b;
+  --color-border: #ececec;
+  --color-border-strong: #d4d4d4;
+  /* Tinta: o preto dos botões e da pílula ativa (design de 09/12/2026). */
+  --color-ink: #1a1a1a;
+  --color-ink-fg: #ffffff;
   --color-accent: var(--color-accent-600);
   --color-accent-fg: #ffffff;
   --color-accent-soft: var(--color-accent-100);
@@ -309,8 +318,8 @@
   --card-foreground: var(--color-text);
   --popover: var(--color-surface);
   --popover-foreground: var(--color-text);
-  --primary: var(--color-accent);
-  --primary-foreground: var(--color-accent-fg);
+  --primary: var(--color-ink);
+  --primary-foreground: var(--color-ink-fg);
   --secondary: var(--color-surface-elevated);
   --secondary-foreground: var(--color-text);
   --muted: var(--color-surface-elevated);
@@ -337,45 +346,49 @@
   --agenda-pessoa-7: #7b5bad; /* violeta */
   --agenda-pessoa-8: #cc77b1; /* framboesa */
   --flow-sidebar-bg: #ffffff;
-  --flow-nav-active-bg: var(--color-accent);
-  --flow-nav-active-text: var(--color-accent-fg);
+  --flow-nav-active-bg: var(--color-ink);
+  --flow-nav-active-text: var(--color-ink-fg);
   --flow-nav-active-border: transparent;
   --flow-nav-glow: none;
-  --flow-card-shadow: 0 1px 3px rgba(15, 23, 42, 0.03), 0 8px 24px -8px rgba(15, 23, 42, 0.07);
-  --flow-auth-glow: rgba(99, 102, 241, 0.08);
+  --flow-card-shadow: none;
+  --flow-auth-glow: rgba(67, 45, 215, 0.08);
 }
 
 [data-theme="dark"] {
   /* Surfaces (dark — drawn) */
-  --color-bg: #090a0f;
-  --color-surface: #12131c;
-  --color-surface-elevated: #181a26;
+  --color-bg: #111114;
+  --color-surface: #1a1a1f;
+  --color-surface-elevated: #232329;
   --color-overlay: rgba(0, 0, 0, 0.65);
 
   /* Text (dark) */
-  --color-text: #f8fafc;
-  --color-text-muted: #94a3b8;
-  --color-text-subtle: #94a3b8;
+  --color-text: #f4f4f5;
+  --color-text-muted: #a1a1aa;
+  --color-text-subtle: #a1a1aa;
 
   /* Borders (dark) */
-  --color-border: #1e2030;
-  --color-border-strong: #34374b;
+  --color-border: #2e2e35;
+  --color-border-strong: #3f3f46;
+
+  /* Tinta (escuro): a pílula ativa e o botão principal viram claros. */
+  --color-ink: #f4f4f5;
+  --color-ink-fg: #111114;
 
   /* Accent stays same hex stops; default shifts up for dark contrast */
-  --color-accent-50: #f5f3ff;
-  --color-accent-100: #eef2ff;
-  --color-accent-200: #ddd6fe;
-  --color-accent-300: #c4b5fd;
-  --color-accent-400: #a78bfa;
-  --color-accent-500: #8b5cf6;
-  --color-accent-600: #6354df;
-  --color-accent-700: #5141bd;
-  --color-accent-800: #433291;
-  --color-accent-900: #34266d;
-  --color-accent-950: #1e1542;
+  --color-accent-50: #f1effd;
+  --color-accent-100: #e4e0fb;
+  --color-accent-200: #cac2f7;
+  --color-accent-300: #a99cf1;
+  --color-accent-400: #8673ea;
+  --color-accent-500: #5e48e0;
+  --color-accent-600: #432dd7;
+  --color-accent-700: #3622b4;
+  --color-accent-800: #2b1b8f;
+  --color-accent-900: #221670;
+  --color-accent-950: #150d45;
   --color-accent: var(--color-accent-400);
-  --color-accent-fg: #090a0f;
-  --color-accent-soft: rgba(124, 58, 237, 0.15);
+  --color-accent-fg: #111114;
+  --color-accent-soft: rgba(67, 45, 215, 0.15);
   --color-accent-hover: var(--color-accent-300);
 
   /* Neutrals — slate (11 stops, dark) */
@@ -419,8 +432,8 @@
   --card-foreground: var(--color-text);
   --popover: var(--color-surface);
   --popover-foreground: var(--color-text);
-  --primary: var(--color-accent);
-  --primary-foreground: var(--color-accent-fg);
+  --primary: var(--color-ink);
+  --primary-foreground: var(--color-ink-fg);
   --secondary: var(--color-surface-elevated);
   --secondary-foreground: var(--color-text);
   --muted: var(--color-surface-elevated);
@@ -443,18 +456,18 @@
   --agenda-pessoa-6: #6c97e7;
   --agenda-pessoa-7: #be9ef6;
   --agenda-pessoa-8: #cc77b1;
-  --flow-sidebar-bg: #0d0e15;
+  --flow-sidebar-bg: #1a1a1f;
   /* A pílula ativa veste o accent DO TEMA, não um grau fixo: `--color-accent` é o
      stop que a caminhada de contraste garante ≥3:1 contra as superfícies escuras
      para qualquer marca, e `--color-accent-fg` é a frente calculada sobre ele. O
      600 com texto branco dava 2,7:1 contra `--color-surface` (abaixo do piso de
      componente) e, numa marca amarela, deixava o texto branco ilegível. */
-  --flow-nav-active-bg: var(--color-accent);
-  --flow-nav-active-text: var(--color-accent-fg);
+  --flow-nav-active-bg: var(--color-ink);
+  --flow-nav-active-text: var(--color-ink-fg);
   --flow-nav-active-border: transparent;
-  --flow-nav-glow: 0 2px 8px -2px rgba(99, 84, 223, 0.45);
-  --flow-card-shadow: 0 0 25px rgba(139, 92, 246, 0.04);
-  --flow-auth-glow: rgba(124, 58, 237, 0.14);
+  --flow-nav-glow: none;
+  --flow-card-shadow: none;
+  --flow-auth-glow: rgba(67, 45, 215, 0.16);
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -565,7 +578,7 @@
 
   /* Tipografia */
   --font-sans:
-    var(--font-manrope), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Espaçamento. Os valores são px LITERAIS (`--space-6` = 24px), não rem — e

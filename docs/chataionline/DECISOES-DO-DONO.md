@@ -82,5 +82,8 @@ Em 02/12 o dono decidiu **não trocar** as chaves (Asaas, OpenAI, Resend) e assu
 
 ## Design
 
-Redesign (estilo painel de referência, roxo da página de vendas, claro e escuro) **adiado** pelo dono
-em 02/12. Onde mexer quando chegar a hora: `docs/chataionline/RAIZ-DO-DESIGN.md`.
+Redesign **aplicado em 09/12/2026**: exatamente o painel de referência que o dono mandou em foto (letras,
+tamanhos, cartões, menu em pílula), com o laranja trocado pelo roxo `#432dd7`, e tema escuro. Regras dele:
+**nenhuma função entra ou sai** com a mudança de visual, e tudo continua no modelo da Umbler Talk (quem entra
+cai nas Conversas). A tela "Início" com cartões de resumo, que apareceu só na prévia, **não** foi feita.
+Onde mexer: `docs/chataionline/RAIZ-DO-DESIGN.md`.
