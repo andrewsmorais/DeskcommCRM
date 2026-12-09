@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PLANOS_COMERCIAIS, limitesEfetivos, planoInclui } from "./catalogo";
+import { PLANOS_COMERCIAIS, escalaComProposta, limitesEfetivos, planoInclui } from "./catalogo";
 
 /**
  * A promessa dos cards da página de vendas (27/10/2026). Se um destes números
@@ -76,10 +76,21 @@ describe("proposta do Escala (limites_personalizados)", () => {
       }),
     ).toEqual({ whatsapp: 10, agentes_ia: 5, chatbots: 4, pipelines: 12, usuarios: 15 });
   });
-  it("nunca fica abaixo do pacote base, e lixo vale o pacote base", () => {
+  it("pode ficar ABAIXO do pacote (plano sob medida, 0579), mas nunca abaixo de 1", () => {
     expect(
-      limitesEfetivos("escala", { whatsapp: 1, agentes_ia: -1, chatbots: "9", pipelines: 2.5 }),
+      limitesEfetivos("escala", { whatsapp: 1, agentes_ia: 4, chatbots: 2, pipelines: 2, usuarios: 3 }),
+    ).toEqual({ whatsapp: 1, agentes_ia: 4, chatbots: 2, pipelines: 2, usuarios: 3 });
+  });
+  it("lixo (zero, negativo, texto, fração, acima de 1000) vale o pacote base", () => {
+    expect(
+      limitesEfetivos("escala", { whatsapp: 0, agentes_ia: -1, chatbots: "9", pipelines: 2.5, usuarios: 1001 }),
     ).toEqual({ ...limitesEfetivos("escala", null) });
+  });
+  it("número diferente do pacote, para cima ou para baixo, é proposta (preço combinado)", () => {
+    expect(escalaComProposta({ agentes_ia: 2 })).toBe(true);
+    expect(escalaComProposta({ agentes_ia: 5 })).toBe(true);
+    expect(escalaComProposta({ ...PLANOS_COMERCIAIS.escala })).toBe(false);
+    expect(escalaComProposta(null)).toBe(false);
   });
   it("é ignorada fora do Escala", () => {
     expect(limitesEfetivos("essencial", { whatsapp: 50 }).whatsapp).toBe(

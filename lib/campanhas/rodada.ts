@@ -34,6 +34,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { verificarRecursoDoPlano } from "@/lib/billing/acesso";
+import { extraForaDaOrganizacao } from "@/lib/billing/extras";
 import { audit } from "@/lib/audit";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -133,7 +134,20 @@ export async function rodarUmaRodadaDeCampanha(
   const total: ResultadoDaRodada = { ...VAZIA, promovidas, detalhe: "" };
   const detalhes: string[] = [];
 
+  // Campanha é o mesmo EXTRA da prospecção (lib/billing/extras.ts, pedido do
+  // dono em 09/12/2026): empresa sem ele não envia. A campanha fica como está e
+  // volta a andar se o extra for ligado de novo — mesma regra do worker da
+  // prospecção.
+  const semOExtra = new Set<string>();
+  for (const org of new Set(emExecucao.map((c) => c.organization_id))) {
+    if (await extraForaDaOrganizacao(org, "prospeccao")) semOExtra.add(org);
+  }
+
   for (const campanha of emExecucao) {
+    if (semOExtra.has(campanha.organization_id)) {
+      detalhes.push(`${campanha.id.slice(0, 8)}:sem_o_extra`);
+      continue;
+    }
     // Um número, uma mensagem por rodada. A campanha mais antiga do número ganha
     // a vez: sem isso, a última criada poderia monopolizar a fila para sempre.
     if (numerosAtendidos.has(campanha.channel_session_id)) continue;
