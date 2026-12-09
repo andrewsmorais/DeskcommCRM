@@ -115,7 +115,7 @@ function Indice({
       </div>
       <div className="flex items-center gap-2 text-[13px]">
         <Variacao v={ind.variacao} sobreDestaque={destaque} t={t} />
-        <span className={destaque ? "text-accent-foreground/80" : "text-text-muted"}>{t("este mês")}</span>
+        <span className={destaque ? "text-accent-foreground" : "text-text-muted"}>{t("este mês")}</span>
       </div>
     </div>
   );

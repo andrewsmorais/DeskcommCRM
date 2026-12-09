@@ -210,14 +210,14 @@ export async function lerResumoDoInicio(
       try {
         const { data, error } = await sb
           .from("channel_sessions")
-          .select("id, display_name, waha_session_name, phone_number, status")
+          .select("id, display_name, phone_number, status")
           .eq("organization_id", orgId)
           .order("created_at", { ascending: true })
           .limit(12);
         if (error || !data) return null;
         return data.map((s) => ({
           id: s.id,
-          nome: s.display_name || s.waha_session_name,
+          nome: s.display_name || "WhatsApp",
           telefone: s.phone_number,
           conectado: s.status === "WORKING",
         }));
