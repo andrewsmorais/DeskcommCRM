@@ -16,6 +16,7 @@ import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { telefoniaEmUso } from "@/lib/telefonia/em-uso";
 import { modulosLigados } from "@/lib/instalacao/modulos";
+import { modulosDoMenuDaOrganizacao } from "@/lib/instalacao/disparo-em-massa";
 import { capacidadesLigadas } from "@/lib/organizacao/capacidades";
 import { BillingBanner } from "@/components/app/BillingBanner";
 import { getOrganizationBilling, type BillingReadResult } from "@/lib/billing";
@@ -149,7 +150,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       visibility_mode: mode ?? DEFAULT_VISIBILITY_MODE,
       // Mesma linha de `settings` já lida acima — nenhuma consulta a mais.
       cliente_pela_agenda: clientePelaAgendaLigado(orgRow?.settings),
-      modulos_ligados: modulos,
+      // A instalação diz o que existe; o extra da organização decide se as
+      // campanhas e a prospecção entram no menu dela.
+      modulos_ligados: modulosDoMenuDaOrganizacao(modulos, leituraDoPlanoDaOrg),
       // Mesma linha de `settings` já lida acima — nenhuma consulta a mais.
       capacidades_ligadas: capacidadesLigadas(orgRow?.settings, modulos, telefonia),
     };
