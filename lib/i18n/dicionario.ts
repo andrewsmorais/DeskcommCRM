@@ -9977,6 +9977,7 @@ export const DICIONARIO: Traducoes = {
       es: "Esta instalación no envía correo. Las invitaciones están listas: copia el enlace de cada persona y mándalo por el medio que ya usas para hablar con ella:",
     },
   "Link copiado.": { es: "Enlace copiado." },
+  "Não consegui copiar. Selecione o link e copie à mão.": { es: "No pude copiar. Selecciona el enlace y cópialo a mano." },
   "Não consegui copiar — selecione e copie o link manualmente.": {
     es: "No pude copiar. Selecciona y copia el enlace manualmente.",
   },

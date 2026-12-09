@@ -8,6 +8,7 @@
  */
 import * as React from "react";
 import { toast } from "sonner";
+import { copyToClipboard } from "@/lib/clipboard";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -334,9 +335,9 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(linkDaFatura);
-                  toast.success(t("Link copiado."));
+                onClick={async () => {
+                  if (await copyToClipboard(linkDaFatura)) toast.success(t("Link copiado."));
+                  else toast.error(t("Não consegui copiar. Selecione o link e copie à mão."));
                 }}
               >
                 {t("Copiar")}
