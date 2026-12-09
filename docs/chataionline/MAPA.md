@@ -397,3 +397,30 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
   campanhas); rota `/api/v1/campaign-groups`; a importação de contatos aceita `grupo` e põe nele
   também quem já existia; `/app/campaigns/new?grupos=a,b` já nasce com o público.
 - Provas: invariante `grupos-de-contatos.test.ts` (5, install + update), rota (4), importação (2 novos).
+
+## 09/12 — Campanha com arquivo (foto, vídeo, áudio), atraso sorteado e pausa (Opus 5.5 alto)
+
+- Pedido do dono (print "Configurações de atraso": 17–35 s antes de cada mensagem; 120–140 s
+  depois de cada 10). Migration **0581**: `campaigns.intervalo_max_segundos`, `pausa_a_cada`,
+  `pausa_min_segundos`, `pausa_max_segundos`, com CHECKs `campaigns_intervalo_max_check` e
+  `campaigns_pausa_check` (a pausa exige os três campos — achado no teste: sem `is not null`
+  explícito o CHECK deixava passar campo vazio).
+- Regra pura em `lib/campanhas/ritmo.ts` (`sorteioEstavel`, `esperaExigida`): o sorteio usa o
+  horário do último envio como semente, então a mesma rodada sempre calcula a mesma espera.
+  Validação em `ritmoCoerente` (`lib/campanhas/schemas.ts`), usada no POST e no PATCH.
+- Telas: Nova campanha (bloco "Atraso entre mensagens") e o ritmo na página da campanha.
+- Testes: `lib/campanhas/ritmo-atraso.test.ts`, `tests/invariants/atraso-da-campanha.test.ts`.
+  Fragmento `.changes/atraso-sorteado-da-campanha.md`. Ainda sem prova pela tela.
+- **Arquivo da campanha** (migration **0582**, `campaigns.midia jsonb` + CHECK `campaigns_midia_check`
+  com `coalesce`, pelo mesmo motivo do NULL). Rota `POST/DELETE /api/v1/campaigns/:id/midia`
+  (rascunho ou pausada; tipo pelos bytes em `lib/campanhas/midia.ts`; caminho
+  `<org>/campanhas/<campanha>/<uuid>.<ext>` no bucket `whatsapp-media`). Na rodada: foto/vídeo =
+  uma bolha com legenda (texto até 1024); áudio = texto e depois o áudio (`planoDeEnvio`). A URL é
+  assinada a cada envio (mesmo caminho da mídia da prospecção). Arquivo sumido → campanha pausa
+  com `failure_code = midia_indisponivel`. Tela: bloco "Arquivo junto da mensagem" na página da
+  campanha. Testes: `lib/campanhas/midia.test.ts`, `lib/campanhas/arquivo-na-rodada.test.ts`.
+- **Horário por dia da semana** (migration **0583**, `campaigns.janela_por_dia jsonb`, chave "0"
+  domingo … "6" sábado; `{inicio, fim}` ou `null` = não envia; sem chave = janela geral). Regra em
+  `podeMandarAgora` (`lib/campanhas/ritmo.ts`), dia calculado no fuso do número
+  (`diaDaSemanaNoFuso`). Tela: `components/campanhas/HorarioPorDia.tsx`, nas telas de criar e de
+  editar o ritmo (muda até com a campanha rodando, como o resto do ritmo).

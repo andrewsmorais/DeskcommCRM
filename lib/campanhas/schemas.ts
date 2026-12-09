@@ -21,7 +21,37 @@ export const ritmoSchema = z.object({
   janela_fim_hora: z.number().int().min(1).max(24).nullable().optional(),
   teto_diario: z.number().int().min(1).max(10_000).nullable().optional(),
   teto_horario: z.number().int().min(1).max(10_000).nullable().optional(),
+  /** Teto do sorteio do intervalo (0581): "X a Y segundos antes de cada mensagem". */
+  intervalo_max_segundos: z.number().int().min(1).max(86_400).nullable().optional(),
+  /** "Y a Z segundos depois de cada N mensagens" (0581). */
+  pausa_a_cada: z.number().int().min(1).max(1000).nullable().optional(),
+  pausa_min_segundos: z.number().int().min(1).max(86_400).nullable().optional(),
+  pausa_max_segundos: z.number().int().min(1).max(86_400).nullable().optional(),
+  /** Horário por dia da semana (0583): "0" domingo … "6" sábado; `null` = não envia. */
+  janela_por_dia: z
+    .partialRecord(
+      z.enum(["0", "1", "2", "3", "4", "5", "6"]),
+      z
+        .object({ inicio: z.number().int().min(0).max(23), fim: z.number().int().min(1).max(24) })
+        .refine((j) => j.fim > j.inicio, { message: "O horário do dia precisa terminar depois de começar." })
+        .nullable(),
+    )
+    .nullable()
+    .optional(),
 });
+
+/** As mesmas regras do CHECK da 0581, para a recusa chegar em português e não como 23514. */
+export function ritmoCoerente(r: z.infer<typeof ritmoSchema>): string | null {
+  if (r.intervalo_max_segundos != null) {
+    if (r.intervalo_segundos == null) return "Para sortear o intervalo, informe o mínimo também.";
+    if (r.intervalo_max_segundos < r.intervalo_segundos) return "O máximo do intervalo não pode ser menor que o mínimo.";
+  }
+  const pausa = [r.pausa_a_cada, r.pausa_min_segundos, r.pausa_max_segundos];
+  const preenchidos = pausa.filter((v) => v != null).length;
+  if (preenchidos > 0 && preenchidos < 3) return "A pausa precisa dos três campos: a cada quantas mensagens, o mínimo e o máximo.";
+  if (preenchidos === 3 && r.pausa_max_segundos! < r.pausa_min_segundos!) return "O máximo da pausa não pode ser menor que o mínimo.";
+  return null;
+}
 
 const baseDaCampanha = {
   name: z.string().trim().min(1).max(160),
@@ -68,7 +98,11 @@ export const criarCampanhaSchema = z
       c.janela_fim_hora == null ||
       c.janela_fim_hora > c.janela_inicio_hora,
     { message: "A janela precisa terminar depois de começar.", path: ["janela_fim_hora"] },
-  );
+ )
+  .superRefine((c, ctx) => {
+    const erro = ritmoCoerente(c);
+    if (erro) ctx.addIssue({ code: "custom", message: erro, path: ["intervalo_max_segundos"] });
+  });
 
 /** Edição de rascunho: tudo opcional, e a mesma checagem de base legal na rota. */
 export const editarCampanhaSchema = z

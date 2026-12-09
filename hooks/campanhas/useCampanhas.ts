@@ -10,6 +10,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
+import { ApiError, type ApiErrorBody } from "@/lib/api/types";
 import type { ContagemDaCampanha, TaxasDaCampanha } from "@/lib/campanhas/metricas";
 import type { StatusDaCampanha } from "@/lib/campanhas/tipos";
 
@@ -46,6 +47,20 @@ export interface CampanhaDetalhada extends CampanhaDaLista {
   paused_at: string | null;
   failure_code: string | null;
   intervalo_segundos: number | null;
+  intervalo_max_segundos?: number | null;
+  pausa_a_cada?: number | null;
+  pausa_min_segundos?: number | null;
+  pausa_max_segundos?: number | null;
+  /** Horário por dia da semana (0583): "0" domingo … "6" sábado; `null` = não envia. */
+  janela_por_dia?: Partial<Record<string, { inicio: number; fim: number } | null>> | null;
+  /** O arquivo que vai junto (0582). */
+  midia?: {
+    tipo: "image" | "video" | "audio";
+    storage_path: string;
+    media_mime: string;
+    media_size_bytes: number;
+    nome?: string | null;
+  } | null;
   janela_inicio_hora: number | null;
   janela_fim_hora: number | null;
   teto_diario: number | null;
@@ -208,4 +223,34 @@ export function useEditarCampanha(id: string) {
     },
     onError: (err) => showApiError(err),
   });
+}
+
+/** Sobe o arquivo da campanha (foto, vídeo ou áudio) — `POST /campaigns/:id/midia`. */
+export function useArquivoDaCampanha(id: string) {
+  const qc = useQueryClient();
+  const recarregar = () => {
+    void qc.invalidateQueries({ queryKey: ["campanha", id] });
+    void qc.invalidateQueries({ queryKey: ["campanhas"] });
+  };
+  const subir = useMutation({
+    mutationFn: async (file: File) => {
+      const form = new FormData();
+      form.append("file", file, file.name);
+      const res = await fetch(`/api/v1/campaigns/${id}/midia`, { method: "POST", body: form });
+      const json = (await res.json().catch(() => ({}))) as Partial<ApiErrorBody> & { data?: unknown };
+      if (!res.ok || !json.data) {
+        const e = json.error;
+        throw new ApiError(res.status, e?.code ?? "upload_failed", e?.details, e?.request_id ?? "", e?.message);
+      }
+      return json.data;
+    },
+    onSuccess: recarregar,
+    onError: (err) => showApiError(err),
+  });
+  const tirar = useMutation({
+    mutationFn: async () => (await apiClient.delete<{ data: unknown }>(`/api/v1/campaigns/${id}/midia`)).data,
+    onSuccess: recarregar,
+    onError: (err) => showApiError(err),
+  });
+  return { subir, tirar };
 }

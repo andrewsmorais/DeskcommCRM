@@ -18,6 +18,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
+import { HorarioPorDia, type JanelaPorDiaValor } from "@/components/campanhas/HorarioPorDia";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -50,8 +51,13 @@ export function NovaCampanha({ gruposIniciais = [] }: { gruposIniciais?: string[
   const [limite, setLimite] = useState("100");
   const [texto, setTexto] = useState("");
   const [intervalo, setIntervalo] = useState("");
+  const [intervaloMax, setIntervaloMax] = useState("");
+  const [pausaACada, setPausaACada] = useState("");
+  const [pausaMin, setPausaMin] = useState("");
+  const [pausaMax, setPausaMax] = useState("");
   const [janelaInicio, setJanelaInicio] = useState("");
   const [janelaFim, setJanelaFim] = useState("");
+  const [janelaPorDia, setJanelaPorDia] = useState<JanelaPorDiaValor | null>(null);
   const [tetoDiario, setTetoDiario] = useState("");
   const [tetoHorario, setTetoHorario] = useState("");
   const [extras, setExtras] = useState<string[]>([]);
@@ -101,8 +107,13 @@ export function NovaCampanha({ gruposIniciais = [] }: { gruposIniciais?: string[
       lia_ref: liaRef.trim() || null,
       audience_filter: filtro,
       intervalo_segundos: intervalo ? Number(intervalo) : null,
+      intervalo_max_segundos: intervaloMax ? Number(intervaloMax) : null,
+      pausa_a_cada: pausaACada ? Number(pausaACada) : null,
+      pausa_min_segundos: pausaMin ? Number(pausaMin) : null,
+      pausa_max_segundos: pausaMax ? Number(pausaMax) : null,
       janela_inicio_hora: janelaInicio ? Number(janelaInicio) : null,
       janela_fim_hora: janelaFim ? Number(janelaFim) : null,
+      janela_por_dia: janelaPorDia,
       teto_diario: tetoDiario ? Number(tetoDiario) : null,
       teto_horario: tetoHorario ? Number(tetoHorario) : null,
       channel_session_ids: extras,
@@ -449,17 +460,64 @@ export function NovaCampanha({ gruposIniciais = [] }: { gruposIniciais?: string[
             "Em branco, vale o ritmo do número (Conexões › Proteção de envio). O que você puser aqui só pode deixar mais devagar.",
           )}
         </p>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="intervalo">{t("Intervalo mínimo entre mensagens (segundos)")}</Label>
+        <div className="space-y-3 rounded-md border p-3" data-testid="atraso-da-campanha">
+          <p className="text-sm font-medium">{t("Atraso entre mensagens")}</p>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <Label htmlFor="intervalo">{t("Antes de cada mensagem, aguardar de")}</Label>
             <Input
               id="intervalo"
               type="number"
               min={1}
+              className="w-24"
               value={intervalo}
               onChange={(e) => setIntervalo(e.target.value)}
             />
+            <Label htmlFor="intervalo-max">{t("a")}</Label>
+            <Input
+              id="intervalo-max"
+              type="number"
+              min={1}
+              className="w-24"
+              value={intervaloMax}
+              onChange={(e) => setIntervaloMax(e.target.value)}
+            />
+            <span>{t("segundos")}</span>
           </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <Label htmlFor="pausa-a-cada">{t("A cada")}</Label>
+            <Input
+              id="pausa-a-cada"
+              type="number"
+              min={1}
+              className="w-20"
+              value={pausaACada}
+              onChange={(e) => setPausaACada(e.target.value)}
+            />
+            <Label htmlFor="pausa-min">{t("mensagens, pausar de")}</Label>
+            <Input
+              id="pausa-min"
+              type="number"
+              min={1}
+              className="w-24"
+              value={pausaMin}
+              onChange={(e) => setPausaMin(e.target.value)}
+            />
+            <Label htmlFor="pausa-max">{t("a")}</Label>
+            <Input
+              id="pausa-max"
+              type="number"
+              min={1}
+              className="w-24"
+              value={pausaMax}
+              onChange={(e) => setPausaMax(e.target.value)}
+            />
+            <span>{t("segundos")}</span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {t("O tempo é sorteado entre o mínimo e o máximo a cada mensagem, para o envio não ter ritmo de máquina. Exemplo: 17 a 35 segundos antes de cada mensagem e, a cada 10, uma pausa de 120 a 140 segundos.")}
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="teto">{t("Máximo por dia")}</Label>
             <Input
@@ -503,6 +561,7 @@ export function NovaCampanha({ gruposIniciais = [] }: { gruposIniciais?: string[
             />
           </div>
         </div>
+        <HorarioPorDia valor={janelaPorDia} onChange={setJanelaPorDia} />
       </Card>
 
       <div className="flex items-center justify-end gap-2">

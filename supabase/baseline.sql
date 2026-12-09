@@ -50180,6 +50180,67 @@ grant execute on function public.fn_grupos_de_contatos(uuid) to authenticated, s
 grant execute on function public.fn_juntar_grupos(uuid, text[], text) to authenticated, service_role;
 grant execute on function public.fn_excluir_grupo(uuid, text) to authenticated, service_role;
 grant execute on function public.fn_adicionar_ao_grupo(uuid, uuid[], text) to authenticated, service_role;
+-- ---- atraso aleatorio e pausa da campanha (migration 0581) ----
+alter table public.campaigns add column if not exists intervalo_max_segundos integer;
+alter table public.campaigns add column if not exists pausa_a_cada integer;
+alter table public.campaigns add column if not exists pausa_min_segundos integer;
+alter table public.campaigns add column if not exists pausa_max_segundos integer;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'campaigns_intervalo_max_check') then
+    alter table public.campaigns add constraint campaigns_intervalo_max_check check (
+      intervalo_max_segundos is null
+      or (intervalo_max_segundos between 1 and 86400
+          and intervalo_segundos is not null
+          and intervalo_max_segundos >= intervalo_segundos));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'campaigns_pausa_check') then
+    alter table public.campaigns add constraint campaigns_pausa_check check (
+      (pausa_a_cada is null and pausa_min_segundos is null and pausa_max_segundos is null)
+      or (pausa_a_cada is not null
+          and pausa_min_segundos is not null
+          and pausa_max_segundos is not null
+          and pausa_a_cada between 1 and 1000
+          and pausa_min_segundos between 1 and 86400
+          and pausa_max_segundos between pausa_min_segundos and 86400));
+  end if;
+end $$;
+
+-- ---- arquivo da campanha: foto, video ou audio (migration 0582) ----
+
+alter table public.campaigns add column if not exists midia jsonb;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'campaigns_midia_check') then
+    alter table public.campaigns add constraint campaigns_midia_check check (
+      midia is null
+      -- `coalesce`: chave ausente vira NULL, e CHECK com NULL PASSA.
+      or coalesce(jsonb_typeof(midia) = 'object'
+          and midia->>'tipo' in ('image', 'video', 'audio')
+          and jsonb_typeof(midia->'storage_path') = 'string'
+          and jsonb_typeof(midia->'media_mime') = 'string'
+          and jsonb_typeof(midia->'media_size_bytes') = 'number', false));
+  end if;
+end $$;
+
+-- ---- horario da campanha por dia da semana (migration 0583) ----
+
+alter table public.campaigns add column if not exists janela_por_dia jsonb;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'campaigns_janela_por_dia_check') then
+    alter table public.campaigns add constraint campaigns_janela_por_dia_check check (
+      janela_por_dia is null
+      -- `case` e não `and`: `-` sobre um escalar ERRA, e o Postgres não promete
+      -- a ordem de avaliação de um `and`. Sobra chave depois de tirar 0–6 = recusa.
+      or case when jsonb_typeof(janela_por_dia) = 'object'
+              then (janela_por_dia - array['0', '1', '2', '3', '4', '5', '6']) = '{}'::jsonb
+              else false end);
+  end if;
+end $$;
 
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
