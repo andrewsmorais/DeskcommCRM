@@ -434,8 +434,10 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
   claro e escuro. Entraram: a **coluna de ícones** (`TrilhoDoMenu.tsx`, seções + sol/lua + sair), as
   **pílulas das telas da seção** no topo (`PaginasDaSecao.tsx`, substituiu o `SecoesDoTopo.tsx`), a marca
   numa pílula (`MarcaDoMenu.tsx`, a lógica da marca saiu do `Sidebar.tsx`) e a **tela Início**
-  (`/app/inicio`, só leitura, números reais do mês — `lib/inicio/`). Ao entrar o sistema continua abrindo
-  em Conversas (mudar isso quebra 11 testes de tela e o hábito de quem já usa — perguntar ao dono antes).
+  (`/app/inicio`, só leitura, números reais do mês — `lib/inicio/`). Ao entrar (login, aceite de convite, `/app`) o
+  sistema abre na **Início** — decisão do dono, 19:43 de 09/12 (`homeDaInterface` prefere `/app/inicio`;
+  menu sem a Início cai em Conversas). Redirecionamentos explícitos para `/app/inbox` (fim do onboarding,
+  troca de empresa, suporte) ficaram como estavam.
   O "AI" do logo trocou o roxo antigo `#6D28D9` pelo `text-accent`. Testes de tela ajustados ao menu novo
   com `tests/e2e/helpers/menu.ts` (`abrirSecao`, `irPeloMenu`).
 - Mudanças: tokens em `app/globals.css` (fundo `#f2f2f2`, rampa roxa, `--color-ink` para botão e pílula

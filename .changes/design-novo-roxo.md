@@ -14,5 +14,5 @@ da coluna de ícones. No celular, a gaveta com a lista completa continua igual.
 A nova tela Início reúne o resumo do mês com o que o sistema já registra:
 atendimentos, negócios novos, vendas, respostas da IA, valor vendido, números de
 WhatsApp, uso do plano, agentes e atividades recentes. Ao entrar, o sistema
-continua abrindo em Conversas. A cor escolhida em Marca continua valendo para
+abre na tela Início (quem escolheu um menu sem ela continua abrindo em Conversas). A cor escolhida em Marca continua valendo para
 os destaques. A atualização não pede ação manual.
