@@ -107,6 +107,11 @@
   --space-10: 40px;
   --space-12: 48px;
   --space-16: 64px;
+  /* Altura da barra de cima (design de 09/12/2026). Uma medida só: o topo,
+     a coluna de ícones e as telas que ocupam a altura inteira (Inbox, funil)
+     descontam ESTA variável — antes cada uma descontava `--space-16` e o topo
+     mudou de altura sem avisar ninguém. */
+  --altura-do-topo: 76px;
   --space-20: 80px;
   --space-24: 96px;
   --space-32: 128px;
@@ -1050,6 +1055,52 @@
   .flow-sidebar {
     background: var(--flow-sidebar-bg);
   }
+
+  /* ---- Moldura do design de 09/12/2026 (prévia "Design novo do CRM") ----
+     Pílulas soltas sobre o fundo: a marca, as telas da seção, as ações, a
+     pessoa, e a coluna de ícones. Fundo = superfície (branco no claro, grafite
+     no escuro); ativo = tinta (preto no claro, quase branco no escuro). */
+  .flow-pilula-da-marca,
+  .flow-pilulas-do-topo,
+  .flow-pilula-de-acoes,
+  .flow-trilho-pilula {
+    background: var(--color-surface);
+  }
+  .flow-pilulas-do-topo {
+    scrollbar-width: none;
+  }
+  .flow-pilulas-do-topo::-webkit-scrollbar {
+    display: none;
+  }
+  .flow-pilula-do-topo {
+    color: var(--color-text-muted);
+    font-weight: 450;
+    letter-spacing: -0.006em;
+  }
+  .flow-pilula-do-topo:hover {
+    color: var(--color-text);
+    background: var(--color-surface-elevated);
+  }
+  .flow-pilula-do-topo[aria-current="page"] {
+    color: var(--color-ink-fg);
+    background: var(--color-ink);
+    font-weight: 500;
+  }
+  .flow-trilho-botao {
+    color: var(--color-text-muted);
+  }
+  .flow-trilho-botao:hover {
+    color: var(--color-text);
+    background: var(--color-surface-elevated);
+  }
+  .flow-trilho-botao[aria-current="true"],
+  .flow-trilho-botao[aria-pressed="true"] {
+    color: var(--color-ink-fg);
+    background: var(--color-ink);
+  }
+  .flow-trilho-botao:disabled {
+    opacity: 0.5;
+  }
   .flow-header {
     background: var(--color-surface);
   }
@@ -1113,4 +1164,40 @@
 
 @utility bg-cta {
   background-image: linear-gradient(135deg, var(--color-accent-600), var(--color-accent-700));
+}
+
+/* O cartão sem contorno do design de 09/12/2026, sem tirar a classe
+   `border-border` do DOM: os testes de tela acham o cartão de uma automação
+   por ela, e quem passa `border-accent` (destaque) troca a classe e volta a ter
+   borda — este seletor deixa de casar. Fora de camada de propósito: vence o
+   utilitário `border-border`, que mora na camada `utilities`. */
+.flow-card.border-border {
+  border-color: transparent;
+}
+
+/* ---- Tela Início (design de 09/12/2026) ----
+   O cartão em destaque é o roxo da marca em degradê, como na prévia; o "IA" do
+   gráfico é o mesmo roxo em listras, e "Equipe" é a tinta clara/escura. */
+.inicio-destaque {
+  background-color: var(--color-accent);
+  background-image: linear-gradient(135deg, rgb(255 255 255 / 0.14), transparent 70%);
+}
+.inicio-barra-ia {
+  background-color: var(--color-accent);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 4px,
+    rgb(255 255 255 / 0.22) 4px 8px
+  );
+}
+.inicio-barra-equipe {
+  background: var(--color-text);
+  opacity: 0.85;
+}
+.inicio-trilho-de-uso {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--color-surface-elevated) 0 4px,
+    var(--color-border) 4px 8px
+  );
 }

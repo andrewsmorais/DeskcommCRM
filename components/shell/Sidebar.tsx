@@ -11,9 +11,7 @@ import { ConnectionHealthDot } from "@/components/connections/ConnectionHealthDo
 import { ContadorDeCasos } from "@/components/shell/ContadorDeCasos";
 import { ContadorDaFila } from "@/components/shell/ContadorDaFila";
 import { VersionFooter } from "@/components/shell/VersionFooter";
-import { LogotipoDoProduto, SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
-import { DEFAULT_APP_NAME, marcaEhADoProduto } from "@/lib/branding";
-import { useMarcaDaInstalacao } from "@/lib/branding/contexto";
+import { MarcaDoMenu } from "@/components/shell/MarcaDoMenu";
 import { GRUPO_NO_RODAPE, sidebarGroups } from "@/lib/navigation/registry";
 
 const CHAVE_GRUPOS_FECHADOS = "sidebar-grupos-fechados";
@@ -85,53 +83,6 @@ export function SidebarContent({
     });
   }
 
-  const brand = useMarcaDaInstalacao();
-  /**
-   * O CONSUMIDOR do nome por organização.
-   *
-   * Sem ele, `settings.branding.app_name` seria campo decorativo: medido, o nome
-   * da org não aparece em lugar nenhum da casca para o cliente típico de um
-   * revendedor — o único leitor é o `TenantSwitcher`, e ele devolve `null` com
-   * uma organização só.
-   *
-   * A marca da INSTALAÇÃO continua embaixo: a organização que não definiu nome
-   * vê exatamente o que via antes. O que mudou é POR ONDE ela chega — era
-   * `branding()`, que no navegador lê `window.__PUBLIC_ENV__` e no servidor lê
-   * `process.env`, e essas duas fontes passaram a divergir quando o layout raiz
-   * começou a injetar a marca do BANCO. Divergência entre SSR e cliente aqui não
-   * é detalhe: com logo no banco e `APP_LOGO_URL` vazio, o servidor desenhava o
-   * `<span>` de baixo e o cliente desenhava o `<img>` — React #418 em toda tela.
-   * Hoje a marca vem por PROP do servidor (`useMarcaDaInstalacao`), pela mesma
-   * rota de `activeOrg`, e os dois lados leem o mesmo objeto por construção.
-   */
-  const nome = activeOrg?.marca?.nome ?? brand.name;
-  /**
-   * O mesmo desenho para o LOGO — e é este par de linhas que fecha o caminho do
-   * `logo_url` gravado até a tela.
-   *
-   * `||` e não `??`: vazio é AUSÊNCIA de logo, não "logo em branco". É a regra
-   * que `resolveBranding` e `primeiroDefinido` já aplicam nas camadas de baixo, e
-   * com `??` um `""` vindo de cima apagaria o logo do revendedor em vez de
-   * descer para ele — que é o contrário do que a precedência por campo promete.
-   */
-  const logo = activeOrg?.marca?.logoUrl || brand.logoUrl;
-  const logoEscuro =
-    activeOrg?.marca?.logoDarkUrl !== undefined
-      ? activeOrg.marca.logoDarkUrl
-      : activeOrg?.marca?.logoUrl
-        ? null
-        : brand.logoDarkUrl;
-  // Só quando NINGUÉM — nem a instalação, nem a organização — pôs marca própria:
-  // é a condição de `lib/branding.ts`, avaliada sobre o que a barra vai mostrar.
-  //
-  // O nome sozinho não basta: com o nome padrão e um logo ENVIADO pela tela, o
-  // logo enviado é que vale — antes o `nome === "ChatAI Online" ||` ignorava o
-  // upload. `/logo.png` é o próprio logo do ChatAI Online (`APP_LOGO_URL` de
-  // instalação nossa), e com ele o desenho do produto continua.
-  const marcaDoProduto =
-    marcaEhADoProduto({ name: nome, logoUrl: logo ?? null }) ||
-    (nome === DEFAULT_APP_NAME && (!logo || logo === "/logo.png"));
-
   return (
     <div className="flow-sidebar flex min-h-0 flex-1 flex-col">
       <div
@@ -140,51 +91,7 @@ export function SidebarContent({
           collapsed ? "justify-center" : "justify-start",
         )}
       >
-        {marcaDoProduto ? (
-          collapsed ? (
-            <SimboloDoProduto nome={nome} className="h-9 w-9" />
-          ) : (
-            <LogotipoDoProduto nome={nome} className="h-9 w-auto max-w-full" />
-          )
-        ) : (logo || logoEscuro) && !collapsed ? (
-          <div
-            className={cn(
-              "rounded-md",
-              !logoEscuro && "dark:bg-white dark:px-2 dark:py-1 dark:shadow-sm",
-            )}
-          >
-            {logo ? (
-              <img
-                src={logo}
-                alt={nome}
-                className={cn(
-                  "h-7 w-auto max-w-[10rem] object-contain",
-                  logoEscuro && "dark:hidden",
-                )}
-              />
-            ) : (
-              <span className="dark:hidden">{nome}</span>
-            )}
-            {logoEscuro ? (
-              <img
-                src={logoEscuro}
-                alt={nome}
-                className="hidden h-7 w-auto max-w-[10rem] object-contain dark:block"
-              />
-            ) : null}
-          </div>
-        ) : (
-          <span className={cn("text-[17px] font-extrabold tracking-[-0.02em]", collapsed && "sr-only")}>{nome}</span>
-        )}
-        {collapsed && !marcaDoProduto && (
-          <span aria-hidden className="text-lg font-bold text-primary">
-            {/* Spread e não `[0]`: nome começando com emoji ou acento composto
-                quebraria no meio do code point. Mesma regra de `resolveBranding`
-                — a inicial precisa acompanhar o nome que a barra mostra, senão
-                recolher o menu troca a marca. */}
-            {[...nome][0]?.toUpperCase() ?? brand.initial}
-          </span>
-        )}
+        <MarcaDoMenu collapsed={collapsed} />
       </div>
       {/*
         A DENSIDADE É MEDIDA, NÃO ESTÉTICA.
@@ -366,41 +273,5 @@ export function SidebarContent({
         )}
       </div>
     </div>
-  );
-}
-
-export function Sidebar({ collapsed }: { collapsed: boolean }) {
-  return (
-    <aside
-      className={cn(
-        // ⚠️ `sticky`, e NUNCA `fixed`.
-        //
-        // Com `fixed` a barra sai do fluxo: ela não ocupa lugar nenhum na linha,
-        // e quem afastava o conteúdo era um `md:ml-16`/`md:ml-60` do lado de lá.
-        // Duas medidas para a mesma coisa, em componentes diferentes — e no dia
-        // em que discordassem (largura de 60 com margem de 16), a barra passava
-        // POR CIMA da lista de conversas, escondendo o começo de cada linha.
-        //
-        // Foi assim que apareceu numa instalação real: a barra expandida, com as
-        // etiquetas legíveis, e a lista atrás dela cortada. Um F5 "consertava",
-        // que é a assinatura de servidor e navegador terem pintado estados
-        // diferentes — e `AppShell` e `Sidebar` são ambos `"use client"`.
-        //
-        // `sticky top-0 h-svh` dá o mesmo efeito visual (a barra não rola com
-        // a página) e ela VOLTA a ocupar lugar: sobra para o conteúdo exatamente
-        // o que ela não usou, e não há segunda medida para discordar.
-        //
-        // `shrink-0` porque item de flex encolhe por padrão, e uma barra de 60
-        // espremida para caber é o mesmo defeito por outro caminho.
-        // Design de 09/12/2026: a barra é um PAINEL branco solto sobre o fundo,
-        // com cantos de 28px, como a coluna de ícones da referência. A margem
-        // vem de fora (`AppShell`), então a altura continua sendo a da tela
-        // inteira e a conta de "o menu cabe em 900px" não perde nada.
-        "flow-sidebar sticky top-0 z-30 flex h-svh shrink-0 flex-col overflow-hidden rounded-r-[28px] transition-[width] duration-200 motion-reduce:transition-none",
-        collapsed ? "w-16" : "w-60",
-      )}
-    >
-      <SidebarContent collapsed={collapsed} />
-    </aside>
   );
 }

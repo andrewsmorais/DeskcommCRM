@@ -157,6 +157,17 @@ export const NAV_CATALOG = [
   },
   // ---- Atendimento — onde o operador passa o dia ----
   {
+    // Design de 09/12/2026 (a prévia aprovada pelo dono): o resumo do dia — os
+    // números do mês, os WhatsApps conectados, os agentes e o que acabou de
+    // acontecer. Só junta o que as outras telas já mostram; não decide nada.
+    href: "/app/inicio",
+    label: "Início",
+    description: "O resumo do mês: atendimentos, negócios, vendas, respostas da IA, números e agentes.",
+    icon: "House",
+    group: "atendimento",
+    sidebar: true,
+  },
+  {
     href: "/app/inbox",
     label: "Conversas",
     description: "As conversas de WhatsApp, com você e a IA atendendo lado a lado.",

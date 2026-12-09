@@ -1,6 +1,6 @@
 "use client";
 import type { ReactNode } from "react";
-import { Sidebar } from "@/components/shell/Sidebar";
+import { TrilhoDoMenu } from "@/components/shell/TrilhoDoMenu";
 import { TopBar } from "@/components/shell/TopBar";
 import { BarraDeProgressoNavegacao } from "@/components/shell/BarraDeProgressoNavegacao";
 import { useSinalDePresenca } from "@/hooks/atendimento/useSinalDePresenca";
@@ -24,6 +24,7 @@ interface AppShellProps {
   children: ReactNode;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- ver o comentário do layout abaixo
 export function AppShell({ sidebarCollapsed, podeAtender, children }: AppShellProps) {
   useInboundMessageAlerts();
   useInboundCallAlerts();
@@ -40,32 +41,28 @@ export function AppShell({ sidebarCollapsed, podeAtender, children }: AppShellPr
   // decide a faixa que o conteúdo perde, e ninguém mais mede isso por fora.
   const ocupacaoDoRodape = useOcupacaoDoRodape();
   return (
-    <div className="flex min-h-screen w-full bg-background">
+    <div className="flex min-h-screen w-full flex-col bg-background">
       <BarraDeProgressoNavegacao />
-      <div className="hidden md:block">
-        <Sidebar collapsed={sidebarCollapsed} />
-      </div>
       {/*
-        `min-w-0` é o que permite a coluna de conteúdo ENCOLHER. Um flex item
-        nasce com `min-width: auto`, ou seja, nunca fica menor que o conteúdo —
-        então qualquer bloco largo (uma fila de abas, uma tabela) empurrava a
-        PÁGINA INTEIRA para o lado em vez de rolar dentro da própria caixa, e o
-        conteúdo sumia sem nada indicando que existia.
+        Design de 09/12/2026 (a prévia aprovada pelo dono): o topo atravessa a
+        tela inteira e, embaixo dele, a coluna de ícones à esquerda e o conteúdo.
 
-        Medido em 390x844 no detalhe do agente, que tem seis abas: a página
-        estourava 476px na horizontal; com esta classe, 212px — o que sobra é o
-        cabeçalho, presente também em telas que não têm abas (a lista de agentes
-        estoura 236px). Isolado ancestral por ancestral: é este o que decide.
+        A coluna é `sticky` e ocupa lugar na linha — nunca `fixed` com margem do
+        lado de cá, que era a SEGUNDA medida da mesma coisa e a que discordava,
+        deixando a barra por cima da lista de conversas.
+
+        `min-w-0` na coluna de conteúdo é o que a deixa ENCOLHER: um item de flex
+        nasce com `min-width: auto` e empurrava a página inteira para o lado
+        quando havia um bloco largo (abas, tabela).
+
+        `sidebarCollapsed` (o cookie do antigo "Recolher") não decide mais nada
+        no computador: a coluna já é só ícones. Fica aceito para não quebrar a
+        assinatura de quem chama.
       */}
-      {/*
-        Sem `md:ml-*`: a barra voltou a ocupar lugar na linha (ver o comentário
-        em `Sidebar.tsx`), então o que sobra para esta coluna é exatamente o que
-        ela não usou. A margem existia para compensar uma barra `fixed`, e era a
-        SEGUNDA medida da mesma coisa — a que discordava e deixava a barra por
-        cima da lista.
-      */}
-      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <TopBar />
+      <TopBar />
+      <div className="flex min-w-0 flex-1 gap-0 md:gap-3 md:pl-4">
+        <TrilhoDoMenu />
+        <div className="flex min-w-0 flex-1 flex-col">
         {/*
           O RODAPÉ DESCONTA O QUE AS PEÇAS FIXAS OCUPAM (issue #1305).
 
@@ -83,6 +80,7 @@ export function AppShell({ sidebarCollapsed, podeAtender, children }: AppShellPr
         >
           {children}
         </main>
+        </div>
       </div>
     </div>
   );

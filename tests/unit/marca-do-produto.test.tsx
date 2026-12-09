@@ -3,7 +3,9 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
-import { Sidebar } from "@/components/shell/Sidebar";
+// A lista agrupada vive hoje na gaveta do celular (`MobileSidebar`): no
+// computador ela virou a coluna de ícones + as pílulas do topo (09/12/2026).
+import { SidebarContent as Sidebar } from "@/components/shell/Sidebar";
 import { LogotipoDoProduto, SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 import { DEFAULT_APP_NAME, marcaEhADoProduto, type Branding } from "@/lib/branding";
@@ -82,7 +84,9 @@ describe("o desenho na barra lateral", () => {
     expect(logotipo.tagName.toLowerCase()).toBe("img");
     expect(logotipo.getAttribute("src")).toBe("/logo.png");
     expect(screen.getByText("Chat")).toBeTruthy();
-    expect(screen.getByText("AI").className).toContain("text-[#6D28D9]");
+    // O "AI" veste o roxo da marca (#432dd7) pelo token, não um hex fixo:
+    // o design de 09/12/2026 trocou o roxo antigo, e um hex aqui envelheceria.
+    expect(screen.getByText("AI").className).toContain("text-accent");
     expect(screen.getByText("Online")).toBeTruthy();
   });
 

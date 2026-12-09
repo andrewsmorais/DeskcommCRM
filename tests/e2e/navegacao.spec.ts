@@ -14,6 +14,7 @@ import * as path from "node:path";
 import { test, expect, type Page } from "./helpers/test";
 
 import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
+import { abrirSecao, irPeloMenu, secoesDoMenu } from "./helpers/menu";
 import { afirmarAdminDeTenantPuro } from "./utils/precondicao";
 
 let creds = lerCreds();
@@ -84,19 +85,14 @@ async function expectSemOverflowHorizontal(page: Page, contexto: string): Promis
 test.describe.configure({ timeout: 120_000 });
 
 test.describe("navegação agrupada", () => {
-  test("o sidebar tem hierarquia: grupos na ordem de uso", async ({ page }) => {
+  test("o menu tem hierarquia: seções na ordem de uso", async ({ page }) => {
     await loginAdmin(page);
 
-    // Organização não aparece como título aqui: seu hub (Configurações) vive no
-    // rodapé fixo — ver o teste de dobra abaixo.
-    const titulos = sidebar(page).getByRole("heading");
-    await expect(titulos).toHaveText([
-      "Atendimento",
-      "CRM",
-      "Agente de IA",
-      "Canais",
-      "Análise",
-    ]);
+    // Design de 09/12/2026: as seções viraram a coluna de ícones da esquerda,
+    // na mesma ordem dos antigos títulos de grupo, e Configurações por último.
+    const secoes = secoesDoMenu(page).getByRole("link");
+    const nomes = await secoes.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+    expect(nomes).toEqual(["Atendimento", "CRM", "Agente de IA", "Canais", "Análise", "Configurações"]);
 
     await page.screenshot({
       path: path.join(EVIDENCE, "nav-sidebar-agrupado.png"),
@@ -121,7 +117,7 @@ test.describe("navegação agrupada", () => {
     // agora mora atrás de "Ver tudo em CRM". Este teste percorre o caminho
     // INTEIRO em vez de checar um link: hub → tela. Que a porta existe no grupo
     // certo do sidebar é o unitário `sidebar-grupos` que prende.
-    await sidebar(page).getByRole("link", { name: "Ver tudo em CRM" }).click();
+    await irPeloMenu(page, "CRM", "Ver tudo em CRM");
     await page.waitForURL(/\/app\/crm$/);
     await expect(page.getByRole("heading", { name: "O dia a dia da venda" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Preparar a venda" })).toBeVisible();
@@ -139,9 +135,10 @@ test.describe("navegação agrupada", () => {
     // e o "continua alcançável" ficaria só escrito no comentário.
     await loginAdmin(page);
 
-    await expect(sidebar(page).getByRole("link", { name: "Produtos" })).toHaveCount(0);
+    const crm = await abrirSecao(page, "CRM");
+    await expect(crm.getByRole("link", { name: "Produtos" })).toHaveCount(0);
 
-    await sidebar(page).getByRole("link", { name: "Ver tudo em CRM" }).click();
+    await crm.getByRole("link", { name: "Ver tudo em CRM" }).click();
     await page.waitForURL(/\/app\/crm$/);
     await page.getByRole("link", { name: /Produtos/ }).click();
     await page.waitForURL(/\/app\/products/);
@@ -149,7 +146,7 @@ test.describe("navegação agrupada", () => {
 
   test("e a lista de funis é o item vizinho, com nome próprio", async ({ page }) => {
     await loginAdmin(page);
-    await sidebar(page).getByRole("link", { name: "Funis", exact: true }).click();
+    await irPeloMenu(page, "CRM", "Funis");
     await page.waitForURL(/\/app\/kanban/);
     await expect(page.getByRole("heading", { name: "Funis", level: 1 })).toBeVisible();
   });
@@ -157,7 +154,7 @@ test.describe("navegação agrupada", () => {
   test("chega em Conhecimento, que só existia atrás das abas de IA", async ({ page }) => {
     await loginAdmin(page);
 
-    await sidebar(page).getByRole("link", { name: "Ver tudo em IA" }).click();
+    await irPeloMenu(page, "Agente de IA", "Ver tudo em IA");
     await page.waitForURL(/\/app\/ai$/);
 
     // O hub organiza por jornada, não numa grade solta.
@@ -179,7 +176,7 @@ test.describe("navegação agrupada", () => {
   test("chega ao canal oficial pelo grupo Canais, não por Configurações", async ({ page }) => {
     await loginAdmin(page);
 
-    await sidebar(page).getByRole("link", { name: "Conexões" }).click();
+    await irPeloMenu(page, "Canais", "Conexões");
     await page.waitForURL(/\/app\/connections/);
     await expect(page.getByRole("tab", { name: /oficial/i })).toBeVisible();
   });
@@ -219,26 +216,23 @@ test.describe("navegação agrupada", () => {
    *
    * Medido por ferramenta, nunca a olho.
    */
-  test("nenhum grupo fica fora da dobra, e em 900px o menu não rola", async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+  test("nenhuma seção fica fora da dobra, e em 768px a coluna de ícones não rola", async ({ page }) => {
+    // A lista lateral não existe mais no computador (design de 09/12/2026): a
+    // coluna tem seis ícones. O risco que este teste vigiava — seção inteira
+    // fora da tela — continua medido, agora no notebook mais baixo comum.
+    await page.setViewportSize({ width: 1280, height: 768 });
     await loginAdmin(page);
 
     const m = await page.evaluate(() => {
-      const nav = document.querySelector('nav[aria-label="Navegação principal"]')!;
-      const r = nav.getBoundingClientRect();
+      const nav = document.querySelector('nav[aria-label="Seções do menu"]')!;
       return {
-        rola: nav.scrollHeight > Math.round(r.height) + 1,
-        // Para o relatório dizer QUANTO passa, não só que passa.
-        conteudo: nav.scrollHeight,
-        altura: Math.round(r.height),
-        titulosFora: [...nav.querySelectorAll("h2")].filter(
-          (h) => h.getBoundingClientRect().bottom > r.bottom,
-        ).length,
+        fora: [...nav.querySelectorAll("a")].filter((a) => a.getBoundingClientRect().bottom > window.innerHeight)
+          .length,
+        rola: nav.scrollHeight > Math.round(nav.getBoundingClientRect().height) + 1,
       };
     });
-
-    expect(m.titulosFora, "grupo inteiro invisível é o problema que viemos resolver").toBe(0);
-    expect(m.rola, `em 900px o menu inteiro tem de caber sem scroll — conteúdo ${m.conteudo}px, cabe ${m.altura}px`).toBe(false);
+    expect(m.fora, "seção inteira invisível é o problema que viemos resolver").toBe(0);
+    expect(m.rola).toBe(false);
   });
 
   test.describe("mobile", () => {
@@ -270,28 +264,21 @@ test.describe("navegação agrupada", () => {
     });
   });
 
-  test("Configurações fica fixo no rodapé, fora da área que rola", async ({ page }) => {
+  test("Configurações está sempre à vista, na coluna de ícones", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 768 });
     await loginAdmin(page);
 
-    const config = page.getByRole("link", { name: "Configurações" });
-    await expect(config).toBeVisible();
-
-    const dentroDaNav = await page.evaluate(() => {
-      const nav = document.querySelector('nav[aria-label="Navegação principal"]')!;
-      const link = [...document.querySelectorAll("a")].find(
-        (a) => a.textContent?.trim() === "Configurações",
-      );
-      return nav.contains(link!);
-    });
-    expect(dentroDaNav, "Configurações não pode depender de scroll para aparecer").toBe(false);
+    const config = secoesDoMenu(page).getByRole("link", { name: "Configurações", exact: true });
+    await expect(config).toBeInViewport();
+    await config.click();
+    await page.waitForURL(/\/app\/settings/);
   });
 
-  test("um agent não vê o cabeçalho de um grupo que a permissão esvaziou", async ({ page }) => {
+  test("um agent não vê o ícone de uma seção que a permissão esvaziou", async ({ page }) => {
     await login(page, creds.users.agent!.email);
 
-    // CANAIS é todo manager+/admin: o título não pode sobrar sozinho.
-    await expect(sidebar(page).getByRole("heading", { name: "Canais" })).toHaveCount(0);
-    await expect(sidebar(page).getByRole("heading", { name: "Atendimento" })).toBeVisible();
+    // CANAIS é todo manager+/admin: o ícone não pode sobrar levando a nada.
+    await expect(secoesDoMenu(page).getByRole("link", { name: "Canais", exact: true })).toHaveCount(0);
+    await expect(secoesDoMenu(page).getByRole("link", { name: "Atendimento", exact: true })).toBeVisible();
   });
 });

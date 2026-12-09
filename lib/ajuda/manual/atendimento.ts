@@ -1,6 +1,22 @@
 import type { ManualDoGrupo } from "@/lib/ajuda/manual/tipos";
 
 export const MANUAL_ATENDIMENTO: ManualDoGrupo = {
+  "/app/inicio": {
+    oQueE:
+      "É o resumo do mês da sua empresa numa tela só: quantos atendimentos começaram, quantos negócios entraram, quantas vendas fecharam, quantas mensagens a IA respondeu, quais números de WhatsApp estão conectados, seus agentes e o que aconteceu por último no funil.",
+    comoUsar: [
+      'Os números do alto contam o mês atual. A etiqueta verde ou vermelha compara com o mesmo trecho do mês passado (por exemplo, os 9 primeiros dias de cada mês). Quando o mês passado não tem base, a comparação não aparece.',
+      '"Conversas por mês" mostra, nos últimos 6 meses, quantas mensagens foram respondidas pela IA e quantas pela equipe (pela tela ou pelo celular conectado).',
+      'Em "Números de WhatsApp" você vê cada número e se ele está conectado. Para conectar ou reconectar, vá em Conexões.',
+      '"Atividades recentes" lista o que aconteceu por último nos negócios do funil. Clique em "Ver o funil" para abrir os negócios.',
+    ],
+    cuidados: [
+      "Os números seguem o que você pode ver: um atendente que só enxerga as próprias conversas vê só as dele.",
+      'O mês vira à meia-noite do fuso da empresa (Configurações › Empresa). "Vendido no mês" soma só os negócios ganhos em reais.',
+      "Esta tela só mostra; nada é alterado por ela.",
+    ],
+  },
+
   "/app/inbox": {
     oQueE:
       "É onde você vê e responde as conversas de WhatsApp. A IA e a equipe atendem na mesma tela, e cada conversa mostra quem está no comando: uma pessoa, o automático ou ninguém.",

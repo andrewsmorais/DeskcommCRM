@@ -32,7 +32,10 @@ Regras da casa de design: `docs/design-system/README.md` (a doc vence o código 
 | 1. Tokens | fundo `#f2f2f2`, cartão branco, bloco interno `#f5f5f5`, texto `#1a1a1a`, cinza `#6b6b6b`; rampa roxa com o 600 em `#432dd7`; **tinta** (`--color-ink`) preta no claro e quase branca no escuro; escuro em `#111114`/`#1a1a1f`/`#232329`. |
 | 3. Fonte | Inter (`app/fonts/inter-100-900-latin.woff2`, `--font-inter`). |
 | 4. Peças | botão principal = tinta em pílula; `secondary` = pílula cinza; cartão com cantos de 22px e sem borda; campo com 12px. |
-| 5. Moldura | barra de cima com pílulas soltas: empresa, **seções do menu** (`components/shell/SecoesDoTopo.tsx`, os mesmos grupos da barra lateral) e ações; barra lateral como painel branco com cantos arredondados e item ativo em pílula preta. |
+| 5. Moldura | **topo** com pílulas soltas: marca (`MarcaDoMenu`), empresa, **telas da seção aberta** (`components/shell/PaginasDaSecao.tsx`, o `nav` "Navegação principal") e ações + pessoa; **coluna de ícones** à esquerda (`components/shell/TrilhoDoMenu.tsx`, o `nav` "Seções do menu"): sol/lua, uma pílula por seção e sair. Qual seção está aberta: `lib/navigation/secao-ativa.ts`. Altura do topo numa medida só: `--altura-do-topo`. |
+| Tela Início | `/app/inicio` — `app/app/inicio/page.tsx` lê (`lib/inicio/resumo.ts`, sessão + RLS) e `_components/PainelDoInicio.tsx` desenha. Contas de mês no fuso da empresa em `lib/inicio/periodo.ts`. Só leitura: nenhum número inventado. |
 
-Nenhuma tela entrou nem saiu: a barra lateral continua com todos os grupos e telas, e as pílulas do topo
-são atalhos para os mesmos grupos (o de Configurações fica só no rodapé da barra lateral).
+Nenhuma tela saiu: a coluna de ícones + as pílulas mostram exatamente o que a lista lateral mostrava
+(quem decide continua sendo `sidebarGroups()`). A lista inteira segue na gaveta do celular
+(`MobileSidebar` → `SidebarContent`). Entrou uma tela, a Início, que só junta o que as outras já mostram.
+O "Recolher menu" deixou de existir no computador: a coluna já é só ícones.

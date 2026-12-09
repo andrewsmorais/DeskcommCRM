@@ -50,7 +50,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { relativoEmBarraNormal } from "./helpers/caminho";
 
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
-import { Sidebar } from "@/components/shell/Sidebar";
+// A lista agrupada vive hoje na gaveta do celular (`MobileSidebar`): no
+// computador ela virou a coluna de ícones + as pílulas do topo (09/12/2026).
+import { SidebarContent as Sidebar } from "@/components/shell/Sidebar";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 import { MarcaDaInstalacaoProvider } from "@/lib/branding/contexto";
 

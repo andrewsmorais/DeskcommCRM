@@ -429,7 +429,15 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
 
 - Referência: foto do painel "Finexy" mandada pelo dono, com o laranja trocado por `#432dd7`, mais tema
   escuro. Prévia aprovada no canvas "Design novo do CRM". Regra do dono: **só visual**, nenhuma função
-  entra ou sai; a tela "Início" de cartões da prévia **não** foi feita.
+  entra ou sai.
+- **Segunda volta (noite de 09/12):** o dono viu a versão no ar e pediu o sistema "igualzinho à prévia",
+  claro e escuro. Entraram: a **coluna de ícones** (`TrilhoDoMenu.tsx`, seções + sol/lua + sair), as
+  **pílulas das telas da seção** no topo (`PaginasDaSecao.tsx`, substituiu o `SecoesDoTopo.tsx`), a marca
+  numa pílula (`MarcaDoMenu.tsx`, a lógica da marca saiu do `Sidebar.tsx`) e a **tela Início**
+  (`/app/inicio`, só leitura, números reais do mês — `lib/inicio/`). Ao entrar o sistema continua abrindo
+  em Conversas (mudar isso quebra 11 testes de tela e o hábito de quem já usa — perguntar ao dono antes).
+  O "AI" do logo trocou o roxo antigo `#6D28D9` pelo `text-accent`. Testes de tela ajustados ao menu novo
+  com `tests/e2e/helpers/menu.ts` (`abrirSecao`, `irPeloMenu`).
 - Mudanças: tokens em `app/globals.css` (fundo `#f2f2f2`, rampa roxa, `--color-ink` para botão e pílula
   ativa), fonte Inter (`app/fonts/inter-100-900-latin.woff2`), `components/ui` (botão em pílula preto,
   cartão 22px sem borda, campo 12px), moldura (`TopBar` em pílulas, `SecoesDoTopo.tsx` novo com os mesmos

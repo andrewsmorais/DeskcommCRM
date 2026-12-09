@@ -17,6 +17,18 @@ async function login(page: Page, email: string) {
   await page.waitForURL(/\/app\//, { timeout: 60_000 });
 }
 const nav = (page: Page) => page.getByRole("navigation", { name: "Navegação principal" });
+
+/** A tela aparece no ⌘K? Abre, procura, fecha — sem navegar. */
+async function temNoAtalho(page: Page, tela: string): Promise<boolean> {
+  await page.keyboard.press("ControlOrMeta+k");
+  const busca = page.getByRole("combobox");
+  await busca.waitFor();
+  await busca.fill(tela);
+  const n = await page.getByRole("option").filter({ hasText: tela }).count();
+  await page.keyboard.press("Escape");
+  await busca.waitFor({ state: "hidden" });
+  return n > 0;
+}
 async function customize(page: Page, email: string, only?: string) {
   await page.getByRole("button", { name: `Interface de ${email}`, exact: true }).click();
   const dialog = page.getByRole("dialog");
@@ -95,12 +107,16 @@ test("interface por membro atualiza ao vivo, preserva formulário e convite apli
     await member.goto("/app/settings/profile");
     await member.getByLabel("Nome completo").fill("Rascunho não salvo");
     await login(other, emails[2]!);
-    await expect(nav(member).getByRole("link", { name: "Radar", exact: true })).toBeVisible();
+    // O menu do computador mostra as telas da SEÇÃO aberta (design de
+    // 09/12/2026), e o `member` está em Configurações › Perfil: Radar não está
+    // nas pílulas de lá. Quem diz se a porta existe sem sair da tela — e sem
+    // perder o rascunho — é o ⌘K, que lê a mesma lista de destinos.
+    await expect.poll(() => temNoAtalho(member, "Radar")).toBe(true);
     const framesBefore = realtime.length;
     await customize(page, emails[1]!);
     // Evento real precisa chegar; polling não pode aprovar a observação em tempo real.
     await expect.poll(() => realtime.length, { timeout: 15_000 }).toBeGreaterThan(framesBefore);
-    await expect(nav(member).getByRole("link", { name: "Radar", exact: true })).toHaveCount(0);
+    await expect.poll(() => temNoAtalho(member, "Radar"), { timeout: 15_000 }).toBe(false);
     await expect(nav(other).getByRole("link", { name: "Radar", exact: true })).toBeVisible();
     await expect(member.getByLabel("Nome completo")).toHaveValue("Rascunho não salvo");
     expect(member.url()).toContain("/app/settings/profile");
