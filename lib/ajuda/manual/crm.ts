@@ -78,6 +78,23 @@ export const MANUAL_CRM: ManualDoGrupo = {
     ],
   },
 
+  "/app/campaigns/grupos": {
+    oQueE:
+      "Junta contatos em grupos para mandar uma campanha para um ou vários grupos de uma vez. Cada grupo é uma etiqueta dos contatos.",
+    comoUsar: [
+      'Para criar um grupo, use "Criar grupo por planilha": dê o "Nome do grupo", escolha a "Planilha (.csv)" com nome e telefone e clique em "Importar". Quem ainda não é contato vira contato.',
+      'Também dá para criar um grupo dando a mesma etiqueta a vários contatos na tela de Contatos.',
+      'Para unir grupos, marque os grupos com "Selecionar", escreva o "Nome do grupo novo" e clique em "Juntar". Os grupos de origem continuam.',
+      'Para mandar a campanha, marque os grupos e clique em "Campanha para os selecionados". A tela de nova campanha já abre com esses grupos no público.',
+      '"Excluir grupo" tira o grupo, mas os contatos continuam na sua lista.',
+    ],
+    cuidados: [
+      "Uma campanha aceita até 10 grupos. Se precisar de mais, junte alguns num grupo novo.",
+      "Quem está em mais de um grupo escolhido recebe a campanha uma vez só.",
+      "Esta tela só aparece para quem tem as campanhas liberadas.",
+    ],
+  },
+
   "/app/contacts": {
     oQueE:
       "Lista de todas as pessoas que falaram ou foram cadastradas na sua empresa. Cada contato tem uma ficha com dados, histórico (timeline) e acesso à conversa.",

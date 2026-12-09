@@ -58,6 +58,15 @@ interface ImportSummary {
   imported: number;
   skipped_duplicates: number;
   errors: LinhaErro[];
+  /** Com `grupo`: contatos que JÁ existiam e entraram no grupo (migration 0580). */
+  adicionados_ao_grupo?: number;
+}
+
+/** Nome de grupo (etiqueta) opcional no formulário: a planilha inteira entra nele. */
+function lerGrupo(bruto: FormDataEntryValue | null): string | null {
+  if (typeof bruto !== "string") return null;
+  const nome = bruto.trim();
+  return nome.length >= 1 && nome.length <= 40 ? nome : null;
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
@@ -81,8 +90,10 @@ export async function POST(req: NextRequest): Promise<Response> {
   const schemaDoPais = contactCreateSchemaDoPais(perfil);
 
   let file: File;
+  let grupo: string | null = null;
   try {
     const form = await req.formData();
+    grupo = lerGrupo(form.get("grupo"));
     const f = form.get("file");
     if (!(f instanceof File)) throw new Error("sem arquivo");
     file = f;
@@ -208,11 +219,13 @@ export async function POST(req: NextRequest): Promise<Response> {
     .filter((e): e is string => typeof e === "string");
 
   const existentes = new Set<string>();
+  // Com `grupo`, quem já é contato também entra no grupo: guardo o id por chave.
+  const idPorChave = new Map<string, string>();
   if (phones.length > 0) {
     const lookup = [...new Set(phones.flatMap((p) => phoneLookupVariants(p)))];
     const { data } = await supabase
       .from("contacts")
-      .select("phone_number")
+      .select("id, phone_number")
       .eq("organization_id", orgId)
       .is("is_merged_into", null)
       .not("phone_number", "is", null)
@@ -220,6 +233,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     for (const r of data ?? []) {
       for (const v of phoneLookupVariants((r as { phone_number: string }).phone_number)) {
         existentes.add(`tel:${v}`);
+        idPorChave.set(`tel:${v}`, (r as { id: string }).id);
       }
     }
     // Número que é EXTRA de uma ficha viva já é contato da org: conta como
@@ -232,16 +246,21 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (emails.length > 0) {
     const { data } = await supabase
       .from("contacts")
-      .select("email_normalized")
+      .select("id, email_normalized")
       .eq("organization_id", orgId)
       .is("is_merged_into", null)
       .in("email_normalized", emails.map((e) => e.toLowerCase()));
-    for (const r of data ?? []) existentes.add(`email:${(r as { email_normalized: string }).email_normalized}`);
+    for (const r of data ?? []) {
+      const chave = `email:${(r as { email_normalized: string }).email_normalized}`;
+      existentes.add(chave);
+      idPorChave.set(chave, (r as { id: string }).id);
+    }
   }
 
   // ─── Insert linha a linha com desfecho individual ─────────────────────────
   let imported = 0;
   let skippedDuplicates = 0;
+  const jaContatosDoGrupo = new Set<string>();
 
   for (const { linha, contato } of candidatos) {
     const phone = contato.phone_number as string | undefined;
@@ -254,6 +273,14 @@ export async function POST(req: NextRequest): Promise<Response> {
       (email && existentes.has(`email:${email.toLowerCase()}`))
     ) {
       skippedDuplicates += 1;
+      if (grupo) {
+        const chaves = [
+          ...(phone ? phoneLookupVariants(phone).map((v) => `tel:${v}`) : []),
+          ...(email ? [`email:${email.toLowerCase()}`] : []),
+        ];
+        const id = chaves.map((k) => idPorChave.get(k)).find(Boolean);
+        if (id) jaContatosDoGrupo.add(id);
+      }
       continue;
     }
 
@@ -265,7 +292,9 @@ export async function POST(req: NextRequest): Promise<Response> {
       email: contato.email ?? null,
       phone_number: contato.phone_number ?? null,
       birthdate: contato.birthdate ?? null,
-      tags: contato.tags ?? [],
+      tags: grupo
+        ? Array.from(new Set([...((contato.tags as string[] | undefined) ?? []), grupo]))
+        : (contato.tags ?? []),
       source: origem,
       source_metadata: {},
       consent: {},
@@ -319,6 +348,17 @@ export async function POST(req: NextRequest): Promise<Response> {
       });
   }
 
+  let adicionadosAoGrupo = 0;
+  if (grupo && jaContatosDoGrupo.size > 0) {
+    const { data, error } = await supabase.rpc("fn_adicionar_ao_grupo", {
+      p_org: orgId,
+      p_contatos: Array.from(jaContatosDoGrupo),
+      p_nome: grupo,
+    });
+    if (error) errors.push({ linha: 0, motivo: t("Não consegui pôr no grupo os contatos que já existiam.") });
+    else adicionadosAoGrupo = Number(data ?? 0);
+  }
+
   await audit({
     action: "contacts.imported",
     actorUserId: user.id,
@@ -332,6 +372,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       imported,
       skipped_duplicates: skippedDuplicates,
       erros: errors.length,
+      ...(grupo ? { para_um_grupo: true, adicionados_ao_grupo: adicionadosAoGrupo } : {}),
     },
   });
 
@@ -340,6 +381,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     imported,
     skipped_duplicates: skippedDuplicates,
     errors,
+    ...(grupo ? { adicionados_ao_grupo: adicionadosAoGrupo } : {}),
   };
   return ok(resumo, { requestId });
 }

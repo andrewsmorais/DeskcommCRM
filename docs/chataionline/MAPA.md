@@ -385,3 +385,15 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
 - Agentes não precisam disso: o menu ⋯ do cartão já tem **Arquivar** (o agente padrão da
   organização não pode ser arquivado).
 - Ainda sem prova pela tela num banco fresco: conferir na VPS depois da próxima versão.
+
+## 09/12 — Grupos de contatos (Opus 5.5 alto)
+
+- Pedido do dono: criar grupos, juntar grupos, excluir grupo e campanha para vários grupos.
+- O grupo é a **etiqueta** do contato: a campanha para vários grupos é o filtro "com alguma
+  etiqueta" que já existia (até 10). Migration **0580**: `fn_grupos_de_contatos`,
+  `fn_juntar_grupos`, `fn_excluir_grupo`, `fn_adicionar_ao_grupo` (SECURITY INVOKER, RLS de quem
+  chama + `organization_id` explícito).
+- Tela `/app/campaigns/grupos` (no hub do CRM, `minRole: manager`, módulo + extra como as
+  campanhas); rota `/api/v1/campaign-groups`; a importação de contatos aceita `grupo` e põe nele
+  também quem já existia; `/app/campaigns/new?grupos=a,b` já nasce com o público.
+- Provas: invariante `grupos-de-contatos.test.ts` (5, install + update), rota (4), importação (2 novos).
