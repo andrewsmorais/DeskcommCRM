@@ -303,3 +303,30 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
   `tests/checkout*.test.ts` e `tests/cartao.test.ts` da página. Fragmento:
   `.changes/email-confirmado-e-um-cartao-um-teste.md`. **Ainda sem prova pela tela** da tela
   "Confirme seu e-mail" (precisa do e-mail ligado; fazer com a conta de cliente na VPS).
+
+## 09/12 — Subida da 2.1.0 na VPS e a trava da atualização (Opus 5.5 alto)
+
+- **VPS no ar:** CRM **2.1.0** (`healthy`, 201 regras de isolamento conferidas) e página de vendas
+  no ramo `chataionline/escala-no-checkout` (commit `faa9786`), com `ORIGEM_CARTAO_CABECALHO=x-real-ip`
+  e a porta 3001 fechada: o pm2 roda `next start -H 172.16.2.1 -p 3001` (só o Caddy alcança).
+  Comandos e motivo em `docs/publicar-na-vps.md` da página.
+- **O que deu errado na subida, e por quê:** o `update.sh` rodado à mão não segurava `.update.lock`.
+  Com o CRM parado aplicando o banco, o `agent.sh` do cron viu a vigília armada e o app sem
+  responder e disparou `update.sh --to v2.0.0 --force` junto. As duas aplicaram o baseline ao mesmo
+  tempo e a conferência acusou `tenant_isolation_ai_purpose_bindings_write` "ausente" (mais o alarme
+  falso dos honorários, do `update.sh` antigo). Saída usada: desligar o agente no cron, esperar a
+  volta terminar, `git checkout v2.1.0` e `flock -n .update.lock bash hostgator-setup-kit/update.sh
+  --to v2.1.0 --force`.
+- **Conserto no kit** (branch `fix/atualizacao-segura-a-trava`): `segurar_trava_da_atualizacao`
+  (`_common.sh`) no começo do `update.sh`, antes de qualquer efeito; o `agent.sh` exporta
+  `DESKCOMM_TRAVA_HERDADA=1` para o filho usar o descritor 9 herdado (sem isso o botão da tela
+  travaria esperando pelo próprio agente). Teste: `tests/shell/uma-atualizacao-por-vez.test.sh`,
+  com as duas sabotagens provadas. Fragmento `.changes/atualizacao-uma-por-vez.md` (patch).
+- **Página de vendas:** o `package-lock.json` estava sem o `vitest` e o `npm ci` da VPS quebrava
+  (`reading 'edgesOut'`). Lock regenerado com `legacy-peer-deps` + `.npmrc` (commit `b45561a`).
+- **Fila combinada com o dono (nesta ordem):** compra de teste pela página (Sonnet médio); agente
+  de vendas no número comercial, pela tela (Sonnet médio); plano exclusivo por empresa no painel
+  do dono (Opus alto; a rota `POST /api/v1/admin/tenants/[id]/plano` já existe, conferir a tela);
+  prospecção só para a empresa do dono + as ~71 melhorias do original desde 17/11 (Opus alto);
+  link que abre o checkout já no plano (`?plano=`, Sonnet médio); excluir agente e chatbot
+  ("suporte rascunho" sem botão de excluir — esperando a foto do dono); design novo por último.

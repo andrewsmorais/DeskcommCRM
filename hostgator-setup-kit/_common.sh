@@ -753,6 +753,39 @@ VIGIA_FALHAS_SEGUIDAS=2
 # Só arma com nome de VERSÃO PUBLICADA: instalação fora de release não tem tag
 # para onde voltar, e `update.sh --to <sha>` tentaria puxar uma imagem com o
 # SHA no lugar da versão — o caminho que termina em "não consegui puxar".
+# ── Uma atualização por vez, inclusive a de quem digita ───────────────────────
+#
+# O `agent.sh` sempre segurou `.update.lock` — mas o `update.sh` rodado à mão
+# não pegava trava nenhuma. MEDIDO numa VPS real em 09/12/2026: o dono rodou
+# `update.sh` no terminal; o app ficou parado de propósito enquanto o banco era
+# aplicado; o agente do cron, com a trava LIVRE, viu a vigília armada e o app
+# sem responder em dois ciclos seguidos e disparou `update.sh --to <anterior>`
+# — e as duas atualizações aplicaram o baseline juntas. Uma apagava regra de
+# isolamento enquanto a outra conferia, a conferência acusou regra "ausente" e
+# a atualização parou com o CRM fora do ar. Nada estava quebrado: eram duas.
+#
+# A cura é o `update.sh` segurar a MESMA trava do agente pelo run inteiro. O
+# agente já sai em silêncio quando não a pega (`flock -n 9 || exit 0`), então
+# deixa de sondar o app no meio da troca.
+#
+# Quando quem chama é o próprio agente, ele JÁ segura a trava no descritor 9 e
+# exporta `DESKCOMM_TRAVA_HERDADA=1`. O filho herda o MESMO descritor aberto, e
+# `flock` sobre ele passa na hora; abrir o arquivo de novo criaria uma segunda
+# descrição e o filho esperaria pelo próprio pai até desistir.
+TRAVA_DA_ATUALIZACAO=".update.lock"
+segurar_trava_da_atualizacao() {  # segurar_trava_da_atualizacao [segundos de espera]
+  local espera="${1:-60}"
+  command -v flock >/dev/null 2>&1 || {
+    c_ylw "⚠ 'flock' não encontrado: não consigo impedir duas atualizações ao mesmo tempo. Não rode outra enquanto esta não terminar."
+    return 0
+  }
+  if [ "${DESKCOMM_TRAVA_HERDADA:-}" = "1" ] && { true >&9; } 2>/dev/null; then
+    flock -n 9 && return 0
+  fi
+  exec 9>"${PROJECT_DIR:?}/${TRAVA_DA_ATUALIZACAO}"
+  flock -w "$espera" 9
+}
+
 vigia_armar() {  # vigia_armar <versão que estava no ar antes desta atualização>
   local de="${1:-}" arq tmp
   [[ "$de" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+ ]] || return 0
