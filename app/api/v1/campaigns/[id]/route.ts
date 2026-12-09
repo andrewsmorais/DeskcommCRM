@@ -15,6 +15,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { carregarCampanha } from "@/lib/campanhas/acoes";
 import { ehEditavel, ehTerminal } from "@/lib/campanhas/maquina-de-estados";
+import { lerMidia, problemaDaLegenda } from "@/lib/campanhas/midia";
 import { gravarPool, lerPoolExtra } from "@/lib/campanhas/pool-de-numeros";
 import { editarCampanhaSchema, ritmoCoerente } from "@/lib/campanhas/schemas";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -31,7 +32,7 @@ const COLUNAS =
   "snapshot_excluded, scheduled_at, prepared_at, started_at, paused_at, completed_at, " +
   "cancelled_at, failure_code, intervalo_segundos, janela_inicio_hora, janela_fim_hora, " +
   "intervalo_max_segundos, pausa_a_cada, pausa_min_segundos, pausa_max_segundos, " +
-  "teto_diario, teto_horario, pipeline_id, stage_id, agent_id, created_at, created_by";
+  "teto_diario, teto_horario, pipeline_id, stage_id, agent_id, created_at, created_by, midia";
 
 export async function GET(
   _req: NextRequest,
@@ -164,6 +165,18 @@ export async function PATCH(
       pausa_min_segundos: valor("pausa_min_segundos"),
       pausa_max_segundos: valor("pausa_max_segundos"),
     });
+    if (erro) return fail("validation_failed", t(erro), 422, { requestId });
+  }
+
+  // Com foto ou vídeo o texto vira legenda, que tem teto no WhatsApp.
+  if (entrada.message_body !== undefined) {
+    const { data: comMidia } = await supabase
+      .from("campaigns")
+      .select("midia")
+      .eq("organization_id", authz.org.orgId)
+      .eq("id", id)
+      .maybeSingle();
+    const erro = problemaDaLegenda(lerMidia((comMidia as { midia?: unknown } | null)?.midia), entrada.message_body);
     if (erro) return fail("validation_failed", t(erro), 422, { requestId });
   }
 

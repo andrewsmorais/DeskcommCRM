@@ -1,5 +1,6 @@
 /**
- * ATRASO SORTEADO E PAUSA DA CAMPANHA, NUM POSTGRES DE VERDADE — migration 0581.
+ * ATRASO SORTEADO, PAUSA E ARQUIVO DA CAMPANHA, NUM POSTGRES DE VERDADE —
+ * migrations 0581 e 0582.
  *
  * A tela e a API já recusam combinações sem sentido (`ritmoCoerente`), mas a
  * coluna é a última palavra: um script, um PATCH antigo ou um `update` à mão
@@ -19,7 +20,7 @@ const pool = new pg.Pool({
 });
 afterAll(() => pool.end());
 
-async function tenta(campos: Record<string, number | null>): Promise<string | null> {
+async function tenta(campos: Record<string, unknown>): Promise<string | null> {
   const c = await pool.connect();
   try {
     await c.query("begin");
@@ -75,5 +76,24 @@ describe("CHECKs do atraso da campanha (0581)", () => {
     expect(await tenta({ pausa_a_cada: 0, pausa_min_segundos: 1, pausa_max_segundos: 1 })).toBe(
       "campaigns_pausa_check",
     );
+  });
+});
+
+describe("CHECK do arquivo da campanha (0582)", () => {
+  const midia = (m: Record<string, unknown>) => JSON.stringify(m);
+  const boa = { tipo: "image", storage_path: "org/campanhas/c/a.jpg", media_mime: "image/jpeg", media_size_bytes: 10 };
+
+  it("aceita foto, vídeo e áudio com a forma completa", async () => {
+    for (const tipo of ["image", "video", "audio"]) {
+      expect(await tenta({ midia: midia({ ...boa, tipo }) })).toBeNull();
+    }
+  });
+
+  it("recusa tipo fora da lista e descritor sem caminho ou tamanho", async () => {
+    expect(await tenta({ midia: midia({ ...boa, tipo: "document" }) })).toBe("campaigns_midia_check");
+    const { storage_path: _semCaminho, ...semCaminho } = boa;
+    expect(await tenta({ midia: midia(semCaminho) })).toBe("campaigns_midia_check");
+    expect(await tenta({ midia: midia({ ...boa, media_size_bytes: "10" }) })).toBe("campaigns_midia_check");
+    expect(await tenta({ midia: JSON.stringify(["x"]) })).toBe("campaigns_midia_check");
   });
 });

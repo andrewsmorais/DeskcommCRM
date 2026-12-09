@@ -49873,6 +49873,24 @@ begin
   end if;
 end $$;
 
+-- ---- arquivo da campanha: foto, video ou audio (migration 0582) ----
+
+alter table public.campaigns add column if not exists midia jsonb;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'campaigns_midia_check') then
+    alter table public.campaigns add constraint campaigns_midia_check check (
+      midia is null
+      -- `coalesce`: chave ausente vira NULL, e CHECK com NULL PASSA.
+      or coalesce(jsonb_typeof(midia) = 'object'
+          and midia->>'tipo' in ('image', 'video', 'audio')
+          and jsonb_typeof(midia->'storage_path') = 'string'
+          and jsonb_typeof(midia->'media_mime') = 'string'
+          and jsonb_typeof(midia->'media_size_bytes') = 'number', false));
+  end if;
+end $$;
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ DE PROPÓSITO, NENHUMA FUNÇÃO É CRIADA DEPOIS DESTE BLOCO. Apêndice que cria

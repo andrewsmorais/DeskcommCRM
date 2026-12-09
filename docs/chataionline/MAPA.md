@@ -304,7 +304,7 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
   `.changes/email-confirmado-e-um-cartao-um-teste.md`. **Ainda sem prova pela tela** da tela
   "Confirme seu e-mail" (precisa do e-mail ligado; fazer com a conta de cliente na VPS).
 
-## 09/12 — Campanha com atraso sorteado e pausa a cada N mensagens (Opus 5.5 alto)
+## 09/12 — Campanha com arquivo (foto, vídeo, áudio), atraso sorteado e pausa (Opus 5.5 alto)
 
 - Pedido do dono (print "Configurações de atraso": 17–35 s antes de cada mensagem; 120–140 s
   depois de cada 10). Migration **0581**: `campaigns.intervalo_max_segundos`, `pausa_a_cada`,
@@ -317,3 +317,11 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
 - Telas: Nova campanha (bloco "Atraso entre mensagens") e o ritmo na página da campanha.
 - Testes: `lib/campanhas/ritmo-atraso.test.ts`, `tests/invariants/atraso-da-campanha.test.ts`.
   Fragmento `.changes/atraso-sorteado-da-campanha.md`. Ainda sem prova pela tela.
+- **Arquivo da campanha** (migration **0582**, `campaigns.midia jsonb` + CHECK `campaigns_midia_check`
+  com `coalesce`, pelo mesmo motivo do NULL). Rota `POST/DELETE /api/v1/campaigns/:id/midia`
+  (rascunho ou pausada; tipo pelos bytes em `lib/campanhas/midia.ts`; caminho
+  `<org>/campanhas/<campanha>/<uuid>.<ext>` no bucket `whatsapp-media`). Na rodada: foto/vídeo =
+  uma bolha com legenda (texto até 1024); áudio = texto e depois o áudio (`planoDeEnvio`). A URL é
+  assinada a cada envio (mesmo caminho da mídia da prospecção). Arquivo sumido → campanha pausa
+  com `failure_code = midia_indisponivel`. Tela: bloco "Arquivo junto da mensagem" na página da
+  campanha. Testes: `lib/campanhas/midia.test.ts`, `lib/campanhas/arquivo-na-rodada.test.ts`.
