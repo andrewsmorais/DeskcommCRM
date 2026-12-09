@@ -53,10 +53,14 @@ interface RouteParams {
 type Autorizado = Extract<Awaited<ReturnType<typeof requireRole>>, { ok: true }>;
 
 /** Depois da autenticação e do extra: a campanha, e se ela aceita mudar o arquivo. */
-async function carregar(authz: Autorizado, requestId: string, params: RouteParams["params"]) {
+async function carregar(
+  admin: ReturnType<typeof createAdminClient>,
+  authz: Autorizado,
+  requestId: string,
+  params: RouteParams["params"],
+) {
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const { id } = await params;
-  const admin = createAdminClient();
   const carregada = await carregarCampanha(admin, authz.org.orgId, id);
   if (!carregada.ok) {
     return {
@@ -83,7 +87,7 @@ async function carregar(authz: Autorizado, requestId: string, params: RouteParam
       ),
     };
   }
-  return { ok: true as const, t, id, admin, atual };
+  return { ok: true as const, t, id, atual };
 }
 
 /** Apaga o arquivo antigo DEPOIS de a linha apontar para o novo (ou para nada). */
@@ -110,9 +114,11 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   // Campanhas só na empresa com o extra (o mesmo da prospecção).
   const semOExtra = await exigirExtra(authz.org.orgId, "prospeccao", { requestId });
   if (semOExtra) return semOExtra;
-  const p = await carregar(authz, requestId, params);
+  // Client ADMIN: o papel `authenticated` só lê `campaigns` (migration 0375).
+  const admin = createAdminClient();
+  const p = await carregar(admin, authz, requestId, params);
   if (!p.ok) return p.response;
-  const { t, id, admin, atual } = p;
+  const { t, id, atual } = p;
 
   const corpo = await lerCorpoComTeto(req, MAIOR_TETO + 1_048_576, {
     requestId,
@@ -196,9 +202,11 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
   // Campanhas só na empresa com o extra (o mesmo da prospecção).
   const semOExtra = await exigirExtra(authz.org.orgId, "prospeccao", { requestId });
   if (semOExtra) return semOExtra;
-  const p = await carregar(authz, requestId, params);
+  // Client ADMIN: o papel `authenticated` só lê `campaigns` (migration 0375).
+  const admin = createAdminClient();
+  const p = await carregar(admin, authz, requestId, params);
   if (!p.ok) return p.response;
-  const { t, id, admin, atual } = p;
+  const { t, id, atual } = p;
 
   const { data: gravada } = await admin
     .from("campaigns")
