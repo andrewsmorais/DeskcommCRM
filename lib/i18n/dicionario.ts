@@ -20486,6 +20486,7 @@ export const DICIONARIO: Traducoes = {
   "Extras cobrados à parte": { es: "Extras cobrados aparte" },
   "Contratado": { es: "Contratado" },
   "Prospecção automática": { es: "Prospección automática" },
+  "Prospecção e campanhas (disparo em massa)": { es: "Prospección y campañas (envío masivo)" },
   "Ligações por IA e Cold Call": { es: "Llamadas por IA y Cold Call" },
   "Respostas da IA em nota de voz": { es: "Respuestas de la IA en nota de voz" },
   "Precisa de mais do que o Escala oferece, ou de um extra como prospecção, ligações ou respostas em áudio?": { es: "¿Necesita más de lo que ofrece Escala, o un extra como prospección, llamadas o respuestas en audio?" },

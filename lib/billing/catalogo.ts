@@ -164,7 +164,7 @@ export function escalaComProposta(personalizados: unknown): boolean {
  * plataforma os ligou (`subscriptions.extras`, migration 0562).
  */
 export const EXTRAS_COBRADOS_A_PARTE = {
-  prospeccao: { nome: "Prospecção automática" },
+  prospeccao: { nome: "Prospecção e campanhas (disparo em massa)" },
   ligacoes: { nome: "Ligações por IA e Cold Call" },
   nota_de_voz: { nome: "Respostas da IA em nota de voz" },
 } as const;

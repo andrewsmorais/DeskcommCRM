@@ -67,7 +67,7 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
   const [conflitoAsaas, setConflitoAsaas] = React.useState<string | null>(null);
   const [extras, setExtras] = React.useState<string[]>([]);
   const rotulosDosExtras: Record<(typeof EXTRAS)[number], string> = {
-    prospeccao: t("Prospecção automática"),
+    prospeccao: t("Prospecção e campanhas (disparo em massa)"),
     ligacoes: t("Ligações por IA e Cold Call"),
     nota_de_voz: t("Respostas da IA em nota de voz"),
   };
