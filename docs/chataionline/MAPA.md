@@ -425,6 +425,18 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
   (`diaDaSemanaNoFuso`). Tela: `components/campanhas/HorarioPorDia.tsx`, nas telas de criar e de
   editar o ritmo (muda até com a campanha rodando, como o resto do ritmo).
 
+## 09/12 — Agente mais didático: jeito de falar e quando mandar o link (Opus 5.5 alto)
+
+- Pedido do dono (inspirado na Umbler Talk): quadro de **tom** (Amigável, Direto, Persuasivo, Formal, com
+  frase de exemplo), **emojis**, **tamanho** e **link + momento de mandar** (só se pedir / interesse /
+  junto com o preço / depois das dúvidas). Componente `app/app/ai/agents/[id]/_components/JeitoDeConversar.tsx`,
+  regra pura em `lib/ai/agents/jeito-de-conversar.ts`.
+- **Sem coluna nova:** o quadro escreve um trecho nas instruções, entre `### Jeito de conversar (preenchido
+  pelo painel)` e `### Fim do jeito de conversar`, com uma linha `Escolhas: tom=…` que permite ler de volta.
+  Reaplicar troca só o trecho. A pessoa vê o que a IA lê. Link só `http(s)` sem espaços.
+- Objetivo do agente virou cartões com o que cada um faz (`OBJETIVOS_DO_AGENTE.descricao`).
+- Testes: `lib/ai/agents/jeito-de-conversar.test.ts`, `tests/unit/jeito-de-conversar-na-tela.test.tsx`.
+
 ## 09/12 — Design novo (Opus 5.5 alto)
 
 - Referência: foto do painel "Finexy" mandada pelo dono, com o laranja trocado por `#432dd7`, mais tema
