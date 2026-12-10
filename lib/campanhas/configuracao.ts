@@ -24,6 +24,8 @@
  */
 import { z } from "zod";
 
+import { RODAPE_MAXIMO, RODAPE_PADRAO, rodapeTemPalavraDeSaida } from "./rodape";
+
 /**
  * 72 horas: decisão do dono do produto em 2026-09-18. Três dias pegam quem
  * responde no fim de semana sem atribuir à campanha uma conversa que começou por
@@ -41,6 +43,22 @@ export const configuracaoDeCampanhasSchema = z.object({
   janela_fim_hora: z.number().int().min(1).max(24).nullable().default(null),
   teto_diario: z.number().int().min(1).max(10_000).nullable().default(null),
   teto_horario: z.number().int().min(1).max(10_000).nullable().default(null),
+  /**
+   * O rodapé "como deixar de receber" no fim de toda mensagem de campanha
+   * (`lib/campanhas/rodape.ts`). LIGADO por padrão — decisão do dono em
+   * 09/12/2026 —, inclusive para quem já tinha padrões gravados antes dele
+   * existir: o `default` do zod preenche a chave ausente.
+   */
+  rodape_ligado: z.boolean().default(true),
+  rodape_texto: z
+    .string()
+    .trim()
+    .min(1)
+    .max(RODAPE_MAXIMO)
+    .refine(rodapeTemPalavraDeSaida, {
+      message: "O rodapé precisa dizer a palavra que a pessoa responde para sair (SAIR, PARE, PARAR ou STOP).",
+    })
+    .default(RODAPE_PADRAO),
 });
 
 export type ConfiguracaoDeCampanhas = z.infer<typeof configuracaoDeCampanhasSchema>;
@@ -52,6 +70,8 @@ export const CONFIGURACAO_PADRAO: ConfiguracaoDeCampanhas = {
   janela_fim_hora: null,
   teto_diario: null,
   teto_horario: null,
+  rodape_ligado: true,
+  rodape_texto: RODAPE_PADRAO,
 };
 
 /**

@@ -6,6 +6,7 @@ import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { recordSend } from "@/lib/agent-engine/pacing/store";
 import { beginServiceAtOrigin } from "@/lib/atendimento/origem";
 import { audit } from "@/lib/audit";
+import { RODAPE_PADRAO } from "./rodape";
 import { rodarUmaRodadaDeCampanha } from "@/lib/campanhas/rodada";
 import { verificarRecursoDoPlano } from "@/lib/billing/acesso";
 
@@ -69,7 +70,13 @@ interface Consulta {
   filtros: Array<[string, unknown]>;
 }
 
-function banco(campanha: Record<string, unknown>, { urlAssinada = "https://supa.example/storage/v1/object/sign/x" as string | null } = {}) {
+function banco(
+  campanha: Record<string, unknown>,
+  {
+    urlAssinada = "https://supa.example/storage/v1/object/sign/x" as string | null,
+    settings = undefined as unknown,
+  } = {},
+) {
   const pausaAplicada = true;
   const erroNaPausa = false;
   const consultas: Consulta[] = [];
@@ -79,7 +86,10 @@ function banco(campanha: Record<string, unknown>, { urlAssinada = "https://supa.
     const consulta: Consulta = { tabela, campos: "", filtros: [] };
     const resposta = () => {
       consultas.push(consulta);
-      if (tabela === "organizations") return { data: [], error: null };
+      // A leitura do rodapé (`settings`) é a única de `organizations` que pede
+      // UMA linha; as outras (suspensas, paradas) pedem lista.
+      if (tabela === "organizations")
+        return consulta.campos === "settings" ? { data: { settings }, error: null } : { data: [], error: null };
       if (tabela === "campaigns") {
         if (!consulta.alteracao) return { data: [campanha], error: null };
         if (consulta.alteracao.status === "paused")
@@ -172,7 +182,7 @@ describe("o arquivo da campanha na rodada", () => {
     const stub = banco({ ...BASE, midia: null });
     expect((await rodarUmaRodadaDeCampanha(stub.admin, AGORA)).enviadas).toBe(1);
     expect(entradas()).toHaveLength(1);
-    expect(entradas()[0]).toMatchObject({ type: "text", body: "Olá!" });
+    expect(entradas()[0]).toMatchObject({ type: "text", body: `Olá!\n\n${RODAPE_PADRAO}` });
     expect(entradas()[0]!.media_url).toBeUndefined();
     expect((entradas()[0]!.metadata as Record<string, unknown>).idempotency_key).toBe("campaign:destinatario");
   });
@@ -183,7 +193,7 @@ describe("o arquivo da campanha na rodada", () => {
     expect(entradas()).toHaveLength(1);
     expect(entradas()[0]).toMatchObject({
       type: "image",
-      body: "Olá!",
+      body: `Olá!\n\n${RODAPE_PADRAO}`,
       media_url: "https://supa.example/storage/v1/object/sign/x",
       media_mime: "image/jpeg",
     });
@@ -223,5 +233,31 @@ describe("o arquivo da campanha na rodada", () => {
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "campaign.paused", metadata: { reason: "midia_indisponivel" } }),
     );
+  });
+});
+
+describe("o rodapé de saída na rodada", () => {
+  it("vem ligado por padrão, mesmo em organização que nunca abriu a configuração", async () => {
+    const stub = banco({ ...BASE, midia: null }, { settings: {} });
+    await rodarUmaRodadaDeCampanha(stub.admin, AGORA);
+    expect(entradas()[0]!.body).toBe(`Olá!\n\n${RODAPE_PADRAO}`);
+  });
+
+  it("desligado em Campanhas › Configuração, a mensagem sai sem ele", async () => {
+    const stub = banco(
+      { ...BASE, midia: null },
+      { settings: { campanhas: { rodape_ligado: false } } },
+    );
+    await rodarUmaRodadaDeCampanha(stub.admin, AGORA);
+    expect(entradas()[0]!.body).toBe("Olá!");
+  });
+
+  it("com texto próprio, sai o texto da organização", async () => {
+    const stub = banco(
+      { ...BASE, midia: null },
+      { settings: { campanhas: { rodape_texto: "Não quer mais? Responda PARE." } } },
+    );
+    await rodarUmaRodadaDeCampanha(stub.admin, AGORA);
+    expect(entradas()[0]!.body).toBe("Olá!\n\nNão quer mais? Responda PARE.");
   });
 });

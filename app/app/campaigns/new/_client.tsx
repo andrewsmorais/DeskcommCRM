@@ -24,6 +24,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { AvisoDoRodape } from "@/app/app/campaigns/_components/AvisoDoRodape";
 import { useCriarCampanha, usePreviaDaAudiencia } from "@/hooks/campanhas/useCampanhas";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { useT } from "@/hooks/i18n/useT";
@@ -362,6 +363,7 @@ export function NovaCampanha({ gruposIniciais = [] }: { gruposIniciais?: string[
           placeholder={t("Escreva como você falaria com uma pessoa só.")}
           aria-label={t("Texto da mensagem")}
         />
+        <AvisoDoRodape />
         <div className="space-y-1 text-sm text-muted-foreground">
           <p>{t("Você pode usar:")}</p>
           <ul className="space-y-1">
