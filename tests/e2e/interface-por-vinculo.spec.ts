@@ -21,10 +21,13 @@ const nav = (page: Page) => page.getByRole("navigation", { name: "Navegação pr
 /** A tela aparece no ⌘K? Abre, procura, fecha — sem navegar. */
 async function temNoAtalho(page: Page, tela: string): Promise<boolean> {
   await page.keyboard.press("ControlOrMeta+k");
-  const busca = page.getByRole("combobox");
+  // Dentro da caixa do atalho: a tela de perfil tem os seus próprios seletores
+  // (idioma, fuso), que também são "combobox" e "option" para o navegador.
+  const atalho = page.getByRole("dialog");
+  const busca = atalho.getByRole("combobox");
   await busca.waitFor();
   await busca.fill(tela);
-  const n = await page.getByRole("option").filter({ hasText: tela }).count();
+  const n = await atalho.getByRole("option").filter({ hasText: tela }).count();
   await page.keyboard.press("Escape");
   await busca.waitFor({ state: "hidden" });
   return n > 0;

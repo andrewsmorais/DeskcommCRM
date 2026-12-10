@@ -135,6 +135,8 @@ test("org única oferece criação, responsável aceita e A→B→A não mistura
     await page.getByRole("link", { name: "Voltar ao aplicativo" }).click();
     // `/app` leva à tela inicial, que desde 09/12/2026 é a Início.
     await page.waitForURL("**/app/inicio", { waitUntil: "load" });
+    // A Início é o resumo do mês; as conversas que este caso mede estão na Inbox.
+    await page.goto("/app/inbox", { waitUntil: "load" });
     await expect(page.locator("[data-conversation-id]").getByText(`Cliente A ${suffix}`, { exact: true })).toBeVisible();
     const cookieBeforeFailure = (await page.context().cookies()).find(cookie => cookie.name === "active_org")?.value;
     await page.route("**/app/**", async route => {

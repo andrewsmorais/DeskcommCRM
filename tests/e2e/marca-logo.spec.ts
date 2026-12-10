@@ -394,6 +394,8 @@ async function medirImagem(img: Locator): Promise<LogoNaTela> {
  * Nenhuma asserção ficou mais frouxa: o caso continua vermelho se o logo sumir
  * de verdade — só passa a dizer QUAL das coisas aconteceu.
  */
+const MARCA_DO_MENU = ".flow-pilula-da-marca";
+
 async function logoDaBarra(page: Page): Promise<LogoNaTela | null> {
   await expect(
     page,
@@ -401,10 +403,12 @@ async function logoDaBarra(page: Page): Promise<LogoNaTela | null> {
       `(redirect de auth, onboarding, suspensão, 403 ou o gate de MFA).`,
   ).toHaveURL(/\/app(\/|$)/, { timeout: 15_000 });
 
-  const casca = page.locator("aside").first();
+  // Desde o design de 09/12/2026 a marca mora na pílula da esquerda da barra de
+  // cima, e não mais no topo de uma barra lateral (`<aside>`).
+  const casca = page.locator(MARCA_DO_MENU).first();
   await expect(
     casca,
-    `a casca do app não montou em /app — ${page.url()}. Sem <aside> não há o que medir.`,
+    `a casca do app não montou em /app — ${page.url()}. Sem a pílula da marca não há o que medir.`,
   ).toBeAttached({ timeout: 15_000 });
 
   const img = casca.locator("img").first();
@@ -570,7 +574,7 @@ async function barraMostraLogoDe(
   onde: string,
 ): Promise<LogoNaTela> {
   await expect(
-    page.locator("aside").first().locator("img").first(),
+    page.locator(MARCA_DO_MENU).first().locator("img").first(),
     `${onde}: a barra lateral não passou a mostrar o logo da camada — esperava um src ` +
       `com "brand-logos/${caminhoNoBucket}" e há outro (ou nenhum)`,
   ).toHaveAttribute("src", new RegExp(`brand-logos/${caminhoNoBucket}`), { timeout: 15_000 });

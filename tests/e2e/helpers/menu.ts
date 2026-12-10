@@ -48,5 +48,17 @@ export async function abrirSecao(page: Page, secao: Secao): Promise<Locator> {
 /** O caminho inteiro: ícone da seção, depois a pílula da tela. */
 export async function irPeloMenu(page: Page, secao: Secao, tela: string): Promise<void> {
   const paginas = await abrirSecao(page, secao);
-  await paginas.getByRole("link", { name: tela, exact: true }).click();
+  await paginaNoTopo(paginas, tela).click();
+}
+
+/**
+ * A pílula de uma tela, pelo NOME. O nome acessível da pílula pode trazer junto
+ * o que mora dentro dela — o contador (“Fila 3”) e o aviso do ponto de saúde
+ * das conexões —, então a busca ancora no COMEÇO do nome e não exige o nome
+ * inteiro: “Conexões” acha “Conexões Conexão com problema”, e não acha “Ver
+ * tudo em Canais”.
+ */
+export function paginaNoTopo(paginas: Locator, tela: string): Locator {
+  const escapado = tela.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return paginas.getByRole("link", { name: new RegExp(`^${escapado}(?:\\s|$)`) });
 }

@@ -36,11 +36,15 @@ export function UserMenu() {
 
   return (
     <div className="flex items-center gap-2">
-      <SeletorDeIdioma />
-      {/* No computador o tema mora na coluna de ícones (sol e lua, como na
-          prévia de 09/12/2026). O botão continua MONTADO — é ele quem guarda o
-          atalho Ctrl+Shift+L — e aparece só no celular, onde a coluna não existe. */}
-      <ThemeToggle className="md:hidden" />
+      {/* No celular o idioma e o tema descem para o rodapé da gaveta do menu:
+          a barra de cima não comporta onze botões em 390px. */}
+      <div className="hidden md:block">
+        <SeletorDeIdioma />
+      </div>
+      {/* O tema mora na coluna de ícones (computador) e na gaveta (celular),
+          como na prévia de 09/12/2026. Este botão continua MONTADO, escondido,
+          porque é ele quem guarda o atalho Ctrl+Shift+L. */}
+      <ThemeToggle className="hidden" />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button

@@ -439,7 +439,14 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
   menu sem a Início cai em Conversas). Redirecionamentos explícitos para `/app/inbox` (fim do onboarding,
   troca de empresa, suporte) ficaram como estavam.
   O "AI" do logo trocou o roxo antigo `#6D28D9` pelo `text-accent`. Testes de tela ajustados ao menu novo
-  com `tests/e2e/helpers/menu.ts` (`abrirSecao`, `irPeloMenu`).
+  com `tests/e2e/helpers/menu.ts` (`abrirSecao`, `irPeloMenu`, `paginaNoTopo` — o nome da pílula começa
+  pelo nome da tela, mas traz junto contador e ponto de saúde).
+- **Terceira volta (CI do PR #29):** no celular (390px) a barra de cima estourava a largura: a pílula da
+  marca some abaixo de `md`, e **idioma e tema descem para o pé da gaveta** (`MobileSidebar`,
+  `SeletorDeTema.tsx` deitado); o `ThemeToggle` fica montado e escondido só para guardar o Ctrl+Shift+L.
+  A barra de ações da conversa ficou `gap-1` com botões de texto `px-2.5` (`TEXTO_COMPACTO`), para caber
+  numa fileira em 1280px com a fonte Inter. A versão no trilho ganhou "versão" para leitor de tela.
+  Testes da marca (`marca-logo`, `logo-moldura-no-tema-escuro`) medem agora a `.flow-pilula-da-marca`.
 - Mudanças: tokens em `app/globals.css` (fundo `#f2f2f2`, rampa roxa, `--color-ink` para botão e pílula
   ativa), fonte Inter (`app/fonts/inter-100-900-latin.woff2`), `components/ui` (botão em pílula preto,
   cartão 22px sem borda, campo 12px), moldura (`TopBar` em pílulas, `SecoesDoTopo.tsx` novo com os mesmos

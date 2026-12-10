@@ -8,22 +8,20 @@ import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { ConnectionHealthDot } from "@/components/connections/ConnectionHealthDot";
 import { ContadorDaFila } from "@/components/shell/ContadorDaFila";
 import { ContadorDeCasos } from "@/components/shell/ContadorDeCasos";
+import { SeletorDeTema } from "@/components/shell/SeletorDeTema";
 import { VersionFooter } from "@/components/shell/VersionFooter";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { type NavGroupId, GRUPO_NO_RODAPE, sidebarGroups } from "@/lib/navigation/registry";
 import { entradaDaSecao, secaoDaRota } from "@/lib/navigation/secao-ativa";
-import { useTheme } from "@/lib/theme";
 import {
   ChartBar,
   ChatsCircle,
   Gear,
   Kanban,
-  Moon,
   PlugsConnected,
   Robot,
   SignOut,
-  Sun,
 } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
@@ -59,37 +57,6 @@ const PILULA =
   "flow-trilho-pilula flex flex-col items-center gap-1 rounded-full p-1.5";
 const BOTAO =
   "flow-trilho-botao relative flex size-11 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden";
-
-function SeletorDeTema() {
-  const t = useT();
-  const { resolvedTheme, setTheme } = useTheme();
-  return (
-    <div className={PILULA} role="group" aria-label={t("Tema")}>
-      <button
-        type="button"
-        className={BOTAO}
-        aria-label={t("Tema claro")}
-        aria-pressed={resolvedTheme === "light"}
-        title={t("Tema claro")}
-        onClick={() => setTheme("light")}
-        suppressHydrationWarning
-      >
-        <Sun size={20} aria-hidden />
-      </button>
-      <button
-        type="button"
-        className={BOTAO}
-        aria-label={t("Tema escuro")}
-        aria-pressed={resolvedTheme === "dark"}
-        title={t("Tema escuro")}
-        onClick={() => setTheme("dark")}
-        suppressHydrationWarning
-      >
-        <Moon size={20} aria-hidden />
-      </button>
-    </div>
-  );
-}
 
 export function TrilhoDoMenu() {
   const t = useT();

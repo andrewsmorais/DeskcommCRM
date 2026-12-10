@@ -24,7 +24,7 @@ export function TopBar() {
     <header className="flow-header sticky top-0 z-20 flex h-[var(--altura-do-topo)] shrink-0 items-center gap-2 bg-bg/95 px-3 backdrop-blur-md md:gap-3 md:px-5">
       <div className="flex min-w-0 shrink-0 items-center gap-2">
         <MobileSidebar />
-        <div className="flow-pilula-da-marca flex h-[52px] items-center rounded-full py-1.5 pr-5 pl-1.5">
+        <div className="flow-pilula-da-marca hidden h-[52px] items-center rounded-full py-1.5 pr-5 pl-1.5 md:flex">
           <MarcaDoMenu collapsed={false} />
         </div>
         <TenantSwitcher />
@@ -32,15 +32,15 @@ export function TopBar() {
       <div className="flex min-w-0 flex-1 justify-center">
         <PaginasDaSecao />
       </div>
-      <div className="flex shrink-0 items-center gap-2">
-        <div className="flow-pilula-de-acoes flex items-center gap-1 rounded-full p-1.5">
+      <div className="flex min-w-0 shrink-0 items-center gap-1 md:gap-2">
+        <div className="flow-pilula-de-acoes flex items-center gap-0 rounded-full p-0.5 md:gap-1 md:p-1.5">
           <SearchTrigger />
           <BotaoDeAjuda />
           <BotaoDoChatDaEquipe />
           <AlertsBell />
           <AvisoDePropostaEmDestaque />
         </div>
-        <div className="flow-pilula-de-acoes flex items-center rounded-full p-1">
+        <div className="flow-pilula-de-acoes flex items-center rounded-full p-0.5 md:p-1">
           <UserMenu />
         </div>
       </div>

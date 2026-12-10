@@ -39,7 +39,9 @@ export function SnoozeButton({ conversationId, snoozeUntil, disabled }: Props) {
           size="sm"
           variant="outline"
           disabled={disabled || isPending}
-          className="flex items-center gap-1"
+          // `px-2.5`: mesmo aperto dos botões de texto do cabeçalho da conversa
+          // (TEXTO_COMPACTO em ConversationHeader), onde este botão mora.
+          className="flex items-center gap-1 px-2.5"
         >
           <Clock size={12} weight="regular" aria-hidden />
           {isActive ? t("Lembrete ativo") : t("Lembrar")}
