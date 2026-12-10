@@ -87,6 +87,13 @@ interface Props {
  * `t(STATUS_LABEL[status] ?? status)`, e um buraco imprime o token cru em inglês
  * no rosto do atendente. Vigiado pelo invariante de espelho.
  */
+/**
+ * Botão de TEXTO da barra de ações: 10px de cada lado em vez de 12. Com a fonte
+ * do design de 09/12/2026 a barra passou da caixa útil em 1280px por ~27px; os
+ * botões de texto devolvem 8px cada, o `gap-1` mais 14 e o `px-3` do cabeçalho 8.
+ */
+const TEXTO_COMPACTO = "px-2.5";
+
 const STATUS_LABEL: Record<string, string> = {
   open: "Aberta",
   pending: "Aberta",
@@ -223,7 +230,7 @@ export function ConversationHeader({
     // de antes (uma linha), e quando aperta a barra desce para a linha de baixo.
     // Nenhuma ação some — um menu "mais" esconderia o "Lembrar" que a spec
     // `canais-baseline` clica, e, pior, esconderia ação de quem atende.
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background px-3 py-3">
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-1.5">
           <ChannelLogo channel={conversation.channel_sessions} size={20} />
@@ -311,7 +318,10 @@ export function ConversationHeader({
           barra inteira para baixo. Ela também não é `shrink-0`, pelo mesmo
           motivo da barra. */}
       <div className="flex min-w-0 flex-col items-end gap-1">
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      {/* `gap-1` e os botões de texto com `px-2.5` (TEXTO_COMPACTO): com a fonte
+          do design de 09/12/2026 a barra media ~27px a mais que a caixa útil em
+          1280px e o "Arquivar" descia sozinho para uma segunda fileira. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
         {/* Primeira da barra e sem rótulo escrito: é ferramenta de LEITURA, não
             ação de atendimento, e não muda de lugar com o estado da conversa.
             Só o ícone porque a barra já quebrou a caixa útil em 1280px uma vez
@@ -359,6 +369,7 @@ export function ConversationHeader({
         {isOpen && (
           <Button
             size="sm"
+            className={TEXTO_COMPACTO}
             variant="default"
             disabled={claim.isPending}
             // O rótulo NÃO muda (é contrato: `inbox-header-nao-trava` e o
@@ -379,6 +390,7 @@ export function ConversationHeader({
         {isMineAssigned && (
           <Button
             size="sm"
+            className={TEXTO_COMPACTO}
             variant="outline"
             disabled={release.isPending}
             onClick={() => release.mutate({ conversation_id: conversation.id })}
@@ -401,6 +413,7 @@ export function ConversationHeader({
         {podeDevolver && (
           <Button
             size="sm"
+            className={TEXTO_COMPACTO}
             variant="outline"
             disabled={retomar.isPending}
             data-testid="devolver-ao-automatico"
@@ -423,6 +436,7 @@ export function ConversationHeader({
         {podePausar && (
           <Button
             size="sm"
+            className={TEXTO_COMPACTO}
             variant="outline"
             disabled={pausar.isPending}
             data-testid="pausar-o-automatico"
@@ -436,7 +450,7 @@ export function ConversationHeader({
           </Button>
         )}
         {!encerrada && (
-          <Button size="sm" variant="outline" onClick={() => setReassignOpen(true)}>
+          <Button size="sm" variant="outline" className={TEXTO_COMPACTO} onClick={() => setReassignOpen(true)}>
             {t("Transferir")}
           </Button>
         )}
@@ -456,6 +470,7 @@ export function ConversationHeader({
         {!encerrada && (
           <Button
             size="sm"
+            className={TEXTO_COMPACTO}
             variant="outline"
             disabled={close.isPending}
             onClick={() => {
@@ -470,7 +485,7 @@ export function ConversationHeader({
             {t("Fechar")}
           </Button>
         )}
-        {encerrada && <Button size="sm" variant="outline" disabled={reopen.isPending}
+        {encerrada && <Button size="sm" variant="outline" className={TEXTO_COMPACTO} disabled={reopen.isPending}
           onClick={() => reopen.mutate({ conversation_id: conversation.id, expected_revision: conversation.service_revision })}>
           {t("Reabrir")}
         </Button>}
@@ -486,6 +501,7 @@ export function ConversationHeader({
           <Button
             size="sm"
             variant="ghost"
+            className={TEXTO_COMPACTO}
             disabled={arquivar.isPending}
             onClick={() => setConfirmArquivarOpen(true)}
           >

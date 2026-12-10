@@ -3,24 +3,24 @@ import type { Regua } from "./contraste";
 // ARQUIVO GERADO AUTOMATICAMENTE a partir de app/globals.css.
 export const REGUA_DO_PRODUTO: Regua = {
   rampaDoProduto: [
-    "#f5f3ff",
-    "#eef2ff",
-    "#ddd6fe",
-    "#c4b5fd",
-    "#a78bfa",
-    "#8b5cf6",
-    "#6354df",
-    "#5141bd",
-    "#433291",
-    "#34266d",
-    "#1e1542",
+    "#f1effd",
+    "#e4e0fb",
+    "#cac2f7",
+    "#a99cf1",
+    "#8673ea",
+    "#5e48e0",
+    "#432dd7",
+    "#3622b4",
+    "#2b1b8f",
+    "#221670",
+    "#150d45",
   ],
   claro: {
     nome: "claro",
     base: [
       {
         chave: "--color-bg",
-        hex: "#eef1f6",
+        hex: "#f2f2f2",
       },
       {
         chave: "--color-surface",
@@ -28,7 +28,7 @@ export const REGUA_DO_PRODUTO: Regua = {
       },
       {
         chave: "--color-surface-elevated",
-        hex: "#f6f8fc",
+        hex: "#f5f5f5",
       },
     ],
     tingidas: [
@@ -171,15 +171,15 @@ export const REGUA_DO_PRODUTO: Regua = {
     base: [
       {
         chave: "--color-bg",
-        hex: "#090a0f",
+        hex: "#111114",
       },
       {
         chave: "--color-surface",
-        hex: "#12131c",
+        hex: "#1a1a1f",
       },
       {
         chave: "--color-surface-elevated",
-        hex: "#181a26",
+        hex: "#232329",
       },
     ],
     tingidas: [
@@ -187,7 +187,7 @@ export const REGUA_DO_PRODUTO: Regua = {
         chave: "--color-accent-soft",
         fonte: {
           tipo: "literal",
-          hex: "#7c3aed",
+          hex: "#432dd7",
           alfa: 0.15,
         },
       },

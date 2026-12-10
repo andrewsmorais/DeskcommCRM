@@ -12,6 +12,7 @@ que o `next/font/google` baixava.
 
 | Arquivo | Família | Pesos | Cobertura | Origem (fonts.gstatic.com) |
 |---|---|---|---|---|
+| `inter-100-900-latin.woff2` | Inter (fonte do CRM desde 09/12/2026, via `--font-inter`) | variável 100–900 | latin | pacote `@fontsource-variable/inter@5.2.5` (`files/inter-latin-wght-normal.woff2`, OFL 1.1) |
 | `geist-100-900-latin.woff2` | Geist (disponível para as variações do design) | variável 100-900 | latin | `geist/v5` |
 | `atkinson-hyperlegible-{400,700}-latin-latin-ext.woff2` | Atkinson Hyperlegible | 400, 700 | latin + latin-ext | `atkinsonhyperlegible/v12` |
 | `ibm-plex-mono-{400,500}-latin-latin-ext.woff2` | IBM Plex Mono | 400, 500 | latin + latin-ext | `ibmplexmono/v20` |

@@ -107,7 +107,7 @@ export function PipelinePageClient({
       // quando uma peça fixa se registra no rodapé (`lib/ui/rodape-ocupado.tsx`).
       // Descontar `3rem` cravados deixava rolagem morta com o painel de voz
       // aberto. A conta é a mesma do Inbox (`components/inbox/InboxLayout.tsx`).
-      className="flex h-[calc(100dvh-var(--space-16)-var(--space-6)-max(var(--space-6),var(--rodape-ocupado,0px)))] min-h-[28rem] flex-col gap-4"
+      className="flex h-[calc(100dvh-var(--altura-do-topo)-var(--space-6)-max(var(--space-6),var(--rodape-ocupado,0px)))] min-h-[28rem] flex-col gap-4"
       // OBSERVÁVEL de propósito, e é a razão de existir desta linha: "a
       // assinatura morreu" e "nada aconteceu" produzem o MESMO silêncio na
       // tela, e sem este valor nem o produto nem o teste conseguem separar as

@@ -425,6 +425,38 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
   (`diaDaSemanaNoFuso`). Tela: `components/campanhas/HorarioPorDia.tsx`, nas telas de criar e de
   editar o ritmo (muda até com a campanha rodando, como o resto do ritmo).
 
+## 09/12 — Design novo (Opus 5.5 alto)
+
+- Referência: foto do painel "Finexy" mandada pelo dono, com o laranja trocado por `#432dd7`, mais tema
+  escuro. Prévia aprovada no canvas "Design novo do CRM". Regra do dono: **só visual**, nenhuma função
+  entra ou sai.
+- **Segunda volta (noite de 09/12):** o dono viu a versão no ar e pediu o sistema "igualzinho à prévia",
+  claro e escuro. Entraram: a **coluna de ícones** (`TrilhoDoMenu.tsx`, seções + sol/lua + sair), as
+  **pílulas das telas da seção** no topo (`PaginasDaSecao.tsx`, substituiu o `SecoesDoTopo.tsx`), a marca
+  numa pílula (`MarcaDoMenu.tsx`, a lógica da marca saiu do `Sidebar.tsx`) e a **tela Início**
+  (`/app/inicio`, só leitura, números reais do mês — `lib/inicio/`). Ao entrar (login, aceite de convite, `/app`) o
+  sistema abre na **Início** — decisão do dono, 19:43 de 09/12 (`homeDaInterface` prefere `/app/inicio`;
+  menu sem a Início cai em Conversas). Redirecionamentos explícitos para `/app/inbox` (fim do onboarding,
+  troca de empresa, suporte) ficaram como estavam.
+  O "AI" do logo trocou o roxo antigo `#6D28D9` pelo `text-accent`. Testes de tela ajustados ao menu novo
+  com `tests/e2e/helpers/menu.ts` (`abrirSecao`, `irPeloMenu`, `paginaNoTopo` — o nome da pílula começa
+  pelo nome da tela, mas traz junto contador e ponto de saúde).
+- **Terceira volta (CI do PR #29):** no celular (390px) a barra de cima estourava a largura: a pílula da
+  marca some abaixo de `md`, e **idioma e tema descem para o pé da gaveta** (`MobileSidebar`,
+  `SeletorDeTema.tsx` deitado); o `ThemeToggle` fica montado e escondido só para guardar o Ctrl+Shift+L.
+  A barra de ações da conversa ficou `gap-1` com botões de texto `px-2.5` (`TEXTO_COMPACTO`), para caber
+  numa fileira em 1280px com a fonte Inter. A versão no trilho ganhou "versão" para leitor de tela.
+  Testes da marca (`marca-logo`, `logo-moldura-no-tema-escuro`) medem agora a `.flow-pilula-da-marca`.
+- Mudanças: tokens em `app/globals.css` (fundo `#f2f2f2`, rampa roxa, `--color-ink` para botão e pílula
+  ativa), fonte Inter (`app/fonts/inter-100-900-latin.woff2`), `components/ui` (botão em pílula preto,
+  cartão 22px sem borda, campo 12px), moldura (`TopBar` em pílulas, `SecoesDoTopo.tsx` novo com os mesmos
+  grupos da barra lateral, `Sidebar` como painel arredondado). Régua de contraste regenerada
+  (`lib/branding/regua-do-produto.ts`) e números dos testes de marca medidos de novo por fora.
+- Detalhes por camada em `docs/chataionline/RAIZ-DO-DESIGN.md`. Fragmento `.changes/design-novo-roxo.md`.
+- **Atenção na VPS:** se em Admin › Marca houver uma cor de destaque gravada, ela continua mandando nos
+  destaques (é a regra da marca própria); para ver o `#432dd7`, deixe a cor de Marca vazia ou ponha
+  `#432dd7` lá.
+
 ## 09/12 — Consertos da auditoria de segurança (run-2) (Opus 5.5 alto)
 
 - Auditoria `quick` com a skill do dono (`~/security-audit-skill/ChatAI-Online/run-2/`): 6 caçadores,
@@ -440,4 +472,3 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
      `asaas_subscription_id` presente e `canceled_at` nulo (`tests/unit/plano-sob-medida.test.ts`).
 - Lacunas que o crítico achou e ficaram para outra rodada (perfil `quick`): concorrência/retentativa do
   POST do plano sob medida, e volume total de arquivos de campanha no Storage. Ver `REPORT.md` da run-2.
-

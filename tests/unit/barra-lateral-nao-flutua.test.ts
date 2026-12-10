@@ -35,7 +35,7 @@ import { describe, expect, it } from "vitest";
  * defeito.
  */
 
-const BARRA = readFileSync("components/shell/Sidebar.tsx", "utf8")
+const BARRA = readFileSync("components/shell/TrilhoDoMenu.tsx", "utf8")
   .replace(/\/\*[\s\S]*?\*\//g, "")
   .replace(/\/\/.*$/gm, "");
 const CASCA = readFileSync("app/app/_components/AppShell.tsx", "utf8")
@@ -54,7 +54,9 @@ describe("a barra ocupa lugar, em vez de flutuar", () => {
     // `h-screen` (100vh), `h-svh` ou `h-dvh`: as três ocupam a altura da tela. A
     // barra hoje usa `h-svh`, que no celular desconta a barra de endereço do
     // navegador — `100vh` ali passa da tela e esconde o rodapé da barra.
-    expect(BARRA).toMatch(/\bh-(?:screen|svh|dvh)\b/);
+    // Desde 09/12/2026 a barra do computador é a coluna de ícones
+    // (`TrilhoDoMenu`), embaixo do topo: a altura é a da tela MENOS o topo.
+    expect(BARRA).toMatch(/\bh-(?:screen|svh|dvh)\b|\bh-\[calc\(100(?:s|d)?vh/);
   });
 
   it("não encolhe", () => {

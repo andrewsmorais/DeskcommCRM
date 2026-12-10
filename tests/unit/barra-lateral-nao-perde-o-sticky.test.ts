@@ -61,10 +61,11 @@ describe("a rede contra scroll horizontal não pode matar o sticky", () => {
     // O outro lado do par. Se alguém trocar por `fixed` para "resolver", volta o
     // defeito que o comentário do Sidebar registra: barra por cima da lista.
     const sidebar = readFileSync(
-      join(__dirname, "..", "..", "components", "shell", "Sidebar.tsx"),
+      join(__dirname, "..", "..", "components", "shell", "TrilhoDoMenu.tsx"),
       "utf8",
     );
-    expect(sidebar).toContain("sticky top-0");
+    // A coluna de ícones (09/12/2026) gruda logo abaixo do topo, não em 0.
+    expect(sidebar).toMatch(/\bsticky top-/);
     expect(sidebar).not.toMatch(/className=\{?[^}]*"fixed /);
   });
 });

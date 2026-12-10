@@ -58,9 +58,10 @@ const FIXTURE = [
 describe("extrairRegua — os pares saem do globals.css, nunca de lista à mão", () => {
   it("acha os dois temas, a rampa do produto e os neutros", () => {
     expect(REGUA.rampaDoProduto).toHaveLength(11);
-    // Paleta violeta do ChatAI Online (decisão do dono, out/2026): o accent do
-    // tema claro é o grau 600, `#6354df`. Antes era a Sage `#506d48`.
-    expect(REGUA.rampaDoProduto[6]).toBe("#6354df");
+    // Design novo do ChatAI Online (decisão do dono, 09/12/2026): o accent do
+    // tema claro é o grau 600, `#432dd7`. Antes era o violeta `#6354df`, e antes
+    // dele a Sage `#506d48`.
+    expect(REGUA.rampaDoProduto[6]).toBe("#432dd7");
     expect(REGUA.claro.neutros).toHaveLength(11);
     expect(REGUA.escuro.neutros[9]).toBe("#090a0f");
     expect(REGUA.claro.base.map((b) => b.chave)).toEqual([
@@ -124,17 +125,17 @@ describe("extrairRegua — os pares saem do globals.css, nunca de lista à mão"
 
   it("reproduz as razões medidas por fora do código", () => {
     // Medidas com a fórmula WCAG 2.x escrita do zero (luminância relativa sRGB),
-    // fora deste módulo, sobre os hex do globals.css (fundos do redesenho,
-    // `#eef1f6`/`#f6f8fc`): #6354df × #eef1f6 = 4,8000; #8b5cf6 × #eef1f6 = 3,7400;
-    // #8b5cf6 × #f6f8fc = 3,9826. Copiar o que
+    // fora deste módulo, sobre os hex do globals.css (fundos do design de
+    // 09/12/2026, `#f2f2f2`/`#f5f5f5`): #432dd7 × #f2f2f2 = 7,2279;
+    // #5e48e0 × #f2f2f2 = 5,3915; #5e48e0 × #f5f5f5 = 5,5362. Copiar o que
     // `medirPares` devolve hoje seria tautologia — a conta tem de vir de fora.
     const pares = medirPares(REGUA.claro, REGUA.rampaDoProduto, 0);
     const razao = (papel: string, superficie: string) =>
       pares.find((p) => p.papel === papel && p.superficie === superficie)?.razao ?? 0;
 
-    expect(razao("--color-accent", "--color-bg")).toBeCloseTo(4.8, 2);
-    expect(razao(":focus-visible/outline", "--color-bg")).toBeCloseTo(3.74, 2);
-    expect(razao(":focus-visible/outline", "--color-surface-elevated")).toBeCloseTo(3.98, 2);
+    expect(razao("--color-accent", "--color-bg")).toBeCloseTo(7.2279, 2);
+    expect(razao(":focus-visible/outline", "--color-bg")).toBeCloseTo(5.3915, 2);
+    expect(razao(":focus-visible/outline", "--color-surface-elevated")).toBeCloseTo(5.5362, 2);
   });
 
   it("a paleta do produto inteira, como está no CSS, cabe nos pisos", () => {
@@ -241,7 +242,10 @@ describe("derivarMarca — as 16 sementes adversariais", () => {
     // `branding-pares-pintados.test.ts` mede no pixel emitido. Este número já
     // esteve afrouxado para "> 0" junto com o piso de componente baixado a 1,5;
     // com o piso de WCAG 1.4.11 (3,0) de volta, a caminhada anda onde deve.
-    expect(deslocados.length).toBe(13);
+    // 14 desde o design novo (09/12/2026): as bases mudaram (#f2f2f2/#f5f5f5 no
+    // claro, #111114/#1a1a1f/#232329 no escuro) e uma semente a mais precisa
+    // andar para continuar acima do piso — o mesmo 14 que os pares pintados medem.
+    expect(deslocados.length).toBe(14);
 
     // O amarelo é o caso que NÃO tem escapatória física: nenhum stop claro de amarelo
     // alcança 3:1 contra `#ffffff`. Se ele parar de andar, a caminhada quebrou.
