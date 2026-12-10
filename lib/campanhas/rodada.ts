@@ -125,6 +125,12 @@ export async function rodarUmaRodadaDeCampanha(
     .from("campaigns")
     .select(COLUNAS_DA_CAMPANHA)
     .eq("status", "running")
+    // JANELA QUE GIRA (auditoria de 09/12/2026, migration 0584). A janela é uma
+    // só para a instalação inteira; ordenada só por `started_at`, 30 campanhas
+    // que não andam (sem o extra, todos os dias da semana desligados, número
+    // desconectado) ocupavam as 30 vagas em TODA rodada, e as campanhas das
+    // outras empresas nunca eram vistas. Quem foi olhado vai para o fim da fila.
+    .order("ultima_avaliacao_em", { ascending: true, nullsFirst: true })
     .order("started_at", { ascending: true })
     .limit(NUMEROS_POR_RODADA * 3);
   if (idsSuspensas.length > 0) {
@@ -152,8 +158,15 @@ export async function rodarUmaRodadaDeCampanha(
     if (await extraForaDaOrganizacao(org, "prospeccao")) semOExtra.add(org);
   }
 
+  // As campanhas que esta rodada OLHOU — andando ou não. Recebem o carimbo de
+  // avaliação no fim e vão para o fim da janela. Quem ficou de fora só porque o
+  // número já foi usado nesta rodada (ou porque a rodada encheu) não é
+  // carimbado: ainda não teve a vez.
+  const olhadas: string[] = [];
+
   for (const campanha of emExecucao) {
     if (semOExtra.has(campanha.organization_id)) {
+      olhadas.push(campanha.id);
       detalhes.push(`${campanha.id.slice(0, 8)}:sem_o_extra`);
       continue;
     }
@@ -161,6 +174,7 @@ export async function rodarUmaRodadaDeCampanha(
     // a vez: sem isso, a última criada poderia monopolizar a fila para sempre.
     if (numerosAtendidos.has(campanha.channel_session_id)) continue;
     if (numerosAtendidos.size >= NUMEROS_POR_RODADA) break;
+    olhadas.push(campanha.id);
 
     try {
       const r = await rodarUmaCampanha(admin, campanha, agora);
@@ -180,6 +194,18 @@ export async function rodarUmaRodadaDeCampanha(
       detalhes.push(`${campanha.id.slice(0, 8)}:erro`);
       numerosAtendidos.add(campanha.channel_session_id);
     }
+  }
+
+  if (olhadas.length > 0) {
+    // Carimbo sem condição de dono: é o worker de serviço, e o id veio da
+    // própria janela. `status = running` evita carimbar quem acabou de concluir
+    // ou pausar nesta rodada — o carimbo só ordena a fila de quem roda.
+    const { error } = await admin
+      .from("campaigns")
+      .update({ ultima_avaliacao_em: agora.toISOString() })
+      .in("id", olhadas)
+      .eq("status", "running");
+    if (error) logger.warn("[campanha] carimbo da janela falhou", { motivo: error.message });
   }
 
   total.detalhe = detalhes.join(" ") || "nada_a_fazer";
