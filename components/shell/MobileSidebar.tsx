@@ -10,6 +10,8 @@ import {
 } from "@/components/ui/sheet";
 import { useT } from "@/hooks/i18n/useT";
 import { SidebarContent } from "@/components/shell/Sidebar";
+import { SeletorDeIdioma } from "@/components/shell/SeletorDeIdioma";
+import { SeletorDeTema } from "@/components/shell/SeletorDeTema";
 import { List } from "@/lib/ui/icons";
 
 /**
@@ -46,6 +48,12 @@ export function MobileSidebar() {
           showCollapseControl={false}
           onNavigate={() => setOpen(false)}
         />
+        {/* Idioma e tema: no celular eles saem da barra de cima (não cabem em
+            390px) e moram no pé da gaveta. */}
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border px-3 py-2">
+          <SeletorDeIdioma />
+          <SeletorDeTema deitado />
+        </div>
       </SheetContent>
     </Sheet>
   );

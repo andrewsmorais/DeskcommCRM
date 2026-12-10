@@ -338,7 +338,7 @@ test.describe("conversar com a IA que abriu o caso", () => {
     // Helvetica cinza é o sintoma de tema não carregado, e ele passa
     // despercebido em screenshot.
     // Fonte do tema do ChatAI Online: Manrope (`--font-sans` em app/globals.css).
-    expect(m.botao.fonte).toMatch(/manrope/i);
+    expect(m.botao.fonte).toMatch(/inter/i); // a letra do design de 09/12/2026
     expect(m.botao.fundo).toMatch(/^rgba?\(/);
     expect(m.botao.fundo).not.toBe("rgba(0, 0, 0, 0)");
 

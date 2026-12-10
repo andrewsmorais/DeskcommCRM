@@ -205,6 +205,9 @@ test.describe("condição com várias regras — uma bolinha por regra", () => {
     await painel.getByRole("button", { name: "Condição", exact: true }).click();
     await preencherRegra(1, "Tem a etiqueta atrasado", "atrasado");
 
+    // A barra de cima é fixa (`sticky`): com a página rolada pelo painel da
+    // direita, o canto do quadro fica atrás dela e o clique cai na barra.
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.locator(".react-flow__pane").click({ position: { x: 20, y: 20 } });
     await expect(page.getByTestId("node-config-sheet")).toHaveCount(0);
 
@@ -232,6 +235,9 @@ test.describe("condição com várias regras — uma bolinha por regra", () => {
     for (let i = 2; i < 5; i++) {
       await painel.getByRole("button", { name: "Condição", exact: true }).click();
     }
+    // A barra de cima é fixa (`sticky`): com a página rolada pelo painel da
+    // direita, o canto do quadro fica atrás dela e o clique cai na barra.
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.locator(".react-flow__pane").click({ position: { x: 20, y: 20 } });
     await expect(saidas).toHaveCount(6); // 5 regras + "nenhuma delas"
     const alturaCom5Regras = await alturaDoCard(page, condicaoId);
@@ -250,6 +256,9 @@ test.describe("condição com várias regras — uma bolinha por regra", () => {
     for (let i = 0; i < 3; i++) {
       await painel.getByRole("button", { name: "Remover condição" }).last().click();
     }
+    // A barra de cima é fixa (`sticky`): com a página rolada pelo painel da
+    // direita, o canto do quadro fica atrás dela e o clique cai na barra.
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.locator(".react-flow__pane").click({ position: { x: 20, y: 20 } });
     await expect(saidas).toHaveCount(3);
 

@@ -259,7 +259,7 @@ test.describe("a passagem para humano chega com contexto", () => {
     expect(m.botao!.visivel).toBe(true);
     expect(m.botao!.altura).toBeGreaterThanOrEqual(28);
     // Fonte do tema do ChatAI Online: Manrope (`--font-sans` em app/globals.css).
-    expect(m.botao!.fonte).toMatch(/manrope/i);
+    expect(m.botao!.fonte).toMatch(/inter/i); // a letra do design de 09/12/2026
     // O convite tem de estar DENTRO da janela quando a pessoa chega. O fio rola
     // sozinho para o fim, e a passagem cala a IA — então o cartão é quase sempre
     // o último evento. Se este par sair da janela, o gesto existe e ninguém o vê.

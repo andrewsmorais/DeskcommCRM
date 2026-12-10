@@ -256,7 +256,12 @@ async function temaDaPagina(page: Page): Promise<string | null> {
  * funcionar tem de reprovar aqui, não consumir o timeout do caso.
  */
 async function escolherTemaPelaTela(page: Page, alvo: "dark" | "light"): Promise<void> {
-  const botao = page.getByRole("button", { name: /^Ativar tema (claro|escuro)$/ }).first();
+  // Desde o design de 09/12/2026 o tema é escolhido no sol e na lua da coluna
+  // de ícones: um botão para cada tema, e não mais um que alterna.
+  const botao = page
+    .getByRole("group", { name: "Tema" })
+    .getByRole("button", { name: alvo === "dark" ? "Tema escuro" : "Tema claro", exact: true })
+    .first();
   await expect(botao, "o controle de tema não está na tela").toBeVisible({ timeout: 15_000 });
   for (let i = 0; i < 4; i++) {
     if ((await temaDaPagina(page)) === alvo) return;
@@ -359,11 +364,16 @@ function anotar(nome: string, dado: unknown): void {
   fs.writeFileSync(evidencia(nome), JSON.stringify(dado, null, 2) + "\n", "utf8");
 }
 
-/** O cabeçalho da barra lateral: o primeiro filho do `<aside>` (`h-14`, `border-b`). */
+/**
+ * Onde a marca mora. Desde o design de 09/12/2026 ela não está mais no topo de
+ * uma barra lateral: é a pílula da esquerda da barra de cima
+ * (`.flow-pilula-da-marca`, em `components/shell/TopBar.tsx`). Todas as medidas
+ * desta spec — o `<img>` do logo, a cadeia sem moldura, o retângulo que não
+ * pode mudar — passam a ser feitas nela.
+ */
+const MARCA = ".flow-pilula-da-marca";
 function cabecalhoDaBarra(page: Page): Locator {
-  // No ChatAI Online a barra tem um invólucro (`.flow-sidebar`) entre o
-  // `<aside>` e o cabeçalho; o cabeçalho é o `.flow-sidebar-brand`.
-  return page.locator("aside .flow-sidebar-brand").first();
+  return page.locator(MARCA).first();
 }
 
 async function medirCaixa(alvo: Locator): Promise<Caixa> {
@@ -406,7 +416,7 @@ test.describe("a moldura do logo no tema escuro", () => {
     await escolherTemaPelaTela(page, "dark");
     expect(await temaDaPagina(page), "o <html> não ficou no tema escuro").toBe("dark");
 
-    const logo = page.locator("aside img").first();
+    const logo = page.locator(`${MARCA} img`).first();
     const m = await medirMoldura(logo);
     anotar("1-barra-escuro.json", m);
     await page.screenshot({ path: evidencia("1-barra-escuro.png") });
@@ -439,7 +449,7 @@ test.describe("a moldura do logo no tema escuro", () => {
     await escolherTemaPelaTela(page, "light");
     expect(await temaDaPagina(page)).toBe("light");
 
-    const m = await medirMoldura(page.locator("aside img").first());
+    const m = await medirMoldura(page.locator(`${MARCA} img`).first());
     anotar("2-barra-claro.json", m);
     await page.screenshot({ path: evidencia("2-barra-claro.png") });
 
@@ -527,7 +537,7 @@ test.describe("a moldura do logo no tema escuro", () => {
     await escolherTemaPelaTela(page, "dark");
     expect(await temaDaPagina(page)).toBe("dark");
 
-    const barra = page.locator("aside").first();
+    const barra = page.locator(MARCA).first();
     // A marca do ChatAI Online é ela mesma um <img src="/logo.png">; o que
     // não pode sobrar é o logo ENVIADO, que mora no Storage (brand-logos).
     await expect(
@@ -541,13 +551,13 @@ test.describe("a moldura do logo no tema escuro", () => {
       "a barra não caiu no ramo `marcaDoProduto` — sem ele não há fronteira para medir",
     ).toBeVisible({ timeout: 15_000 });
 
-    // A negação é sobre TODA a cadeia entre a marca e o `<aside>`, e não só sobre
+    // A negação é sobre TODA a cadeia entre a marca e a pílula, e não só sobre
     // o pai: uma moldura acrescentada em qualquer avô pintaria igual na tela, e
     // uma asserção sobre um nível só passaria verde ao lado do defeito.
     const cadeia = await marca.evaluate((el) => {
       const saida: { tag: string; classe: string; fundo: string; padding: string }[] = [];
       let no = el as HTMLElement | null;
-      while (no && no.tagName.toLowerCase() !== "aside") {
+      while (no && !no.classList.contains("flow-pilula-da-marca")) {
         const cs = getComputedStyle(no);
         saida.push({
           tag: no.tagName.toLowerCase(),
@@ -594,11 +604,10 @@ test.describe("a moldura do logo no tema escuro", () => {
       `o cabeçalho da barra MUDOU de retângulo entre os temas numa instalação SEM logo ` +
         `enviado — claro=${JSON.stringify(claro)} escuro=${JSON.stringify(escuro)}`,
     ).toEqual(claro);
-    // E ele continua sendo o `h-14` de sempre, no topo: a igualdade acima passaria
-    // se os DOIS tivessem mudado junto.
-    // O cabeçalho do ChatAI Online é `h-16` (64px), não o `h-14` do original.
-    expect(escuro.altura, "o cabeçalho deixou de ser `h-16` (64px)").toBe(64);
-    expect(escuro.y, "o cabeçalho saiu do topo da barra").toBe(0);
+    // E ela continua sendo a pílula de 52px, centrada na barra de 76px: a
+    // igualdade acima passaria se os DOIS tivessem mudado junto.
+    expect(escuro.altura, "a pílula da marca deixou de ter 52px").toBe(52);
+    expect(escuro.y, "a pílula da marca saiu do meio da barra de cima").toBe(12);
   });
 
   test("(7) dois logos: troca real de tema, fachada e remoção independente", async ({
@@ -629,7 +638,7 @@ test.describe("a moldura do logo no tema escuro", () => {
     await page.goto("/app/inbox");
     for (const tema of ["dark", "light"] as const) {
       await escolherTemaPelaTela(page, tema);
-      const logo = page.locator("aside img:visible").first();
+      const logo = page.locator(`${MARCA} img:visible`).first();
       await expect(logo).toHaveAttribute("src", (tema === "dark" ? urlEscura : urlClara)!);
       expect(fundoETransparente((await medirMoldura(logo)).fundo)).toBe(true);
       await page.screenshot({ path: evidencia(`7-barra-${tema}.png`) });

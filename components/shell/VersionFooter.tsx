@@ -40,7 +40,16 @@ export function VersionFooter({
         )}
         title={`${t("Versão")} ${label}`}
       >
-        {collapsed ? label.split(".").slice(0, 2).join(".") : `${t("versão")} ${label}`}
+        {collapsed ? (
+          // No trilho cabe só o número; o "versão" fica para o leitor de tela,
+          // e assim o texto do elemento continua dizendo o que é.
+          <>
+            <span className="sr-only">{t("versão")} </span>
+            {label.split(".").slice(0, 2).join(".")}
+          </>
+        ) : (
+          `${t("versão")} ${label}`
+        )}
       </p>
     );
   }

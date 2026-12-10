@@ -49,6 +49,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 import { expect, test, type Locator, type Page } from "./helpers/test";
+import { irPeloMenu } from "./helpers/menu";
 import { createClient } from "@supabase/supabase-js";
 
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
@@ -99,7 +100,6 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
-const sidebar = (page: Page) => page.getByRole("navigation", { name: "Navegação principal" });
 
 /**
  * O caminho do leigo até a tela: o item do menu, não a URL digitada.
@@ -110,7 +110,7 @@ const sidebar = (page: Page) => page.getByRole("navigation", { name: "Navegaçã
  * mesmo gesto, e não só por quem já sabe o endereço.
  */
 async function irParaFunis(page: Page): Promise<void> {
-  await sidebar(page).getByRole("link", { name: "Funis", exact: true }).click();
+  await irPeloMenu(page, "CRM", "Funis");
   await page.waitForURL(/\/app\/kanban/);
   await expect(page.getByRole("heading", { name: "Funis", level: 1 })).toBeVisible();
 }

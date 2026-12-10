@@ -201,7 +201,7 @@ export function BotaoDeAjuda() {
         onClick={() => setAberto(true)}
         aria-label={t("Ajuda")}
         data-testid="botao-ajuda"
-        className="inline-flex h-11 items-center justify-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:h-9"
+        className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:h-9"
       >
         <Question size={18} aria-hidden />
         <span className="hidden lg:inline">{t("Ajuda")}</span>
