@@ -170,3 +170,71 @@ Cada uma já custou tempo. Todas têm comando para conferir.
   (`bash hostgator-setup-kit/update.sh --to <versão> --force`).
 - **Depois de atualizar:** a rotina `contact-names` passa a preencher o nome da agenda do celular aos poucos
   (5 contatos a cada 10 minutos). Ela só funciona se o número tiver a opção de guardar o histórico ligada no WhatsApp.
+
+---
+
+## Atualizar para a 2.2.0 (design novo, tela Início, agente didático, rodapé das campanhas)
+
+Escrito em 10/12/2026. A VPS está na **2.1.0**. Modelo recomendado para acompanhar estes passos: **Sonnet 5.5, esforço médio**.
+Nada no `.env` muda nesta versão. O banco ganha as migrations **0578 a 0584**; o `update.sh` aplica sozinho.
+
+**1. Entrar e preparar o terminal.**
+```
+ssh root@IP_DA_VPS
+bind 'set enable-bracketed-paste off'
+cd /root/DeskcommCRM
+```
+
+**2. Backup** (o `update.sh` também faz, mas este fica na sua mão).
+```
+bash hostgator-setup-kit/backup.sh
+ls -lh backups/ | tail -3
+```
+
+**3. Guardar e desfazer as edições locais.** O `update.sh` troca de versão com `git checkout`, que recusa arquivo alterado.
+```
+git status --short
+cp Caddyfile /root/Caddyfile.antes-da-2.2.0
+git checkout -- Caddyfile docker-compose.prod.yml
+```
+(Se o `git status` não listar nenhum dos dois, o `checkout` não faz nada — tudo bem.)
+
+**4. Atualizar.**
+```
+bash hostgator-setup-kit/update.sh
+```
+Ele baixa a **v2.2.0**, aplica o banco, troca as imagens e confere o app. Espere a última linha verde.
+
+**5. Devolver o bloco da página de vendas ao Caddy** (só se ele existia no passo 3).
+```
+diff /root/Caddyfile.antes-da-2.2.0 Caddyfile
+```
+Se aparecer o bloco `chataionline.io { … }` só no arquivo antigo: `cp /root/Caddyfile.antes-da-2.2.0 Caddyfile`, confira
+com `grep -c '^chataionline.io' Caddyfile` (tem de dar `1`) e recrie só o Caddy:
+```
+docker compose -f docker-compose.prod.yml up -d --force-recreate --no-deps caddy
+```
+
+**6. Conferir que está no ar.**
+```
+curl -s -o /dev/null -w '%{http_code}\n' https://SEU_DOMINIO_DO_CRM/
+curl -s https://SEU_DOMINIO_DO_CRM/api/v1/health | head -c 200; echo
+```
+Esperado: `307` e `"status":"healthy"`.
+
+**7. A cor do design novo.** Abra **/admin/marca**. Se houver uma cor de destaque gravada, ela continua mandando
+(regra da marca própria). Para ver o roxo `#432dd7` do design, deixe o campo de cor **vazio** ou ponha `#432dd7`, e salve.
+
+**8. Conferir pela tela.**
+- Entra e cai na **Início**, com os números do mês; a coluna de ícones aparece à esquerda e as pílulas no topo.
+- Na Início, **Ver o funil** abre os Funis.
+- Sol e lua no alto da coluna trocam o tema claro/escuro.
+- **Agente de IA › Agentes ›** abra um agente: os quadros **Jeito de falar** e **Quando mandar o link** aparecem acima das instruções.
+- **Campanhas › Configuração**: o quadro **Rodapé para deixar de receber** aparece ligado, com "Para não receber mais
+  mensagens, responda SAIR". Ao criar uma campanha, esse texto aparece embaixo da mensagem.
+- No celular: idioma e tema ficam no pé do menu (☰).
+- **Conexões**: o QR code do WhatsApp aparece para um número novo.
+- Mande um print se algo parecer estranho (sem chave ou senha na tela).
+
+**Se der errado:** `bash hostgator-setup-kit/update.sh --to v2.1.0 --force` volta para a versão anterior; o banco novo
+continua compatível (as colunas novas só são ignoradas). Para voltar também o banco: `bash hostgator-setup-kit/restore.sh backups/db-DATA.sql.gz`.

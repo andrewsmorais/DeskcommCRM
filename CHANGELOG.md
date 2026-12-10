@@ -8,6 +8,134 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [2.2.0] — 2026-12-10
+
+### Adicionado
+
+- **Agente com jeito de falar e momento certo de mandar o link** O editor do agente ganhou dois quadros fáceis de usar. Em "Jeito de falar",
+  você escolhe o tom (amigável, direto, persuasivo para vendas ou formal) e vê um
+  exemplo de como ele responderia, além dos emojis e do tamanho das respostas. Em
+  "Quando mandar o link", você cola o link (pagamento, agenda, catálogo) e escolhe
+  o momento de enviar: só quando o cliente pedir, quando ele mostrar interesse,
+  junto com o preço ou depois de tirar as dúvidas. Sem link, o agente não inventa
+  nenhum. O quadro escreve tudo no fim das instruções, onde dá para ver e editar.
+  A escolha do objetivo do agente (atendimento, vendas, suporte, agendamento)
+  agora explica o que cada um faz. A atualização não pede ação manual.
+
+- **Campanhas com foto, vídeo ou áudio, espera sorteada, pausa a cada N envios e horário por dia** Na criação e na edição de uma campanha, o atraso entre mensagens passa a ter
+  mínimo e máximo: a espera antes de cada envio é sorteada nesse intervalo, para
+  o disparo não ter ritmo de máquina. Também é possível pedir uma pausa maior a
+  cada N mensagens (por exemplo, de 120 a 140 segundos a cada 10). O banco
+  recusa combinações sem sentido, como máximo menor que o mínimo ou pausa com
+  campo faltando. A atualização aplica a mudança sozinha; não há ação manual.
+
+  A campanha também pode levar um arquivo, igual para todos: foto ou vídeo vão
+  com o texto como legenda; áudio vai logo depois do texto, como mensagem de voz.
+  O tipo do arquivo é conferido pelo conteúdo, não pelo nome. Se o arquivo sumir
+  do armazenamento, a campanha pausa e mostra o motivo, sem mandar só o texto.
+
+  Cada dia da semana pode seguir o horário geral da campanha, não enviar, ou ter
+  um horário próprio (por exemplo, sábado só das 9h às 12h e domingo sem envio).
+
+- **Excluir chatbot pela tela** O cartão de cada chatbot ganha um menu com "Excluir". A tela pergunta antes
+  e avisa que o histórico de conversas e as estatísticas daquele chatbot saem
+  junto. Um chatbot ligado não pode ser excluído: é preciso desligá-lo antes,
+  para não interromper quem está conversando com ele. Não há ação manual nesta
+  entrega.
+
+- **Grupos de contatos e campanha para vários grupos de uma vez** As Campanhas ganham a tela "Grupos de contatos". Nela você cria um grupo
+  importando uma planilha (quem já é contato também entra no grupo), junta dois
+  ou mais grupos num grupo novo, exclui um grupo (os contatos continuam na sua
+  lista) e, marcando os grupos que quiser, abre uma campanha já com eles no
+  público. O grupo é a etiqueta do contato, então ele também aparece e pode ser
+  mudado na lista de Contatos. A atualização aplica o banco sozinha; não há
+  ação manual.
+
+- **Métricas de clientes no painel do dono, com filtros e lista para remarketing** As Métricas do painel do dono ganham a aba "Clientes", que abre primeiro.
+  Ela mostra quantas empresas estão em teste grátis, pagando, atrasadas, com
+  o teste vencido sem pagar, canceladas e reembolsadas, quantas em cada plano,
+  os cadastros, assinaturas, cancelamentos e reembolsos do período e o gasto de
+  IA. Os filtros são por período, plano e situação. A lista traz o nome, o
+  e-mail e o telefone de quem comprou, com atalho para o WhatsApp, e um botão
+  para baixar a planilha. Só o super-admin vê e baixa, e cada download fica
+  registrado na auditoria. A atualização aplica a função nova no banco sozinha;
+  não há ação manual.
+
+- **Plano sob medida com cobrança mensal automática no Asaas** No painel do dono, a empresa ganha o "Plano sob medida": você escolhe os
+  números (WhatsApps, agentes, chatbots, funis e usuários), agora também abaixo
+  dos pacotes da página, e o valor combinado. Marcando "Cobrar todo mês pelo
+  Asaas", o sistema cria a recorrência mensal no Asaas com esse valor e mostra o
+  link da primeira fatura para mandar ao cliente, que paga por Pix, boleto ou
+  cartão. Cada pagamento estende o acesso por mais um mês. Sem o Asaas, o plano
+  vale até a data escolhida, como antes. A atualização aplica a mudança no banco
+  sozinha; não há ação manual.
+
+- **Rodapé "para deixar de receber" no fim das mensagens de campanha** Toda mensagem de campanha passa a sair com uma linha no fim: "Para não receber
+  mais mensagens, responda SAIR". Quem responde a palavra deixa de receber
+  campanhas na hora — isso já funcionava, mas a pessoa não era avisada, e quem não
+  sabe como sair costuma denunciar o número. O rodapé vem ligado; cada empresa pode
+  trocar o texto ou desligar em Campanhas › Configuração. O texto só é aceito se
+  pedir uma palavra que o sistema reconhece (SAIR, PARE, PARAR ou STOP). A tela de
+  criar e editar campanha mostra o que vai no fim da mensagem. Vale só para
+  campanha: a conversa normal, o agente de IA e o follow-up não levam rodapé. A
+  atualização não pede ação manual.
+
+### Alterado
+
+- **Campanhas e prospecção só para a empresa com o extra ligado** Ligar "Campanhas e prospecção" na instalação não entrega mais as campanhas a
+  todos os clientes. Na instalação que cobra assinatura, só a empresa com o
+  extra "Prospecção e campanhas (disparo em massa)" ligado no painel do dono vê
+  o menu, abre as telas, usa as rotas e envia. Uma campanha de empresa sem o
+  extra fica parada como está e volta a andar se o extra for ligado de novo.
+  Instalações que não cobram assinatura seguem como antes. Não há ação manual.
+
+- **Visual novo do CRM, tela Início e menu em pílulas, nos temas claro e escuro** O CRM ganha um visual novo nos temas claro e escuro: fundo cinza claro com
+  cartões de cantos arredondados, fonte Inter, botões em pílula e o roxo como cor
+  de destaque. O menu do computador virou uma coluna fina de ícones à esquerda,
+  com as seções (Atendimento, CRM, Agente de IA, Canais, Análise e
+  Configurações), e pílulas no topo com as telas da seção aberta. Todas as telas
+  continuam no menu, só mudaram de lugar. A troca de tema (sol e lua) fica no alto
+  da coluna de ícones. No celular, a gaveta com a lista completa continua, e a escolha de idioma e de
+  tema passou para o pé dela, para a barra de cima caber na tela.
+  A nova tela Início reúne o resumo do mês com o que o sistema já registra:
+  atendimentos, negócios novos, vendas, respostas da IA, valor vendido, números de
+  WhatsApp, uso do plano, agentes e atividades recentes. Ao entrar, o sistema
+  abre na tela Início (quem escolheu um menu sem ela continua abrindo em Conversas). A cor escolhida em Marca continua valendo para
+  os destaques. A atualização não pede ação manual.
+
+### Corrigido
+
+- **Atualizar pelo terminal não dispara mais uma volta de versão no meio do caminho** O `update.sh` rodado à mão passa a segurar a mesma trava que o agente de
+  atualização automática usa. Antes, enquanto o CRM ficava parado aplicando o
+  banco, o agente via o site sem responder e mandava voltar para a versão
+  anterior ao mesmo tempo; as duas atualizações mexiam no banco juntas e a
+  atualização parava acusando regra de isolamento ausente. Agora, se já houver
+  uma atualização rodando, o `update.sh` espera até um minuto e, se ela não
+  terminar, para sem mexer em nada e diz o porquê. A atualização pelo botão da
+  tela segue funcionando. Não há ação manual nesta entrega.
+
+- **Campanhas paradas de uma empresa não travam mais as campanhas das outras** Uma auditoria de segurança achou dois defeitos, e os dois foram corrigidos.
+
+  O primeiro: o envio de campanhas olhava sempre as mesmas 30 campanhas mais
+  antigas da instalação. Quando essas 30 estavam paradas (empresa sem o recurso de
+  campanhas, semana inteira desligada ou número desconectado), as campanhas das
+  outras empresas ficavam "em andamento" sem enviar nada. Agora cada rodada passa
+  para o fim da fila as campanhas que já olhou. Também deixou de ser possível
+  salvar uma campanha com todos os dias da semana desligados, e pausar ou cancelar
+  uma campanha passou a funcionar mesmo sem o recurso de campanhas.
+
+  O segundo: ao ativar o plano sob medida, uma assinatura do Asaas ainda pendente
+  ou suspensa não pedia confirmação e continuava cobrando o cliente. Agora toda
+  cobrança que ainda está ativa no Asaas pede confirmação e é cancelada antes da
+  troca. A atualização não pede ação manual.
+
+- **O QR code do WhatsApp volta a aparecer para número novo** O WhatsApp passou a recusar a conexão do WAHA quando ele se apresentava com
+  a versão antiga do WhatsApp Web embutida na imagem, e o QR code de um número
+  novo ficava carregando para sempre. Agora o WAHA busca a versão atual do
+  WhatsApp Web toda vez que liga. A atualização aplica isso sozinha e reinicia
+  o WAHA uma vez; os números já conectados continuam conectados. Quem precisar
+  fixar uma versão pode definir WAHA_NOWEB_WA_VERSION no .env.
+
 ## [2.1.0] — 2026-12-03
 
 ### Adicionado
@@ -9446,7 +9574,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.1.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.0.2...v2.1.0
 [2.0.2]: https://github.com/melgarafael/DeskcommCRM/compare/v2.0.1...v2.0.2
 [2.0.1]: https://github.com/melgarafael/DeskcommCRM/compare/v2.0.0...v2.0.1
