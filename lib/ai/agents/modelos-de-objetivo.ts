@@ -7,10 +7,26 @@ import {
 } from "@/lib/mcp/tools/selecao-por-pacote";
 
 export const OBJETIVOS_DO_AGENTE = [
-  { id: "atendimento", rotulo: "Atendimento" },
-  { id: "vendas", rotulo: "Vendas" },
-  { id: "suporte", rotulo: "Suporte" },
-  { id: "agendamento", rotulo: "Agendamento" },
+  {
+    id: "atendimento",
+    rotulo: "Atendimento",
+    descricao: "Recebe quem chega, tira dúvidas com os seus materiais e passa para a equipe quando precisa.",
+  },
+  {
+    id: "vendas",
+    rotulo: "Vendas",
+    descricao: "Entende o que o cliente precisa, apresenta o produto certo e acompanha o negócio no funil.",
+  },
+  {
+    id: "suporte",
+    rotulo: "Suporte",
+    descricao: "Resolve problemas passo a passo e abre uma pendência para a equipe quando não consegue.",
+  },
+  {
+    id: "agendamento",
+    rotulo: "Agendamento",
+    descricao: "Mostra horários livres de verdade, marca e remarca compromissos na sua agenda.",
+  },
 ] as const;
 
 export type ObjetivoDoAgente = (typeof OBJETIVOS_DO_AGENTE)[number]["id"];
