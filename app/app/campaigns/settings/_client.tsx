@@ -25,6 +25,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
   useApagarTexto,
@@ -37,6 +38,7 @@ import {
   useTirarDaExclusao,
 } from "@/hooks/campanhas/useConfiguracao";
 import { useT } from "@/hooks/i18n/useT";
+import { PALAVRAS_SUGERIDAS, RODAPE_MAXIMO, RODAPE_PADRAO, rodapeTemPalavraDeSaida } from "@/lib/campanhas/rodape";
 import { ArrowBendUpLeft } from "@/lib/ui/icons";
 
 export function ConfiguracaoDeCampanhas() {
@@ -76,6 +78,8 @@ function Padroes() {
   const [tetoHora, setTetoHora] = useState("");
   const [inicio, setInicio] = useState("");
   const [fim, setFim] = useState("");
+  const [rodapeLigado, setRodapeLigado] = useState(true);
+  const [rodapeTexto, setRodapeTexto] = useState(RODAPE_PADRAO);
   const [carregado, setCarregado] = useState(false);
 
   useEffect(() => {
@@ -87,10 +91,21 @@ function Padroes() {
     setTetoHora(txt(c.teto_horario));
     setInicio(txt(c.janela_inicio_hora));
     setFim(txt(c.janela_fim_hora));
+    setRodapeLigado(c.rodape_ligado);
+    setRodapeTexto(c.rodape_texto);
     setCarregado(true);
   }, [q.data, carregado]);
 
   if (q.isLoading || !carregado) return <Skeleton className="h-64 w-full" />;
+
+  // A mesma regra do servidor (`configuracaoDeCampanhasSchema`), dita ANTES de
+  // salvar: um rodapé que manda responder palavra que não bloqueia promete o
+  // que o sistema não cumpre.
+  const textoDoRodapeOk =
+    rodapeTexto.trim() !== "" &&
+    rodapeTexto.trim().length <= RODAPE_MAXIMO &&
+    rodapeTemPalavraDeSaida(rodapeTexto);
+  const rodapeValido = !rodapeLigado || textoDoRodapeOk;
 
   return (
     <Card className="space-y-4 p-4">
@@ -125,6 +140,50 @@ function Padroes() {
         <Campo id="p-fim" rotulo={t("Parar de enviar às (hora)")} valor={fim} onChange={setFim} />
       </div>
 
+      <div className="space-y-3 rounded-lg border border-border p-3" data-testid="rodape-das-campanhas">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <Label htmlFor="rodape-ligado">{t("Rodapé para deixar de receber")}</Label>
+            <p className="text-sm text-muted-foreground">
+              {t("Vai no fim de toda mensagem de campanha. Quem responde a palavra deixa de receber campanhas na hora — e não precisa denunciar o número para isso.")}
+            </p>
+          </div>
+          <Switch
+            id="rodape-ligado"
+            checked={rodapeLigado}
+            onCheckedChange={setRodapeLigado}
+            aria-label={t("Rodapé para deixar de receber")}
+          />
+        </div>
+        {rodapeLigado && (
+          <div className="space-y-2">
+            <Label htmlFor="rodape-texto">{t("Texto do rodapé")}</Label>
+            <Input
+              id="rodape-texto"
+              value={rodapeTexto}
+              maxLength={RODAPE_MAXIMO}
+              onChange={(e) => setRodapeTexto(e.target.value)}
+              aria-invalid={!rodapeValido}
+              aria-describedby="rodape-ajuda"
+            />
+            <p
+              id="rodape-ajuda"
+              className={rodapeValido ? "text-sm text-muted-foreground" : "text-sm text-error"}
+            >
+              {rodapeValido
+                ? t("Palavras que funcionam:")
+                : t("O rodapé precisa pedir uma palavra que o sistema reconhece:")}{" "}
+              {PALAVRAS_SUGERIDAS.join(", ")}.
+            </p>
+          </div>
+        )}
+        {!rodapeLigado && (
+          <p className="text-sm text-muted-foreground">
+            {t("Desligado: as mensagens saem sem o aviso. Quem responder SAIR continua deixando de receber, mas não fica sabendo que pode.")}
+          </p>
+        )}
+      </div>
+
       <p className="text-sm text-muted-foreground">
         {t("A proteção do número — ritmo, janela e aquecimento que valem para tudo que sai por ele — fica em")}{" "}
         <Link href="/app/connections" className="underline">
@@ -136,7 +195,7 @@ function Padroes() {
       <div className="flex items-center gap-3">
         <Button
           size="sm"
-          disabled={salvar.isPending}
+          disabled={salvar.isPending || !rodapeValido}
           onClick={() =>
             salvar.mutate({
               atribuicao_horas: Number(atribuicao) || 72,
@@ -145,6 +204,10 @@ function Padroes() {
               teto_horario: num(tetoHora),
               janela_inicio_hora: num(inicio),
               janela_fim_hora: num(fim),
+              rodape_ligado: rodapeLigado,
+              // Desligado, guarda o texto que estava (ou o padrão, se ficou
+              // inválido): religar depois não pode trazer um campo vazio.
+              rodape_texto: textoDoRodapeOk ? rodapeTexto.trim() : RODAPE_PADRAO,
             })
           }
         >

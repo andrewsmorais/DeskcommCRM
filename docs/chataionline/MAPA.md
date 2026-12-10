@@ -441,3 +441,17 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
 - Lacunas que o crítico achou e ficaram para outra rodada (perfil `quick`): concorrência/retentativa do
   POST do plano sob medida, e volume total de arquivos de campanha no Storage. Ver `REPORT.md` da run-2.
 
+
+## 10/12 — Rodapé das campanhas (Opus 5.5 alto)
+
+- Pedido do dono ("sim, rodapé", 09/12 23:54): toda mensagem de campanha sai com "Para não receber mais
+  mensagens, responda SAIR" no fim. **Ligado por padrão**; texto e liga/desliga por organização em
+  Campanhas › Configuração (`organizations.settings.campanhas.rodape_ligado` / `rodape_texto` — sem
+  migration, é o mesmo jsonb dos padrões de campanha; chave ausente = ligado).
+- Regra pura em `lib/campanhas/rodape.ts` (`comRodape`, não duplica se o texto já tem a frase; corpo
+  vazio vira só o rodapé, que serve de legenda). Aplicado no ENVIO, em `lib/campanhas/rodada.ts`, depois
+  das variáveis — mudar a configuração vale já na próxima mensagem.
+- O texto só grava se pedir uma palavra de `PALAVRAS_DE_OPT_OUT` (`lib/opt-out/deteccao.ts`, a mesma lista
+  que bloqueia na ingestão): um rodapé com palavra que não bloqueia prometeria o que o sistema não cumpre.
+- A tela de criar/editar campanha mostra o rodapé abaixo do texto (`app/app/campaigns/_components/AvisoDoRodape.tsx`).
+- Só campanha: conversa, agente e follow-up não levam rodapé. Fragmento `.changes/rodape-das-campanhas.md`.

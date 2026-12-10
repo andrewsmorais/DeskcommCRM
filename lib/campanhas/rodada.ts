@@ -49,7 +49,9 @@ import { OrgNaoOperanteError, idsDeOrgsParadas } from "@/lib/organizacao/operant
 
 import { motivoParaExcluir, recusouMarketing } from "./elegibilidade";
 import { hashDoEndereco } from "./exclusoes";
+import { lerConfiguracao } from "./configuracao";
 import { renderizar } from "./renderizador";
+import { comRodape } from "./rodape";
 import { escolherNumero, poolDaCampanha, type NumeroDisponivel } from "./rodizio";
 import { podeMandarAgora, proximaTentativa, type JanelaPorDia, type RitmoDaCampanha } from "./ritmo";
 import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
@@ -489,11 +491,20 @@ async function rodarUmaCampanha(
   // preparação produziria "bom dia" numa mensagem enviada à tarde — foi o
   // defeito do primeiro piloto.
   const congelado = alvo.rendered_body ?? campanha.message_body ?? "";
-  const corpo = renderizar(
-    congelado,
-    { nome: nomeDoContato(contato) },
-    { agora, fuso: knobs.timezone },
-  ).texto;
+  // O rodapé "como deixar de receber" (`lib/campanhas/rodape.ts`) entra AQUI,
+  // depois das variáveis e no envio — não na preparação: quem desliga ou troca
+  // o texto em Campanhas › Configuração vê a mudança já na próxima mensagem, e
+  // não só na próxima campanha. Leitura que falha cai no padrão (rodapé ligado):
+  // na dúvida, a pessoa fica sabendo como sair.
+  const { data: orgDoEnvio } = await admin
+    .from("organizations")
+    .select("settings")
+    .eq("id", campanha.organization_id)
+    .maybeSingle();
+  const corpo = comRodape(
+    renderizar(congelado, { nome: nomeDoContato(contato) }, { agora, fuso: knobs.timezone }).texto,
+    lerConfiguracao((orgDoEnvio as { settings?: unknown } | null)?.settings),
+  );
 
   try {
     const boundary = await beginServiceAtOrigin(

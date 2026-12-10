@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { AvisoDoRodape } from "@/app/app/campaigns/_components/AvisoDoRodape";
 import { useCampanha, useEditarCampanha, usePreviaDaAudiencia } from "@/hooks/campanhas/useCampanhas";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { useT } from "@/hooks/i18n/useT";
@@ -332,6 +333,7 @@ export function EditarCampanha({ id }: { id: string }) {
           onChange={(e) => setTexto(e.target.value)}
           aria-label={t("Texto da mensagem")}
         />
+        <AvisoDoRodape />
         <ul className="space-y-1 text-sm text-muted-foreground">
           {VARIAVEIS_DA_CAMPANHA.map((v) => (
             <li key={v}>
