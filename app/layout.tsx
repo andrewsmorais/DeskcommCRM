@@ -38,7 +38,16 @@ const jakarta = localFont({
   variable: "--font-jakarta",
 });
 
-/* A face do produto. A Jakarta continua carregada porque a página /design a
+/* A face do produto desde o design novo (09/12/2026): a Inter, a mesma da
+   referência que o dono escolheu. A Manrope segue carregada para a página
+   /design comparar. */
+const inter = localFont({
+  src: [{ path: "./fonts/inter-100-900-latin.woff2", weight: "100 900", style: "normal" }],
+  display: "swap",
+  variable: "--font-inter",
+});
+
+/* A Jakarta continua carregada porque a página /design a
    usa como comparação, mas quem veste o app é esta. */
 const manrope = localFont({
   src: [{ path: "./fonts/manrope-200-800-latin.woff2", weight: "200 800", style: "normal" }],
@@ -322,7 +331,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       lang="pt-BR"
       data-theme="light"
       suppressHydrationWarning
-      className={`${jakarta.variable} ${manrope.variable} ${geist.variable} ${atkinson.variable} ${plexMono.variable}`}
+      className={`${inter.variable} ${jakarta.variable} ${manrope.variable} ${geist.variable} ${atkinson.variable} ${plexMono.variable}`}
     >
       <head>
         {/* Primeiro de tudo: a cor da instalação, antes do CSS e do script de tema. */}

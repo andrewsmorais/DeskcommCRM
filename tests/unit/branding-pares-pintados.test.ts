@@ -336,7 +336,8 @@ describe("o bloco emitido não pode contradizer o globals.css", () => {
     }
     // Esteve em 5 enquanto o piso de componente estava baixado a 1,5 — com o
     // piso de WCAG 1.4.11 (3,0) de volta, volta a ser o 13 do comentário acima.
-    expect(andaram).toBe(13);
+    // 14 desde o design novo de 09/12/2026 (bases novas; ver branding-contraste).
+    expect(andaram).toBe(14);
   });
 });
 
@@ -347,7 +348,7 @@ describe("controle positivo — o produto sem marca não pode se mexer", () => {
     // não desloca nada, e os pares pintados têm que bater com a conta feita POR
     // FORA — WCAG 2.x escrita do zero sobre os hex que o bloco emite (stop 500
     // `#67885d` no claro, stop 400 `#81a078` no escuro) e as bases do
-    // `globals.css` de hoje (`#eef1f6`/`#f6f8fc`; `#090a0f`/`#12131c`/`#181a26`).
+    // `globals.css` de hoje (`#f2f2f2`/`#f5f5f5`; `#111114`/`#1a1a1f`/`#232329`).
     // Se estes números mudarem sem a paleta mudar, o conserto vazou para quem
     // não pediu.
     const cor = corDe("#506d48");
@@ -355,14 +356,14 @@ describe("controle positivo — o produto sem marca não pode se mexer", () => {
     expect(cor.derivada?.escuro.deslocamento).toBe(0);
 
     const p = pintadosDaSemente("#506d48");
-    expect(foco(p.claro, "--color-bg")).toBeCloseTo(3.53, 2);
-    expect(foco(p.claro, "--color-surface-elevated")).toBeCloseTo(3.76, 2);
-    expect(foco(p.escuro, "--color-bg")).toBeCloseTo(6.81, 2);
-    expect(foco(p.escuro, "--color-surface-elevated")).toBeCloseTo(5.96, 2);
+    expect(foco(p.claro, "--color-bg")).toBeCloseTo(3.5687, 2);
+    expect(foco(p.claro, "--color-surface-elevated")).toBeCloseTo(3.6645, 2);
+    expect(foco(p.escuro, "--color-bg")).toBeCloseTo(6.4921, 2);
+    expect(foco(p.escuro, "--color-surface-elevated")).toBeCloseTo(5.3821, 2);
     // No escuro quem aperta o anel é o `-soft` COMPOSTO (15% sobre cada base),
-    // não a base crua: 5,14 sobre `surface` e 4,74 sobre `surface-elevated`.
-    expect(foco(p.escuro, "--color-accent-soft@--color-surface")).toBeCloseTo(5.14, 2);
-    expect(foco(p.escuro, "--color-accent-soft@--color-surface-elevated")).toBeCloseTo(4.74, 2);
+    // não a base crua: 4,75 sobre `surface` e 4,23 sobre `surface-elevated`.
+    expect(foco(p.escuro, "--color-accent-soft@--color-surface")).toBeCloseTo(4.754, 2);
+    expect(foco(p.escuro, "--color-accent-soft@--color-surface-elevated")).toBeCloseTo(4.2306, 2);
   });
 
   it("sem marca configurada nada é injetado, e a tela fica como está", () => {
@@ -383,13 +384,13 @@ describe("a navy #0f172a — o defeito que a prova em tela achou", () => {
     // Estas duas linhas do escuro já asseriram os números do DEFEITO (2,86 e
     // 2,37), com o piso de componente baixado a 1,5 para o `>=` abaixo passar.
     // Os de agora são o conserto, medidos por fora com WCAG 2.x sobre os hex
-    // emitidos e as bases do `globals.css` (`#eef1f6`/`#f6f8fc`; `#090a0f`/`#181a26`).
+    // emitidos e as bases do `globals.css` (`#f2f2f2`/`#f5f5f5`; `#111114`/`#232329`).
     // No claro o anel pinta `#303a52` (stop 500 da rampa da navy).
     const p = pintadosDaSemente("#0f172a");
-    expect(foco(p.claro, "--color-bg")).toBeCloseTo(10.01, 2);
-    expect(foco(p.claro, "--color-surface-elevated")).toBeCloseTo(10.66, 2);
-    expect(foco(p.escuro, "--color-bg")).toBeCloseTo(5.72, 2);
-    expect(foco(p.escuro, "--color-surface-elevated")).toBeCloseTo(5.0, 2);
+    expect(foco(p.claro, "--color-bg")).toBeCloseTo(10.1247, 2);
+    expect(foco(p.claro, "--color-surface-elevated")).toBeCloseTo(10.3965, 2);
+    expect(foco(p.escuro, "--color-bg")).toBeCloseTo(5.4495, 2);
+    expect(foco(p.escuro, "--color-surface-elevated")).toBeCloseTo(4.5178, 2);
     for (const superficie of ["--color-bg", "--color-surface-elevated"] as const) {
       expect(foco(p.escuro, superficie), superficie).toBeGreaterThanOrEqual(PISOS.componente);
     }

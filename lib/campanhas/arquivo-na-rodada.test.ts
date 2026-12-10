@@ -135,6 +135,7 @@ function banco(campanha: Record<string, unknown>, { urlAssinada = "https://supa.
       gte: () => builder,
       or: () => builder,
       not: () => builder,
+      in: () => builder,
       order: () => builder,
       limit: () => builder,
       maybeSingle: async () => resposta(),

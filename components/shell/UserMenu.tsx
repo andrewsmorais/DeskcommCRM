@@ -1,6 +1,8 @@
 "use client";
 import { useTransition } from "react";
 import { useUser, useAuth } from "@/hooks/auth/AuthProvider";
+import { ROTULO_DO_PAPEL } from "@/lib/auth/types";
+import { CaretDown } from "@/lib/ui/icons";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,21 +30,47 @@ function initials(name: string | null, email: string): string {
 export function UserMenu() {
   const t = useT();
   const user = useUser();
-  const { signOut } = useAuth();
+  const { signOut, activeOrg } = useAuth();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
   return (
     <div className="flex items-center gap-2">
-      <SeletorDeIdioma />
-      <ThemeToggle />
+      {/* No celular o idioma e o tema descem para o rodapé da gaveta do menu:
+          a barra de cima não comporta onze botões em 390px. */}
+      <div className="hidden md:block">
+        <SeletorDeIdioma />
+      </div>
+      {/* O tema mora na coluna de ícones (computador) e na gaveta (celular),
+          como na prévia de 09/12/2026. Este botão continua MONTADO, escondido,
+          porque é ele quem guarda o atalho Ctrl+Shift+L. */}
+      <ThemeToggle className="hidden" />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="rounded-full" aria-label={t("Menu do usuário")}>
-            <Avatar className="h-8 w-8">
+          <Button
+            variant="ghost"
+            className="flow-pilula-do-usuario h-auto gap-2.5 rounded-full p-1 md:pr-3"
+            aria-label={t("Menu do usuário")}
+          >
+            <Avatar className="h-9 w-9">
               {user.avatar_url && <AvatarImage src={user.avatar_url} alt="" />}
-              <AvatarFallback>{initials(user.full_name, user.email)}</AvatarFallback>
+              <AvatarFallback className="bg-accent-soft font-semibold text-accent">
+                {initials(user.full_name, user.email)}
+              </AvatarFallback>
             </Avatar>
+            {/* Nome e papel, como na pílula da prévia. Só no computador largo:
+                numa tela estreita o avatar sozinho já diz de quem é o menu. */}
+            <span className="hidden min-w-0 flex-col items-start text-left leading-tight xl:flex">
+              <span className="max-w-[10rem] truncate text-[13px] font-medium text-text">
+                {user.full_name?.trim() || user.email}
+              </span>
+              {activeOrg?.role ? (
+                <span className="text-[11px] font-normal text-text-muted">
+                  {t(ROTULO_DO_PAPEL[activeOrg.role])}
+                </span>
+              ) : null}
+            </span>
+            <CaretDown size={14} className="hidden text-text-muted xl:block" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-[220px]">

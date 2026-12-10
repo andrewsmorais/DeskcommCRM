@@ -87,8 +87,9 @@ describe("Tailwind 4 — a ponte token → utilitário", () => {
     // regra acima. A isenção não é um buraco: o teste confere logo abaixo que
     // elas continuam sendo declaradas lá. `--font-jakarta` é a Plus Jakarta Sans
     // da paleta violeta do ChatAI Online (`localFont`, `app/layout.tsx`), e
-    // `--font-manrope` é a face que veste o app desde o redesenho (idem).
-    const DE_FORA_DO_CSS = ["--font-atkinson", "--font-mono", "--font-jakarta", "--font-manrope"];
+    // `--font-manrope` vestiu o app no redesenho anterior, e `--font-inter` veste
+    // desde o design novo de 09/12/2026 (idem).
+    const DE_FORA_DO_CSS = ["--font-atkinson", "--font-mono", "--font-jakarta", "--font-manrope", "--font-inter"];
     const layout = fs.readFileSync(path.join(RAIZ, "app/layout.tsx"), "utf8");
     for (const v of DE_FORA_DO_CSS) {
       expect(layout, `${v} deixou de ser declarada pelo next/font`).toContain(`"${v}"`);

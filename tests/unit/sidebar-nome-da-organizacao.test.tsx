@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
-import { Sidebar } from "@/components/shell/Sidebar";
+// A lista agrupada vive hoje na gaveta do celular (`MobileSidebar`): no
+// computador ela virou a coluna de ícones + as pílulas do topo (09/12/2026).
+import { SidebarContent as Sidebar } from "@/components/shell/Sidebar";
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 import type { Branding } from "@/lib/branding";
 import { MarcaDaInstalacaoProvider } from "@/lib/branding/contexto";

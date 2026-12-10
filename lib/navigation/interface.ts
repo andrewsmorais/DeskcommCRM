@@ -137,7 +137,12 @@ export function interfaceTemDestino(
 }
 export function homeDaInterface(raw: unknown, platform: boolean, role: Role | null): string {
   const visible = destinosDaInterface(raw, platform, role);
+  // Decisão do dono (09/12/2026): quem entra cai na tela Início, o painel com os
+  // números do mês — é onde o cliente vê o que o sistema está entregando. Quem
+  // escolheu um menu sem a Início (preset ou lista própria) cai em Conversas,
+  // como antes.
   return (
+    visible.find((d) => d.href === "/app/inicio")?.href ??
     visible.find((d) => d.href === "/app/inbox")?.href ??
     visible.find((d) => !essencial(d, role, platform))?.href ??
     "/app/settings/profile"

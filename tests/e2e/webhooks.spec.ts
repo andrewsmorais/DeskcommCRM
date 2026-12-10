@@ -22,6 +22,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 import { test, expect, type Page, type Locator } from "./helpers/test";
+import { abrirSecao } from "./helpers/menu";
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 
 // Segue o dev server do harness (playwright.config webServer) — nunca hardcodar
@@ -127,8 +128,10 @@ test.describe("webhooks & automações — fluxo completo", () => {
     try {
       // --- Step 1: login como manager; sidebar mostra "Webhooks" ---
       await login(page, creds.users.manager!.email);
-      await expect(page.getByRole("link", { name: "Webhooks" })).toBeVisible();
-      await page.getByRole("link", { name: "Webhooks" }).click();
+      // O menu do computador: ícone da seção Canais, depois a pílula Webhooks.
+      const canais = await abrirSecao(page, "Canais");
+      await expect(canais.getByRole("link", { name: "Webhooks" })).toBeVisible();
+      await canais.getByRole("link", { name: "Webhooks" }).click();
       await page.waitForURL(/\/app\/webhooks/);
 
       // --- Step 2: aba "Receber dados" — criar fonte ---
@@ -352,6 +355,7 @@ test.describe("webhooks & automações — fluxo completo", () => {
       try {
         await login(agentPage, creds.users.agent!.email);
         await expect(agentPage.getByRole("link", { name: "Webhooks" })).toHaveCount(0);
+        await expect(agentPage.getByRole("navigation", { name: "Seções do menu" }).getByRole("link", { name: "Canais", exact: true })).toHaveCount(0);
         await agentPage.goto(`${APP_URL}/app/webhooks`);
         await agentPage.waitForURL(/\/app\/inbox/);
         expect(agentPage.url()).toMatch(/\/app\/inbox/);

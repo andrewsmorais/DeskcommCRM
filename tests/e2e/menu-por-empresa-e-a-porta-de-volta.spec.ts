@@ -64,10 +64,18 @@ const menuLateral = (page: Page) =>
   page.getByRole("navigation", { name: "Navegação principal" });
 
 async function itensDoMenu(page: Page): Promise<string[]> {
+  // Desde o design de 09/12/2026 o menu do computador são duas peças: os ícones
+  // das SEÇÕES (coluna da esquerda) e as pílulas das telas da seção aberta. O
+  // que a pessoa vê é a soma das duas — encolher o menu encolhe uma ou outra.
   await expect(menuLateral(page)).toBeVisible();
-  return (await menuLateral(page).getByRole("link").allTextContents())
+  const secoes = await page
+    .getByRole("navigation", { name: "Seções do menu" })
+    .getByRole("link")
+    .evaluateAll((els) => els.map((e) => `seção:${e.getAttribute("aria-label") ?? ""}`));
+  const paginas = (await menuLateral(page).getByRole("link").allTextContents())
     .map((t) => t.trim())
     .filter(Boolean);
+  return [...secoes, ...paginas];
 }
 
 async function escolherPerfil(page: Page, perfil: "Completa" | "Simplificada"): Promise<void> {

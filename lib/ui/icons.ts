@@ -162,4 +162,9 @@ export {
   ArrowsOutSimple,
   // /admin/modulos: módulo opcional com tabela própria (ADR-0002)
   Stack,
+  // tela Início (design de 09/12/2026): variação do mês e cartões de número
+  ArrowUp,
+  ArrowDown,
+  TrendUp,
+  UserPlus,
 } from "@phosphor-icons/react/dist/ssr";
