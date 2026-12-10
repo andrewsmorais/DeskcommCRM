@@ -173,7 +173,7 @@ export function PainelDoInicio({
               {t("Abrir conversas")}
             </Link>
             <Link
-              href="/app/pipelines"
+              href="/app/kanban"
               className="flex h-12 items-center justify-center rounded-full bg-surface-elevated text-[15px] font-medium transition-colors hover:bg-border"
             >
               {t("Ver o funil")}
@@ -355,7 +355,7 @@ export function PainelDoInicio({
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[22px] font-medium tracking-[-0.02em]">{t("Atividades recentes")}</h2>
             <Link
-              href="/app/pipelines"
+              href="/app/kanban"
               className="rounded-full border border-border px-4 py-1.5 text-[14px] transition-colors hover:bg-surface-elevated"
             >
               {t("Ver o funil")}
