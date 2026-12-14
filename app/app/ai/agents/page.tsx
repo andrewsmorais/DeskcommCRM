@@ -53,7 +53,7 @@ export default async function AgentsListPage() {
   // aqui, no servidor, antes de virar prop — esconder só no cartão não basta.
   const mostrarConfigTecnica = podeEditarConfigTecnica(user);
   const agents = (data ?? []).map((linha) =>
-    ocultarConfigTecnica(linha as Record<string, unknown>, mostrarConfigTecnica),
+    ocultarConfigTecnica(linha as unknown as Record<string, unknown>, mostrarConfigTecnica),
   ) as unknown as AgentRow[];
   const canWrite = ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin;
   const idioma = user.idioma;

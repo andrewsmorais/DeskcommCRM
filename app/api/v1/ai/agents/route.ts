@@ -81,7 +81,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // Provedor, modelo e limites só para a plataforma (auditoria de 14/12/2026).
   const pode = podeEditarConfigTecnica(authz.user);
   return ok(
-    (data ?? []).map((linha) => ocultarConfigTecnica(linha as Record<string, unknown>, pode)),
+    (data ?? []).map((linha) => ocultarConfigTecnica(linha as unknown as Record<string, unknown>, pode)),
     { requestId },
   );
 }

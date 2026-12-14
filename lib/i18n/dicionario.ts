@@ -948,6 +948,7 @@ export const DICIONARIO: Traducoes = {
   Abordado: { es: "Contactado" },
   "Não abordado": { es: "No contactado" },
   Respondeu: { es: "Respondió" },
+  "Disponível só para a plataforma.": { es: "Disponible solo para la plataforma." },
   "Logo para o tema escuro (opcional)": { es: "Logo para el tema oscuro (opcional)" },
   "Remover logo escuro": { es: "Eliminar logo oscuro" },
   "Use uma versão legível sobre fundo escuro. Ela aparece sem moldura branca. Sem ela, o logo padrão mantém a proteção de contraste. PNG ou JPG, até 512 KB.":
