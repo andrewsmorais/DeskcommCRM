@@ -517,3 +517,18 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
      proposta consegue). Sem linha, a gravação final é `insert` e o 23505 desfaz a recorrência nova. Quem
      perde recebe 409 sem deixar recorrência viva (`tests/unit/plano-sob-medida.test.ts`).
 - Fragmento `.changes/auditoria-3-fila-e-plano.md`.
+
+## 14/12 — Auditoria run-4: o trecho que nenhuma auditoria tinha olhado (Opus 5.5 alto)
+
+- Escopo: CRM `9e5420005528..v2.1.0` (#19 e-mail a confirmar, #15 telas de IA só do dono, leitura de
+  setores/variáveis para viewer) e página de vendas `7835191..faa9786` (cliente do Asaas por empresa,
+  cartão no servidor, um cartão um teste). Relatório em `~/security-audit-skill/ChatAI-Online/run-4/REPORT.md`.
+- **Confirmado (baixo):** o cliente ainda vê provedor e modelo de IA (cartão do agente, histórico,
+  publicar) e, pela API, preços, teto e gasto (`/api/v1/ai/{providers,budget,usage,agents,versions}`).
+  Conserto: `podeEditarConfigTecnica` também na leitura.
+- **Precisam de conferência:** conta criada pelo checkout com e-mail alheio + login Google (a confirmação
+  não troca a senha nem derruba sessões); link de confirmação assinado com `INTERNAL_SECRET` (usar
+  `chaveDeAssinatura`); cartão com zero na frente ganha outro teste (`impressao-do-cartao.ts`).
+- **Descartado:** clientes antigos do Asaas — em produção só os 4 das empresas HOMOLOGACAO.
+- 5 unidades adiadas pelo crítico e a lista de pendências gerais estão na planilha "Plano ChatAI por
+  modelo" (abas Auditorias e "Pendências 14/12").
