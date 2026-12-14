@@ -501,3 +501,19 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
 - Só campanha: conversa, agente e follow-up não levam rodapé. Fragmento `.changes/rodape-das-campanhas.md`.
 
 
+
+## 14/12 — Correções da auditoria run-3 (Opus 5.5 alto)
+
+- Pedido do dono ("pode arrumar", 14/12): consertar os 2 achados confirmados da run-3
+  (`~/security-audit-skill/ChatAI-Online/run-3/REPORT.md`).
+  1. **Médio — fila das campanhas.** A 0584 deixou a janela girar, mas campanhas do MESMO número que a
+     rodada pula não são carimbadas e seguiam ocupando as vagas. Migration **0585**:
+     `fn_janela_de_campanhas(uuid[], integer)` (`security invoker`, só `service_role`) devolve UMA campanha
+     por número (`distinct on (channel_session_id)`), a da vez; `lib/campanhas/rodada.ts` lê a janela por
+     `rpc`. Provas: `lib/campanhas/janela-que-gira.test.ts` (120 campanhas num número) e
+     `tests/invariants/janela-de-campanhas.test.ts` (Postgres de verdade, inclusive os grants).
+  2. **Baixo — plano sob medida em duas abas.** `app/api/v1/admin/tenants/[id]/plano/route.ts` reivindica a
+     linha de `subscriptions` ANTES de falar com o Asaas (troca o `updated_at` lido por um novo; só uma
+     proposta consegue). Sem linha, a gravação final é `insert` e o 23505 desfaz a recorrência nova. Quem
+     perde recebe 409 sem deixar recorrência viva (`tests/unit/plano-sob-medida.test.ts`).
+- Fragmento `.changes/auditoria-3-fila-e-plano.md`.

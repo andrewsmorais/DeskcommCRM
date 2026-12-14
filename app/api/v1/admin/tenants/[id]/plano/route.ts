@@ -193,7 +193,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     admin
       .from("subscriptions")
       .select(
-        "id, plan_type, status, canceled_at, asaas_subscription_id, current_period_end, troca_tipo, troca_pagamento_id",
+        "id, plan_type, status, canceled_at, asaas_subscription_id, current_period_end, troca_tipo, troca_pagamento_id, updated_at",
       )
       .eq("organization_id", id)
       .maybeSingle(),
@@ -225,6 +225,24 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       409,
       { requestId, details: { plano_atual: atual?.plan_type } },
     );
+  }
+
+  // ── A vez desta proposta (auditoria de 11/12/2026) ────────────────────────
+  // Duas propostas para a mesma empresa ao mesmo tempo (duas abas, clique
+  // duplo) liam a MESMA linha, criavam cada uma a sua recorrência no Asaas e
+  // gravavam por cima uma da outra: a recorrência da que perdia ficava viva no
+  // Asaas, cobrando, sem nenhuma linha apontando para ela. Agora a proposta
+  // reivindica a linha ANTES de falar com o Asaas, trocando o `updated_at` que
+  // ela leu por um novo — só uma das duas consegue; a outra recebe 409 sem ter
+  // criado nada. Sem linha ainda, quem decide é a chave única da gravação final.
+  const reivindicacao = new Date().toISOString();
+  if (atual) {
+    let pedido = admin.from("subscriptions").update({ updated_at: reivindicacao }).eq("organization_id", id);
+    pedido = atual.updated_at ? pedido.eq("updated_at", atual.updated_at) : pedido.is("updated_at", null);
+    const { data: reivindicada, error: erroDaVez } = await pedido.select("id");
+    if (erroDaVez)
+      return fail("internal_error", "Não foi possível ler a assinatura.", 500, { requestId });
+    if (!reivindicada || reivindicada.length === 0) return outraPropostaEmAndamento(requestId);
   }
 
   // ── Cobrança no Asaas: a recorrência NOVA nasce antes de a antiga sair ────
@@ -324,11 +342,15 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     troca_pedida_em: null,
     updated_at: agora,
   };
-  const { error } = await admin
-    .from("subscriptions")
-    .upsert(linha, { onConflict: "organization_id" });
+  // Com linha, a vez já é desta proposta: grava sobre a linha da organização.
+  // Sem linha, cria — e se outra proposta criou primeiro (23505), esta perde:
+  // desfaz a recorrência que criou e devolve 409, como na reivindicação acima.
+  const { error } = atual
+    ? await admin.from("subscriptions").update(linha).eq("organization_id", id)
+    : await admin.from("subscriptions").insert(linha);
   if (error) {
     if (novaAssinatura) await deleteSubscription(novaAssinatura).catch(() => undefined);
+    if (!atual && (error as { code?: string }).code === "23505") return outraPropostaEmAndamento(requestId);
     return fail("internal_error", "Não foi possível ativar o plano sob medida.", 500, { requestId });
   }
   const linkDaFatura = novaAssinatura ? await linkDaPrimeiraFatura(novaAssinatura).catch(() => null) : null;
@@ -431,4 +453,14 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     metadata: { antes: extrasLidos(atual.extras), depois: extras },
   });
   return ok({ organization_id: id, extras }, { requestId });
+}
+
+/** A outra aba (ou o clique duplo) chegou primeiro; esta não criou nada que fique. */
+function outraPropostaEmAndamento(requestId: string) {
+  return fail(
+    "state_conflict",
+    "Outra proposta para esta empresa foi salva agora há pouco. Recarregue a página para ver o plano em vigor antes de tentar de novo.",
+    409,
+    { requestId },
+  );
 }

@@ -24,6 +24,8 @@ interface Chamada {
   tabela: string;
   operacao: "select" | "update";
   not?: [string, string, string];
+  /** Argumentos da função do banco (a janela vem de `fn_janela_de_campanhas`, 0585). */
+  args?: Record<string, unknown>;
 }
 
 /** Supabase falso: registra o que foi perguntado e devolve o que o teste manda. */
@@ -62,7 +64,11 @@ function fakeAdmin(opts: { suspensas: string[]; campanhas: unknown[] }) {
     };
     return b;
   };
-  return { admin: { from: (t: string) => builder(t) }, chamadas };
+  const rpc = (nome: string, args: Record<string, unknown>) => {
+    chamadas.push({ tabela: `rpc:${nome}`, operacao: "select", args });
+    return Promise.resolve({ data: opts.campanhas, error: null });
+  };
+  return { admin: { from: (t: string) => builder(t), rpc }, chamadas };
 }
 
 describe("suspensão × campanha", () => {
@@ -77,8 +83,8 @@ describe("suspensão × campanha", () => {
       promovidas: 0,
       detalhe: "nada_a_fazer",
     });
-    const escolha = chamadas.find((c) => c.tabela === "campaigns" && c.operacao === "select");
-    expect(escolha?.not).toEqual(["organization_id", "in", `(${ORG_SUSPENSA})`]);
+    const escolha = chamadas.find((c) => c.tabela === "rpc:fn_janela_de_campanhas");
+    expect(escolha?.args?.p_excluir_orgs).toEqual([ORG_SUSPENSA]);
   });
 
   it("a PROMOÇÃO da agendada também exclui a suspensa — senão a suspensão só valeria para quem já estava rodando", async () => {
@@ -94,13 +100,18 @@ describe("suspensão × campanha", () => {
     for (const c of chamadas.filter((x) => x.tabela === "campaigns")) {
       expect(c.not).toBeUndefined();
     }
+    // Na janela, lista vazia é "ninguém de fora" — a função trata o vazio.
+    const escolha = chamadas.find((c) => c.tabela === "rpc:fn_janela_de_campanhas");
+    expect(escolha?.args?.p_excluir_orgs).toEqual([]);
   });
 
   it("a organização suspensa é perguntada ANTES da campanha — não adianta filtrar depois de escolher", async () => {
     const { admin, chamadas } = fakeAdmin({ suspensas: [ORG_SUSPENSA], campanhas: [] });
     await rodarUmaRodadaDeCampanha(admin as never);
     expect(chamadas[0]?.tabela).toBe("organizations");
-    expect(chamadas.slice(1).every((c) => c.tabela === "campaigns")).toBe(true);
+    expect(
+      chamadas.slice(1).every((c) => c.tabela === "campaigns" || c.tabela === "rpc:fn_janela_de_campanhas"),
+    ).toBe(true);
   });
 });
 
