@@ -1204,6 +1204,10 @@ export const AUDIT_ACTIONS = [
   // pedido de outro link (`lib/auth/email-a-confirmar.ts`).
   "auth.email_confirmado",
   "auth.email_confirmacao_enviada",
+  // O dono do e-mail entrou com o Google numa conta criada pelo checkout: senha,
+  // sessões, tokens de API e fatores de dois passos deixados por quem fez o
+  // checkout caíram (auditoria de 14/12/2026, `reivindicarContaDoCheckout`).
+  "auth.conta_do_checkout_reivindicada",
 ] as const;
 
 /** Um código de auditoria. Derivado de `AUDIT_ACTIONS` — não redigite a lista. */

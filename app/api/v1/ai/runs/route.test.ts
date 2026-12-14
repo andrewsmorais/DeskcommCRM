@@ -85,6 +85,14 @@ async function pedir(query = "") {
   return { status: res.status, corpo: await res.json() };
 }
 
+function comoPlataforma() {
+  vi.mocked(requireRole).mockResolvedValue({
+    ok: true,
+    user: { id: "u", idioma: "pt-BR", is_platform_admin: true },
+    org: { orgId: ORG, role: "manager" },
+  } as unknown as Awaited<ReturnType<typeof requireRole>>);
+}
+
 describe("GET /api/v1/ai/runs", () => {
   it("?provider= vira filtro na consulta, e a organização é a da sessão", async () => {
     const { status } = await pedir("?provider=anthropic");
@@ -107,6 +115,7 @@ describe("GET /api/v1/ai/runs", () => {
   });
 
   it("o provedor chega com nome de gente; desconhecido sai como está", async () => {
+    comoPlataforma();
     linhas = [
       linha({ provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev" }),
       linha({ provider: "anthropic" }),
@@ -118,6 +127,20 @@ describe("GET /api/v1/ai/runs", () => {
       "Anthropic (Claude)",
       "fornecedor-que-saiu",
     ]);
+  });
+
+  it("para o gerente do cliente: sem provedor, modelo, tokens, custo nem mensagem crua (auditoria de 14/12/2026)", async () => {
+    linhas = [
+      linha({ provider: "anthropic", model: "claude-sonnet-5", status: "erro", error_message: "model x", error_code: "credencial_recusada" }),
+    ];
+    const { corpo } = await pedir();
+    const e = corpo.data.execucoes[0] as Record<string, unknown>;
+    for (const campo of ["provider", "provedorRotulo", "model", "input_tokens", "output_tokens", "cost_cents", "error_message", "http_status"]) {
+      expect(e[campo], campo).toBeNull();
+    }
+    expect(JSON.stringify(corpo)).not.toContain("claude-sonnet-5");
+    // O que aconteceu e o que fazer continuam lá.
+    expect(e.oQueFazer).toBeTruthy();
   });
 
   it("a reserva que cobriu o Jev não carrega consequência; a falha sem reserva carrega", async () => {

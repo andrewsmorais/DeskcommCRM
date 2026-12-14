@@ -43,9 +43,10 @@ interface Execucao {
   id: string;
   purpose: string;
   pontoRotulo: string;
-  provider: string;
-  provedorRotulo: string;
-  model: string;
+  // `null` para quem não é a plataforma (auditoria de 14/12/2026).
+  provider: string | null;
+  provedorRotulo: string | null;
+  model: string | null;
   status: string;
   error_code: string | null;
   error_message: string | null;
@@ -53,8 +54,8 @@ interface Execucao {
   consequencia: string | null;
   oQueFazer: string | null;
   porQueEsteModelo: string | null;
-  input_tokens: number;
-  output_tokens: number;
+  input_tokens: number | null;
+  output_tokens: number | null;
   cost_cents: number | null;
   latency_ms: number | null;
   created_at: string;
@@ -227,9 +228,11 @@ export function ExecucoesDeIa() {
                     </Badge>
                   )}
                 </div>
-                <span className="font-mono text-xs text-muted-foreground">
-                  {e.provedorRotulo} · {e.model}
-                </span>
+                {e.model ? (
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {e.provedorRotulo} · {e.model}
+                  </span>
+                ) : null}
               </div>
 
               {e.status === "erro" ? (
@@ -259,7 +262,9 @@ export function ExecucoesDeIa() {
                 </div>
               ) : (
                 <p className="mt-2 text-xs text-muted-foreground">
-                  {e.input_tokens + e.output_tokens} {t("tokens")}
+                  {e.input_tokens !== null && e.output_tokens !== null
+                    ? `${e.input_tokens + e.output_tokens} ${t("tokens")}`
+                    : t("Respondeu")}
                   {e.latency_ms !== null ? ` · ${e.latency_ms} ms` : ""}
                   {/* `cost_cents` está em CENTAVOS: dividir por 100 dá REAIS, e o
                       rótulo dizia "centavos" — uma execução de 25 centavos

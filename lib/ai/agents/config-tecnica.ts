@@ -72,6 +72,27 @@ export function configTecnicaDaPlataforma(
   };
 }
 
+/**
+ * Resposta das rotas de LEITURA da configuração técnica (provedores, teto,
+ * uso) para quem não é dono da plataforma. Até a auditoria de 14/12/2026 a
+ * trava valia só nas telas e nas gravações; a leitura direta pela API seguia
+ * entregando provedor, modelo, preços e teto ao gerente do cliente.
+ */
+export const MENSAGEM_SO_PLATAFORMA = "Disponível só para a plataforma.";
+
+/**
+ * Tira provedor, modelo e limites de uma linha (agente ou versão) para quem
+ * não é dono da plataforma. Também tira a versão publicada embutida
+ * (`versao_publicada`), que a lista de agentes pede com provedor e modelo.
+ */
+export function ocultarConfigTecnica<T extends Record<string, unknown>>(linha: T, pode: boolean): T {
+  if (pode) return linha;
+  const saida: Record<string, unknown> = { ...linha };
+  for (const campo of CAMPOS_TECNICOS) delete saida[campo];
+  delete saida.versao_publicada;
+  return saida as T;
+}
+
 /** Só o super-admin da plataforma, fora de sessão de suporte. */
 export function podeEditarConfigTecnica(user: {
   is_platform_admin?: boolean | null;

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { ocultarConfigTecnica, podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -48,7 +49,12 @@ export default async function AgentsListPage() {
     });
   }
 
-  const agents = (data ?? []) as unknown as AgentRow[];
+  // Provedor e modelo só para a plataforma (auditoria de 14/12/2026): tirados
+  // aqui, no servidor, antes de virar prop — esconder só no cartão não basta.
+  const mostrarConfigTecnica = podeEditarConfigTecnica(user);
+  const agents = (data ?? []).map((linha) =>
+    ocultarConfigTecnica(linha as Record<string, unknown>, mostrarConfigTecnica),
+  ) as unknown as AgentRow[];
   const canWrite = ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin;
   const idioma = user.idioma;
 
@@ -64,7 +70,11 @@ export default async function AgentsListPage() {
           </p>
         </div>
       </header>
-      <AgentsList initialData={agents} canWrite={canWrite} />
+      <AgentsList
+        initialData={agents}
+        canWrite={canWrite}
+        mostrarConfigTecnica={mostrarConfigTecnica}
+      />
     </div>
   );
 }

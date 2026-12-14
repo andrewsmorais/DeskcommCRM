@@ -50252,6 +50252,51 @@ create index if not exists campaigns_janela_que_gira_idx
   on public.campaigns (ultima_avaliacao_em asc nulls first, started_at asc)
   where status = 'running';
 
+-- ---- encerrar os acessos de um usuário (migration 0586) ----
+-- Ver o cabeçalho da migration 0586: sessões, tokens de API e fatores de dois
+-- passos da conta criada pelo checkout caem quando o dono do e-mail a reivindica.
+create or replace function public.fn_encerrar_acessos_do_usuario(
+  p_user_id uuid,
+  p_manter_sessao uuid default null
+)
+  returns jsonb
+  language plpgsql
+  volatile
+  security definer
+  set search_path to ''
+as $$
+declare
+  v_sessoes integer := 0;
+  v_tokens  integer := 0;
+  v_fatores integer := 0;
+begin
+  if p_user_id is null then
+    return jsonb_build_object('sessoes', 0, 'tokens', 0, 'fatores', 0);
+  end if;
+
+  delete from auth.sessions
+   where user_id = p_user_id
+     and (p_manter_sessao is null or id <> p_manter_sessao);
+  get diagnostics v_sessoes = row_count;
+
+  update public.api_tokens
+     set revoked_at = now()
+   where created_by = p_user_id
+     and revoked_at is null;
+  get diagnostics v_tokens = row_count;
+
+  delete from auth.mfa_factors where user_id = p_user_id;
+  get diagnostics v_fatores = row_count;
+
+  return jsonb_build_object('sessoes', v_sessoes, 'tokens', v_tokens, 'fatores', v_fatores);
+end
+$$;
+
+revoke execute on function public.fn_encerrar_acessos_do_usuario(uuid, uuid) from public, anon, authenticated;
+grant  execute on function public.fn_encerrar_acessos_do_usuario(uuid, uuid) to service_role;
+
+notify pgrst, 'reload schema';
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ DE PROPÓSITO, NENHUMA FUNÇÃO É CRIADA DEPOIS DESTE BLOCO. Apêndice que cria

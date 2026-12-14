@@ -118,6 +118,7 @@ export function AgentTabs(props: Props) {
           agentId={props.agent.id}
           versions={props.versions}
           readOnly={props.readOnly}
+          mostrarConfigTecnica={props.mostrarConfigTecnica}
         />
       </TabsContent>
     </Tabs>

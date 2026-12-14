@@ -23,6 +23,8 @@ interface Props {
   published: AgentVersionRow | null;
   onConfirm: () => void;
   isPending: boolean;
+  /** Só a plataforma vê empresa de IA e modelo (auditoria de 14/12/2026). */
+  mostrarConfigTecnica?: boolean;
 }
 
 function diffArr(prev: string[], next: string[]) {
@@ -51,13 +53,15 @@ export function PublishConfirmDialog({
   published,
   onConfirm,
   isPending,
+  mostrarConfigTecnica = false,
 }: Props) {
   const t = useT();
   const toolsDiff = diffArr(published?.tool_ids ?? [], draft.tool_ids);
   const promptDeltaChars =
     draft.system_prompt.length - (published?.system_prompt.length ?? 0);
-  const modelChanged = !published || draft.model !== published.model;
-  const providerChanged = !published || draft.provider !== published.provider;
+  const modelChanged = mostrarConfigTecnica && (!published || draft.model !== published.model);
+  const providerChanged =
+    mostrarConfigTecnica && (!published || draft.provider !== published.provider);
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>

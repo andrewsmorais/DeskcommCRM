@@ -539,7 +539,7 @@ export function AgentForm(props: Props) {
   const cred = findCredential(props.credentials, form.credential_id);
   const credSt = cred ? credentialStatus(cred) : null;
   const channelSession = props.channelSessions.find((c) => c.id === form.channel_session_id);
-  const modelMeta = useModelMeta(form.provider, form.model);
+  const modelMeta = useModelMeta(form.provider, form.model, mostrarConfigTecnica);
 
   // ---------------------------------------------------------------------
   // Validação (espelha versionCreateSchema, no client; server revalida).
@@ -1653,6 +1653,7 @@ export function AgentForm(props: Props) {
           published={props.published}
           onConfirm={handlePublish}
           isPending={publishing}
+          mostrarConfigTecnica={mostrarConfigTecnica}
         />
       ) : null}
     </div>

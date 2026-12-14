@@ -86,13 +86,13 @@ function stubDoBanco(linhas: LinhaDeModelo[]) {
   };
 }
 
-function autorizado() {
+function autorizado(isPlatformAdmin = true) {
   vi.mocked(loadAuthUser).mockResolvedValue({
     id: "11111111-1111-4111-8111-111111111111",
     email: "dono@example.com",
     full_name: null,
     avatar_url: null,
-    is_platform_admin: false,
+    is_platform_admin: isPlatformAdmin,
     idioma: "pt-BR",
   } as unknown as AuthUser);
   vi.mocked(resolveActiveOrg).mockResolvedValue({
@@ -148,6 +148,13 @@ describe("GET /api/v1/ai/providers/:provider/models — o que o agente pode esco
     // Lista vazia é o estado em que o `ModelPicker` cai no campo de texto —
     // melhor do que oferecer um modelo que não conversa.
     expect(corpo.data.models).toEqual([]);
+  });
+
+  it("quem não é a plataforma recebe 403, sem catálogo nem preço (auditoria de 14/12/2026)", async () => {
+    autorizado(false);
+    const res = await listar();
+    expect(res.status).toBe(403);
+    expect(JSON.stringify(await res.json())).not.toContain("gpt-5-mini");
   });
 
   it("provedor que a lista não conhece continua 404", async () => {

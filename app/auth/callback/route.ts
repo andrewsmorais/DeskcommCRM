@@ -13,6 +13,10 @@ import { audit } from "@/lib/audit";
 import { marcaDaSaida } from "@/lib/branding/saida";
 import { env } from "@/lib/env";
 import { origemDeRetorno } from "@/lib/auth/origem-de-retorno";
+import {
+  contaDoCheckoutAReivindicar,
+  reivindicarContaDoCheckout,
+} from "@/lib/auth/confirmacao-de-email";
 
 /**
  * GET /auth/callback — a VOLTA da entrada com Google (issue #1388).
@@ -140,6 +144,34 @@ export async function GET(request: NextRequest) {
   }
 
   const usuario = data.user;
+
+  // CONTA CRIADA PELO CHECKOUT, AGORA COM O GOOGLE (auditoria de 14/12/2026).
+  // O checkout é anônimo e escolhe a senha; o Google acabou de provar que quem
+  // está aqui é o dono da caixa de e-mail. Antes de qualquer outra decisão —
+  // inclusive a do segundo fator, que pode ter sido cadastrado por quem fez o
+  // checkout —, tudo o que essa pessoa deixou de pé cai: senha, sessões (menos
+  // esta), tokens de API e fatores. Falha fechada: sem isso, ninguém entra.
+  if (contaDoCheckoutAReivindicar(usuario)) {
+    const reivindicada = await reivindicarContaDoCheckout(usuario.id, {
+      manterSessao: sessaoDoJwt(data.session?.access_token),
+    });
+    if (!reivindicada) {
+      await audit({
+        action: "auth.google_signin_failed",
+        actorUserId: usuario.id,
+        metadata: { motivo: "reivindicacao_da_conta_falhou" },
+        requestId,
+      });
+      await supabase.auth.signOut();
+      return redirectTo("/login?error=entrada_com_google");
+    }
+    await audit({
+      action: "auth.conta_do_checkout_reivindicada",
+      actorUserId: usuario.id,
+      metadata: { provider: "google" },
+      requestId,
+    });
+  }
 
   // O Google autentica com dois fatores (e a conta pode tê-los). O login por
   // senha NÃO deixa passar quem tem TOTP verificado sem o segundo fator
@@ -286,4 +318,24 @@ export async function GET(request: NextRequest) {
   });
 
   return await paraTelaAutenticada("/onboarding/welcome");
+}
+
+/**
+ * O id da sessão (`session_id`) gravado no JWT que o Auth acabou de emitir.
+ * Só lê o payload: a assinatura já foi conferida pelo próprio Auth na troca do
+ * `code`. Sem o claim, devolve `null` e a reivindicação derruba todas as
+ * sessões, inclusive esta (a pessoa entra de novo pelo Google).
+ */
+function sessaoDoJwt(token: string | undefined): string | null {
+  if (!token) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8")) as {
+      session_id?: unknown;
+    };
+    return typeof payload.session_id === "string" && /^[0-9a-f-]{36}$/i.test(payload.session_id)
+      ? payload.session_id
+      : null;
+  } catch {
+    return null;
+  }
 }

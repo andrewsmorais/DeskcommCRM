@@ -68,6 +68,7 @@ export const ROTULOS_DE_ASSINATURA = {
   vinculoDaLoja: "nuvemshop:vinculo",
   estadoDeAnuncios: "google-ads:estado",
   vinculoDeAnuncios: "google-ads:vinculo",
+  confirmarEmail: "confirmar-email",
 } as const;
 
 function raiz(): string {

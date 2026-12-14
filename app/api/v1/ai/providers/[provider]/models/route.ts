@@ -11,6 +11,8 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import { ehProvedorSuportado } from "@/lib/ai/pontos/provedores";
+import { traduzir } from "@/lib/i18n/dicionario";
+import { MENSAGEM_SO_PLATAFORMA, podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +40,10 @@ export async function GET(
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) {
     return fail("forbidden_tenant", "Sem organização ativa.", 403, { requestId });
+  }
+  // O seletor de modelo só aparece para a plataforma (auditoria de 14/12/2026).
+  if (!podeEditarConfigTecnica(authUser)) {
+    return fail("forbidden", traduzir(MENSAGEM_SO_PLATAFORMA, authUser.idioma), 403, { requestId });
   }
 
   const supabase = await createClient();

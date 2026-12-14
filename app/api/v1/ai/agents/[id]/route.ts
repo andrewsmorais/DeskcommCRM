@@ -11,6 +11,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
+import { ocultarConfigTecnica, podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -62,7 +63,9 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("not_found", t("Agente não encontrado."), 404, { requestId });
   }
 
-  return ok(data, { requestId });
+  return ok(ocultarConfigTecnica(data as Record<string, unknown>, podeEditarConfigTecnica(authz.user)), {
+    requestId,
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -197,6 +200,8 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   if (Object.keys(update).length === 0) {
+    // A resposta do PATCH volta para o editor legado (`components/ai/AgentEditor.tsx`),
+    // que se reidrata com ela: tirar `model` aqui faria a aba Modelo cair no padrão.
     return ok(existing, { requestId });
   }
 

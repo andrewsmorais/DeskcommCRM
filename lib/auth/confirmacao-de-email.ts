@@ -1,4 +1,6 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+
+import { ROTULOS_DE_ASSINATURA, chaveDeAssinatura } from "@/lib/auth/chave-de-assinatura";
 
 import { marcaDaSaida } from "@/lib/branding/saida";
 import { sendEmail } from "@/lib/email/roteador";
@@ -11,8 +13,14 @@ import { MARCA_EMAIL_A_CONFIRMAR, precisaConfirmarEmail } from "@/lib/auth/email
  * O link do e-mail de confirmação e o envio dele. Regra de negócio e por quê:
  * `lib/auth/email-a-confirmar.ts`.
  *
- * O link é `id.expiracao.assinatura`, com HMAC-SHA256 do `INTERNAL_SECRET` sobre
- * id + E-MAIL ATUAL + expiração. Não há tabela: trocar o e-mail da conta
+ * O link é `id.expiracao.assinatura`, com HMAC-SHA256 sobre id + E-MAIL ATUAL +
+ * expiração, com a chave DERIVADA de `lib/auth/chave-de-assinatura.ts` (rótulo
+ * `confirmarEmail`). Até a auditoria de 14/12/2026 a chave era o
+ * `INTERNAL_SECRET` — o mesmo valor que o agendador manda como Bearer e que o
+ * runbook do relógio manda colar fora da instalação. Quem tivesse o agendador
+ * fabricava o link de qualquer conta e a destravava sem abrir a caixa de
+ * e-mail. Links enviados antes da troca deixam de valer uma vez; o botão
+ * "reenviar" manda outro. Não há tabela: trocar o e-mail da conta
  * invalida os links antigos sozinho, e abrir o link duas vezes não faz mal
  * (a segunda vez só encontra a conta já confirmada).
  */
@@ -21,9 +29,10 @@ export const VALIDADE_DO_LINK_MS = 48 * 60 * 60 * 1000;
 /** Intervalo mínimo entre dois envios para a mesma conta. */
 export const ESPERA_ENTRE_ENVIOS_MS = 60 * 1000;
 
+/** A chave tem 64 caracteres hex; menos que isso é raiz ausente ou curta. */
 function segredo(): string {
-  const s = process.env.INTERNAL_SECRET?.trim();
-  if (!s) throw new Error("INTERNAL_SECRET ausente");
+  const s = chaveDeAssinatura(ROTULOS_DE_ASSINATURA.confirmarEmail);
+  if (s.length < 64) throw new Error("chave de assinatura do link de confirmação ausente");
   return s;
 }
 
@@ -115,11 +124,94 @@ export async function enviarLinkDeConfirmacao(
   return { ok: true };
 }
 
-/** Tira a marca. Idempotente. */
+/**
+ * A conta foi criada pela página de vendas SEM prova de que quem a criou é o
+ * dono do e-mail (o checkout é anônimo e escolhe a senha). Quando outra forma
+ * de entrar — o "Entrar com Google" do dono verdadeiro, que o Auth junta pela
+ * mesma caixa de e-mail — aparece na conta, quem está entrando pode não ser
+ * quem escolheu a senha. Isso vale nas DUAS ordens: Google ligado antes de o
+ * link de confirmação ser aberto, e link aberto antes (inclusive por um
+ * leitor automático de e-mail) e Google depois.
+ *
+ * Nesse caso `reivindicarContaDoCheckout` derruba tudo o que quem fez o
+ * checkout pode ter deixado de pé: a senha (vira aleatória), as sessões, os
+ * tokens de API que ele criou e os fatores de dois passos. Acontece UMA vez
+ * por conta (`conta_reivindicada_em`). Conta só com e-mail e senha — o
+ * comprador comum — não muda nada; o comprador que um dia liga o próprio
+ * Google perde a senha (entra pelo Google ou por "esqueci a senha").
+ */
+export function temOutraFormaDeEntrar(user: {
+  identities?: Array<{ provider?: string | null }> | null;
+  app_metadata?: Record<string, unknown> | null;
+}): boolean {
+  if ((user.identities ?? []).some((i) => (i.provider ?? "email") !== "email")) return true;
+  // `identities` pode não vir em toda leitura; `app_metadata.providers` é a
+  // lista que o próprio Auth mantém.
+  const provedores = user.app_metadata?.providers;
+  return Array.isArray(provedores) && provedores.some((p) => p !== "email");
+}
+
+/** Conta criada pelo checkout, com outra forma de entrar, ainda não reivindicada. */
+export function contaDoCheckoutAReivindicar(user: {
+  identities?: Array<{ provider?: string | null }> | null;
+  app_metadata?: Record<string, unknown> | null;
+}): boolean {
+  const meta = user.app_metadata ?? {};
+  const criadaPeloCheckout = typeof meta[MARCA_EMAIL_A_CONFIRMAR] === "boolean";
+  return criadaPeloCheckout && !meta.conta_reivindicada_em && temOutraFormaDeEntrar(user);
+}
+
+/**
+ * Derruba senha, sessões (menos `manterSessao`), tokens de API e fatores de
+ * dois passos, e marca a conta como reivindicada e com o e-mail provado.
+ * Falha FECHADA: devolve `false` se qualquer passo falhar, e quem chama não
+ * deixa a pessoa entrar.
+ */
+export async function reivindicarContaDoCheckout(
+  userId: string,
+  opts: { manterSessao?: string | null; agora?: number } = {},
+): Promise<boolean> {
+  const agora = opts.agora ?? Date.now();
+  const admin = createAdminClient();
+  const { data } = await admin.auth.admin.getUserById(userId);
+  if (!data?.user) return false;
+
+  const senha = await admin.auth.admin.updateUserById(userId, {
+    password: randomBytes(48).toString("base64url"),
+  });
+  if (senha.error) return false;
+
+  const { error: acessosErr } = await admin.rpc("fn_encerrar_acessos_do_usuario", {
+    p_user_id: userId,
+    p_manter_sessao: opts.manterSessao ?? null,
+  });
+  if (acessosErr) return false;
+
+  const quando = new Date(agora).toISOString();
+  const { error } = await admin.auth.admin.updateUserById(userId, {
+    app_metadata: {
+      ...data.user.app_metadata,
+      [MARCA_EMAIL_A_CONFIRMAR]: false,
+      email_confirmado_em: data.user.app_metadata?.email_confirmado_em ?? quando,
+      conta_reivindicada_em: quando,
+    },
+  });
+  return !error;
+}
+
+/**
+ * Tira a marca. Idempotente. Se a conta já tem outra forma de entrar ligada,
+ * vira a reivindicação inteira (ver `reivindicarContaDoCheckout`).
+ */
 export async function marcarEmailConfirmado(userId: string, agora = Date.now()): Promise<boolean> {
   const admin = createAdminClient();
   const { data } = await admin.auth.admin.getUserById(userId);
   if (!data?.user) return false;
+
+  if (contaDoCheckoutAReivindicar(data.user)) {
+    return reivindicarContaDoCheckout(userId, { agora });
+  }
+
   const { error } = await admin.auth.admin.updateUserById(userId, {
     app_metadata: {
       ...data.user.app_metadata,

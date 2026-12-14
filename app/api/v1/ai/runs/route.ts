@@ -13,6 +13,7 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
+import { podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { PROVEDOR_DO_JEV } from "@/lib/ai/decisao/credencial";
 import {
   JEV_FALHOU_AO_LADO,
@@ -177,8 +178,26 @@ export async function GET(req: NextRequest): Promise<Response> {
   const porCodigo = new Map<string, number>();
   for (const e of erros) porCodigo.set(e.error_code ?? "?", (porCodigo.get(e.error_code ?? "?") ?? 0) + 1);
 
+  // Provedor, modelo, tokens, custo e a mensagem crua do provedor são da
+  // plataforma (auditoria de 14/12/2026). O cliente segue vendo o que
+  // aconteceu e o que fazer — a parte que a tela existe para responder.
+  const pode = podeEditarConfigTecnica(authz.user);
+  const visiveis = pode
+    ? execucoes
+    : execucoes.map((e) => ({
+        ...e,
+        provider: null,
+        provedorRotulo: null,
+        model: null,
+        input_tokens: null,
+        output_tokens: null,
+        cost_cents: null,
+        error_message: null,
+        http_status: null,
+      }));
+
   return ok({
-    execucoes,
+    execucoes: visiveis,
     resumo: {
       total: execucoes.length,
       erros: erros.length,

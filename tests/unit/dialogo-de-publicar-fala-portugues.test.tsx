@@ -29,7 +29,7 @@ function versao(campo: Partial<AgentVersionRow>): AgentVersionRow {
   } as AgentVersionRow;
 }
 
-function abrir(draft: AgentVersionRow, published: AgentVersionRow | null) {
+function abrir(draft: AgentVersionRow, published: AgentVersionRow | null, mostrarConfigTecnica = true) {
   render(
     <PublishConfirmDialog
       open
@@ -38,6 +38,7 @@ function abrir(draft: AgentVersionRow, published: AgentVersionRow | null) {
       published={published}
       onConfirm={() => {}}
       isPending={false}
+      mostrarConfigTecnica={mostrarConfigTecnica}
     />,
   );
   const dialogo = screen.getByRole("alertdialog");
@@ -71,6 +72,19 @@ describe("Publicar v? — o texto que o operador lê", () => {
     expect(texto).not.toMatch(/\bprovider\b/i);
     expect(texto).toContain("Empresa:");
     expect(texto).toContain("Anthropic (Claude) → OpenAI (GPT)");
+  });
+
+  it("para quem não é a plataforma, não mostra empresa nem modelo (auditoria de 14/12/2026)", () => {
+    const texto = abrir(
+      versao({ version_number: 8, provider: "openai", model: "gpt-5-mini" }),
+      versao({}),
+      false,
+    );
+
+    expect(texto).not.toContain("Empresa:");
+    expect(texto).not.toContain("Modelo:");
+    expect(texto).not.toContain("gpt-5-mini");
+    expect(texto).not.toContain("OpenAI");
   });
 
   it("o delta do prompt vira 'caracteres a mais', não '+65 chars'", () => {

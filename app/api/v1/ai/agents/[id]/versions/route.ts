@@ -17,7 +17,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { mensagemDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
-import { CAMPOS_TECNICOS, podeEditarConfigTecnica, travarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
+import { CAMPOS_TECNICOS, ocultarConfigTecnica, podeEditarConfigTecnica, travarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { lerAmbiente } from "@/lib/instalacao/ambiente";
 import { traduzir } from "@/lib/i18n/dicionario";
 
@@ -63,7 +63,11 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .order("version_number", { ascending: false });
 
   if (error) return fail("internal_error", "Erro ao listar versions.", 500, { requestId });
-  return ok(data ?? [], { requestId });
+  const pode = podeEditarConfigTecnica(authz.user);
+  return ok(
+    (data ?? []).map((linha) => ocultarConfigTecnica(linha as Record<string, unknown>, pode)),
+    { requestId },
+  );
 }
 
 export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
@@ -208,7 +212,10 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
         requestId,
         metadata: { agent_id: id, version_number: nextNumber },
       });
-      return ok(data, { status: 201, requestId });
+      return ok(ocultarConfigTecnica(data as Record<string, unknown>, podeConfigTecnica), {
+        status: 201,
+        requestId,
+      });
     }
     if (error?.code !== "23505") {
       return fail("internal_error", "Erro ao criar version.", 500, { requestId });

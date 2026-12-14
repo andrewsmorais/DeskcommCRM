@@ -14,7 +14,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { versionPatchSchema } from "@/lib/ai/agents/validation";
-import { podeEditarConfigTecnica, travarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
+import { ocultarConfigTecnica, podeEditarConfigTecnica, travarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -49,7 +49,9 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
 
   if (error) return fail("internal_error", "Erro ao buscar version.", 500, { requestId });
   if (!data) return fail("not_found", t("Version não encontrada."), 404, { requestId });
-  return ok(data, { requestId });
+  return ok(ocultarConfigTecnica(data as Record<string, unknown>, podeEditarConfigTecnica(authz.user)), {
+    requestId,
+  });
 }
 
 export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
@@ -162,5 +164,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     metadata: { agent_id: id, fields: Object.keys(update) },
   });
 
-  return ok(data, { requestId });
+  return ok(ocultarConfigTecnica(data as Record<string, unknown>, podeEditarConfigTecnica(authUser)), {
+    requestId,
+  });
 }
