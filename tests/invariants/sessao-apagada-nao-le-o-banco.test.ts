@@ -112,6 +112,29 @@ describe("fn_user_org_ids / fn_user_role_in_org recusam JWT de sessão apagada (
     expect(r.orgs).toContain(r.org);
   });
 
+  it("super-admin com sessão apagada perde o ramo de super-admin", async () => {
+    const r = await comCenario(
+      (c) => ({ sub: c.usuario, role: "authenticated", session_id: c.sessao }),
+      async (db, c) => {
+        await db.query("insert into public.platform_admins (user_id, granted_by, reason) values ($1, $1, 'teste 0587')", [c.usuario]);
+        await db.query("delete from auth.sessions where id = $1", [c.sessao]);
+      },
+      async (db) => (await db.query<{ a: boolean }>("select public.fn_is_platform_admin() a")).rows[0]!.a,
+    );
+    expect(r).toBe(false);
+  });
+
+  it("super-admin com sessão viva continua super-admin (controle)", async () => {
+    const r = await comCenario(
+      (c) => ({ sub: c.usuario, role: "authenticated", session_id: c.sessao }),
+      async (db, c) => {
+        await db.query("insert into public.platform_admins (user_id, granted_by, reason) values ($1, $1, 'teste 0587')", [c.usuario]);
+      },
+      async (db) => (await db.query<{ a: boolean }>("select public.fn_is_platform_admin() a")).rows[0]!.a,
+    );
+    expect(r).toBe(true);
+  });
+
   it("a função auxiliar só o service_role executa", async () => {
     const r = await pool.query<{ papel: string; pode: boolean }>(
       `select papel, has_function_privilege(papel, 'public.fn_sessao_do_jwt_viva()', 'execute') pode

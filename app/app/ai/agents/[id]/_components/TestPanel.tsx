@@ -158,7 +158,7 @@ function Verificacoes({ g }: { g: NonNullable<TestResponse["data"]["guardrails"]
   );
 }
 
-export function TestPanel({ agent, draft, published, readOnly }: Props) {
+export function TestPanel({ agent, draft, published, readOnly, mostrarConfigTecnica = true }: Props) {
   const t = useT();
   const target = draft ?? published;
   const qc = useQueryClient();
@@ -366,7 +366,7 @@ export function TestPanel({ agent, draft, published, readOnly }: Props) {
               <Cell label={t("Latência")}>
                 {typeof result.latency_ms === "number" ? `${result.latency_ms}ms` : "—"}
               </Cell>
-              {props.mostrarConfigTecnica !== false ? (
+              {mostrarConfigTecnica ? (
                 <>
                   <Cell label={t("Tokens in/out")}>
                     {result.tokens_in?.toLocaleString()??"—"} /{" "}

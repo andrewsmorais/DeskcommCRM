@@ -119,7 +119,7 @@ beforeEach(() => {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     org: { orgId: org, role: "admin", name: "Org" },
-    user: { id: "actor", idioma: "pt-BR" },
+    user: { id: "actor", idioma: "pt-BR", is_platform_admin: true },
   } as Awaited<ReturnType<typeof requireRole>>);
 });
 

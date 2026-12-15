@@ -11,7 +11,7 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { ocultarConfigTecnica, podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
+import { ocultarConfigTecnica, podeEditarConfigTecnica, semChavesTecnicasDoConfig } from "@/lib/ai/agents/config-tecnica";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -183,7 +183,10 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (patch.name !== undefined) update.name = patch.name;
   if (patch.description !== undefined) update.description = patch.description;
   if (patch.is_active !== undefined) update.is_active = patch.is_active;
-  if (patch.model !== undefined) update.model = patch.model;
+  // Modelo e as chaves técnicas do `config` são da plataforma (auditoria de
+  // 14/12/2026): o pedido do cliente que as traga é aceito sem elas.
+  const podeConfigTecnica = podeEditarConfigTecnica(authz.user);
+  if (patch.model !== undefined && podeConfigTecnica) update.model = patch.model;
   if (patch.system_prompt !== undefined) update.system_prompt = patch.system_prompt;
   if (patch.guardrails !== undefined) update.guardrails = patch.guardrails;
 
@@ -191,18 +194,24 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   if (patch.config !== undefined) {
     const currentConfigRaw = (existing.config ?? {}) as Record<string, unknown>;
+    const pedido = podeConfigTecnica
+      ? patch.config
+      : semChavesTecnicasDoConfig(patch.config as Record<string, unknown>);
     const merged: AgentConfig = {
       ...AGENT_CONFIG_DEFAULTS,
       ...currentConfigRaw,
-      ...patch.config,
+      ...pedido,
     } as AgentConfig;
     update.config = merged;
   }
 
   if (Object.keys(update).length === 0) {
-    // A resposta do PATCH volta para o editor legado (`components/ai/AgentEditor.tsx`),
-    // que se reidrata com ela: tirar `model` aqui faria a aba Modelo cair no padrão.
-    return ok(existing, { requestId });
+    // A resposta volta para o editor legado, que se reidrata com ela. Para a
+    // plataforma vai inteira; para o cliente, sem modelo nem chaves técnicas
+    // (auditoria de 14/12/2026 — o editor legado de voz segue como dívida).
+    return ok(ocultarConfigTecnica(existing as Record<string, unknown>, podeConfigTecnica), {
+      requestId,
+    });
   }
 
   const { data: updated, error: updErr } = await admin
@@ -217,7 +226,9 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     return fail("internal_error", "Erro ao atualizar agente.", 500, { requestId });
   }
 
-  return ok(updated, { requestId });
+  return ok(ocultarConfigTecnica(updated as Record<string, unknown>, podeConfigTecnica), {
+    requestId,
+  });
 }
 
 // ---------------------------------------------------------------------------

@@ -31,6 +31,8 @@ import { guardarCredencial } from "@/lib/ai/credenciais/guardar";
 import { definirPadraoDeIaDaOrganizacao } from "@/lib/ai/pontos/padrao-da-organizacao";
 import { IDS_DE_PROVEDOR } from "@/lib/ai/pontos/provedores";
 import { requireOnboardingCtx, OnboardingError } from "./_shared";
+import { loadAuthUser } from "@/lib/auth/server";
+import { podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 
 export type ResultadoDaChave =
   | {
@@ -67,6 +69,12 @@ export async function salvarChaveDaIa(formData: FormData): Promise<ResultadoDaCh
   // faz o onboarding é o dono, mas o papel é verificado e não presumido.
   if (ctx.role !== "admin") {
     return { ok: false, erro: "Só um administrador pode cadastrar a chave da inteligência artificial." };
+  }
+  // E chave de IA é da PLATAFORMA (decisão do dono; auditoria de 14/12/2026):
+  // a empresa cliente usa a chave da instalação e não cadastra a sua.
+  const quem = await loadAuthUser();
+  if (!quem || !podeEditarConfigTecnica(quem)) {
+    return { ok: false, erro: "A inteligência artificial já vem configurada pela plataforma." };
   }
 
   const provider = String(formData.get("provider") ?? "");

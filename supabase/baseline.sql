@@ -50358,6 +50358,20 @@ revoke execute on function public.fn_user_role_in_org(uuid) from public, anon;
 grant execute on function public.fn_user_org_ids() to authenticated, service_role;
 grant execute on function public.fn_user_role_in_org(uuid) to authenticated, service_role;
 
+-- O mesmo para o super-admin: `fn_is_platform_admin()` abre um ramo `or` em
+-- várias policies (inclusive tokens de API e chamadas de IA). Achado do revisor
+-- da 2ª rodada: o JWT de uma sessão de super-admin apagada seguia nesse ramo.
+create or replace function public.fn_is_platform_admin()
+returns boolean language sql stable security definer set search_path = public as $f$
+  select public.fn_sessao_do_jwt_viva() and exists (
+    select 1 from public.platform_admins
+    where user_id = auth.uid() and revoked_at is null
+  );
+$f$;
+
+revoke execute on function public.fn_is_platform_admin() from public, anon;
+grant execute on function public.fn_is_platform_admin() to authenticated, service_role;
+
 notify pgrst, 'reload schema';
 
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----

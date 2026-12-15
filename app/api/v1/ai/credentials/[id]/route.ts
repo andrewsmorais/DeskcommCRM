@@ -36,6 +36,7 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
+import { MENSAGEM_SO_PLATAFORMA, podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import type { ProvedorComChave } from "@/lib/ai/pontos/provedores";
 import { rotacionarCredencial } from "@/lib/ai/credenciais/guardar";
 import { gravarConfigDoJev, lerConfigDoJev } from "@/lib/ai/decisao/config";
@@ -139,6 +140,11 @@ export async function PATCH(
 
   const authz = await requireRole("admin", { requestId, resource: "ai_credentials" });
   if (!authz.ok) return authz.response;
+  // Chave de IA é da plataforma (decisão do dono; auditoria de 14/12/2026):
+  // cadastrar, trocar, apagar, revalidar e testar também.
+  if (!podeEditarConfigTecnica(authz.user)) {
+    return fail("forbidden", traduzir(MENSAGEM_SO_PLATAFORMA, authz.user.idioma), 403, { requestId });
+  }
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
@@ -223,6 +229,11 @@ export async function DELETE(
 
   const authz = await requireRole("admin", { requestId, resource: "ai_credentials" });
   if (!authz.ok) return authz.response;
+  // Chave de IA é da plataforma (decisão do dono; auditoria de 14/12/2026):
+  // cadastrar, trocar, apagar, revalidar e testar também.
+  if (!podeEditarConfigTecnica(authz.user)) {
+    return fail("forbidden", traduzir(MENSAGEM_SO_PLATAFORMA, authz.user.idioma), 403, { requestId });
+  }
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 

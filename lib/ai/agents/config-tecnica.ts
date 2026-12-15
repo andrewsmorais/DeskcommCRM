@@ -90,7 +90,27 @@ export function ocultarConfigTecnica<T extends Record<string, unknown>>(linha: T
   const saida: Record<string, unknown> = { ...linha };
   for (const campo of CAMPOS_TECNICOS) delete saida[campo];
   delete saida.versao_publicada;
+  // O `config` legado do agente (`ai_agents.config`) guarda escolhas do CLIENTE
+  // (voz, comandos do celular) e também chaves técnicas: só estas saem.
+  if (saida.config && typeof saida.config === "object" && !Array.isArray(saida.config)) {
+    saida.config = semChavesTecnicasDoConfig(saida.config as Record<string, unknown>);
+  }
   return saida as T;
+}
+
+/** As chaves de `ai_agents.config` que são configuração técnica da plataforma. */
+export const CHAVES_TECNICAS_DO_CONFIG = [
+  "temperature",
+  "max_tokens",
+  "voice_model",
+  "model",
+  "provider",
+] as const;
+
+export function semChavesTecnicasDoConfig(config: Record<string, unknown>): Record<string, unknown> {
+  const saida = { ...config };
+  for (const chave of CHAVES_TECNICAS_DO_CONFIG) delete saida[chave];
+  return saida;
 }
 
 /**

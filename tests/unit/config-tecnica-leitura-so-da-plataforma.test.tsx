@@ -25,6 +25,7 @@ vi.mock("@/lib/ai/budget/check", () => ({
   }),
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
+vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 
 const GERENTE = {
   ok: true,
@@ -58,6 +59,23 @@ describe("GET das rotas técnicas para o gerente do cliente", () => {
   it("credenciais: 403", async () => {
     const { GET } = await import("@/app/api/v1/ai/credentials/route");
     expect((await GET()).status).toBe(403);
+  });
+
+  it("cadastrar, trocar e apagar chave: 403 também", async () => {
+    vi.mocked(requireRole).mockResolvedValue({
+      ...GERENTE,
+      org: { ...GERENTE.org, role: "admin" },
+    } as unknown as Awaited<ReturnType<typeof requireRole>>);
+    const post = await import("@/app/api/v1/ai/credentials/route");
+    const corpo = JSON.stringify({ provider: "openai", label: "x", api_key: "sk-abcdefghijklmnop" });
+    expect(
+      (await post.POST(new NextRequest("http://localhost/api/v1/ai/credentials", { method: "POST", body: corpo }))).status,
+    ).toBe(403);
+    const umaId = await import("@/app/api/v1/ai/credentials/[id]/route");
+    const ctx = { params: Promise.resolve({ id: "11111111-1111-4111-8111-111111111111" }) };
+    expect(
+      (await umaId.DELETE(new NextRequest("http://localhost/api/v1/ai/credentials/x", { method: "DELETE" }), ctx as never)).status,
+    ).toBe(403);
   });
 
   it("Jev (provedor, custo e credencial): 403", async () => {

@@ -66,7 +66,13 @@ export function hashRecoveryCode(code: string): string {
  * Só para a BUSCA do login — nunca para gravar.
  */
 export function hashesParaConferir(code: string): string[] {
-  const formas = [hashRecoveryCode(code)];
+  const formas: string[] = [];
+  try {
+    formas.push(hashRecoveryCode(code));
+  } catch {
+    // Sem a chave nova, ainda dá para conferir a forma antiga; sem nenhuma, a
+    // lista vazia faz o login recusar o código em vez de quebrar com 500.
+  }
   const legado = process.env.INTERNAL_SECRET?.trim();
   if (legado) formas.push(hmacDoCodigo(legado, code));
   return formas;

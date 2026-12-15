@@ -164,7 +164,11 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   // agora: `model_id` AUSENTE do corpo preserva o que já estava salvo;
   // `model_id: null` explícito é o único jeito de limpá-lo.
   const vozAtual = (settingsAtuais.voz ?? {}) as VozSettings;
-  const modelIdFinal = corpo.model_id !== undefined ? corpo.model_id : vozAtual.model_id ?? null;
+  // O modelo da ElevenLabs é da plataforma (auditoria de 14/12/2026): o cliente
+  // escolhe a voz; o `model_id` que ele mandar é ignorado e o atual fica.
+  const podeTrocarModelo = podeEditarConfigTecnica(user);
+  const modelIdFinal =
+    corpo.model_id !== undefined && podeTrocarModelo ? corpo.model_id : vozAtual.model_id ?? null;
   const settings = {
     ...settingsAtuais,
     voz: {
@@ -195,8 +199,11 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     resourceType: "organization",
     resourceId: org.orgId,
     requestId,
-    metadata: { voice_id: corpo.voice_id, model_id: corpo.model_id ?? null },
+    metadata: { voice_id: corpo.voice_id, model_id: podeTrocarModelo ? (corpo.model_id ?? null) : null },
   });
 
-  return ok({ voiceId: corpo.voice_id, modelId: corpo.model_id ?? null }, { requestId });
+  return ok(
+    { voiceId: corpo.voice_id, modelId: podeTrocarModelo ? modelIdFinal : null },
+    { requestId },
+  );
 }

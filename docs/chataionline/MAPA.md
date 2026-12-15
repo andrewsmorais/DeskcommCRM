@@ -522,23 +522,37 @@ foram fechados na segunda rodada (mesmo PR).
   (`versionSemConfigTecnicaSchema`) e o servidor preenche (`preencherConfigTecnica`) antes de validar;
   "a IA está pronta?" vem decidido (`iaProntaParaOCliente`). Execuções, teste, histórico, diff, publicar,
   Evolução, roteador e "O que o agente sabe" (sem chave; sem chave cadastrada → "fale com o suporte").
-  **Ficou:** o editor LEGADO de agente de voz (`components/ai/AgentEditor.tsx`) ainda mostra e deixa o
-  admin trocar modelo; e a RLS de leitura de `ai_agent_versions`/`ai_budgets`/`ai_purpose_bindings` deixa
-  o membro ler direto pela REST (a tela não usa).
+  Chave de IA também deixou de ser escrita pelo cliente: POST/PATCH/DELETE/revalidar/testar de
+  `/credentials` com 403, o passo do onboarding "o cérebro dele" só aparece para a plataforma
+  (`salvarChaveDaIa` recusa o cliente), `PATCH /agents/:id` ignora `model` e as chaves técnicas do `config`
+  vindas do cliente (e responde sem elas), e `PATCH /voz` ignora `model_id` do cliente.
+  **Ficou (próxima rodada — mexe em RLS e em telas que leem com o client do usuário):** a RLS de LEITURA
+  deixa qualquer membro ler direto pela REST, com a anon key e o próprio JWT, provedor/modelo/custo em
+  `llm_calls`, `ai_invocations`, `ai_agent_runs`, `ai_agent_versions`, `ai_budgets`, `ai_purpose_bindings`,
+  `jev_router_decisions`, `jev_observacoes` e as credenciais (provedor, rótulo, final da chave) em
+  `ai_provider_credentials_safe`. A tela não mostra; fechar pede trocar essas policies por "só a
+  plataforma" e passar as rotas que leem com o client do usuário (ex.: `agents/:id/runs`) para o admin
+  client com filtro de organização. O editor LEGADO de agente de voz (`components/ai/AgentEditor.tsx`)
+  ainda mostra o modelo.
 - **Links com chave própria.** Confirmação de e-mail (`confirmar-email`), convite de equipe
   (`convite-de-equipe`; `INVITE_TOKEN_SECRET` ≥32 caracteres ainda vale) e códigos de recuperação
   (`codigo-de-recuperacao`) usam `chaveDeAssinatura`; acabou o `INTERNAL_SECRET` e o `"dev-fallback"`.
   O convite também passou a conferir a linha de `team_invites` (organização, papel e e-mail iguais aos do
-  token). Códigos de recuperação antigos seguem valendo (`hashesParaConferir`).
+  token). Códigos de recuperação antigos seguem valendo (`hashesParaConferir`). **Atenção:** girar a
+  service role (ou definir `LINK_SIGNING_SECRET` depois) invalida os códigos de recuperação emitidos
+  depois de 14/12 — avise os usuários para gerar códigos novos (nota em `chave-de-assinatura.ts`).
 - **Conta criada pelo checkout com e-mail alheio.** `reivindicarContaDoCheckout` (no `/auth/callback`
   antes do TOTP, nas duas ordens, e no link se o Google já estava ligado): senha aleatória e
   `fn_encerrar_acessos_do_usuario` (migration **0586**) derruba sessões (menos a atual), tokens de API,
   fatores de dois passos e convites pendentes; primeira tela é `/app/team?aviso=conta-reivindicada`.
   Migration **0587**: `fn_user_org_ids`/`fn_user_role_in_org` não enxergam nada quando o `session_id` do
   JWT não existe mais em `auth.sessions` — a hora em que o JWT encerrado seguia na REST/Realtime acabou.
+  A 0587 também fecha `fn_is_platform_admin()` para sessão apagada.
   **Ficou:** membros que quem fez o checkout já tinha posto na equipe (e que aceitaram) continuam; a tela
-  avisa para conferir. Se a ligação manual de identidades estiver ligada no Supabase, uma identidade
-  ligada por ele não é desligada. As funções que usam `auth.uid()` sem passar por `fn_user_org_ids`
-  ainda aceitam o JWT encerrado até expirar.
+  avisa para conferir (só no caminho do Google; o caminho do link não mostra o aviso). Automações com
+  webhook de saída, integrações de loja e números conectados por ele também ficam. Se a ligação manual de
+  identidades estiver ligada no Supabase, uma identidade ligada por ele não é desligada. Algumas funções
+  `security definer` que usam `auth.uid()` direto (`fn_member_role_in_org`, `fn_minha_org_alcanca_plano`,
+  `fn_eu_oculto_telefone`) ainda respondem ao JWT encerrado até expirar — vazamento pequeno.
 - **Página de vendas:** cartão com zero à esquerda recusado e impressão do cartão canônica.
 - Fragmento `.changes/auditoria-4-ia-e-confirmacao.md`. Migrations 0586 e 0587 (a 0585 é do PR #34).
