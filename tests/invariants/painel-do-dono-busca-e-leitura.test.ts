@@ -88,7 +88,7 @@ describe("fn_admin_buscar_pessoa", () => {
   it("acha pelo pagador do Asaas", () => {
     const r = buscar(`teodoro ${P}`);
     expect(idsDe(r)).toEqual([ORG_B]);
-    expect(r.resultados[0].onde).toEqual(["pagador_asaas"]);
+    expect(r.resultados[0]?.onde).toEqual(["pagador_asaas"]);
   });
 
   it("termo curto não lista nada", () => {

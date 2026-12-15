@@ -232,6 +232,13 @@ export const AUDIT_ACTIONS = [
   "platform_admin.tenants_listed",
   // Planilha de clientes (nome, e-mail, telefone) baixada das Métricas — dado pessoal.
   "platform_admin.clientes_exportados",
+  // Painel do dono (migration 0590): busca e histórico de cliente, e a porta
+  // só de leitura do assistente do dono. A busca guarda o TIPO do termo, nunca o termo.
+  "platform_admin.pessoa_buscada",
+  "platform_admin.pessoa_consultada",
+  "platform_admin.chave_de_leitura_criada",
+  "platform_admin.chave_de_leitura_revogada",
+  "platform_admin.leitura_pelo_assistente",
   "platform_admin.tenant_viewed",
   "tenant.created_by_platform_admin",
   "platform_admin.tenant_health_viewed",

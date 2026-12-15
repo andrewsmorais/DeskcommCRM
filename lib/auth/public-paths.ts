@@ -90,6 +90,11 @@ export const PUBLIC_PATHS: RegExp[] = [
   /^\/api\/v1\/integrations\/nuvemshop\/callback$/,
   /^\/api\/internal\//,
   /^\/api\/mcp(\/.*)?$/,
+  // O MCP do assistente do dono (só leitura do painel do dono, migration 0590):
+  // a identidade é o Bearer `dskp_…` (`platform_read_tokens`), conferido DENTRO
+  // da rota (`app/api/plataforma/mcp/route.ts`) a cada chamada. Ancorado com `$`:
+  // só este caminho, nenhum vizinho de carona.
+  /^\/api\/plataforma\/mcp$/,
   // GET /api/v1/contacts aceita SESSÃO ou Bearer `dsk_...` (api_tokens) — a
   // MESMA dualidade de `/api/mcp` acima. Sem esta entrada, o proxy responde
   // 401 antes de o Bearer chegar à rota, porque `getUser()` aqui só enxerga

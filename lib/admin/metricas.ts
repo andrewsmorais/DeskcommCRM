@@ -166,7 +166,8 @@ export function situacaoValida(bruto: string | null | undefined): Situacao | nul
 
 export type Leitura<T> = { ok: true; dados: T } | { ok: false; motivo: string };
 
-async function chamar<T>(nome: string, args: Record<string, unknown>): Promise<Leitura<T>> {
+/** Chama uma função `fn_admin_*` pelo `service_role`. Quem chama já provou ser dono da plataforma. */
+export async function chamar<T>(nome: string, args: Record<string, unknown>): Promise<Leitura<T>> {
   try {
     const admin = createAdminClient() as unknown as ClienteComRpc;
     const { data, error } = await admin.rpc(nome, args);

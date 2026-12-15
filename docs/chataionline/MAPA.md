@@ -580,3 +580,42 @@ Desenho e decisões do dono: `docs/superpowers/specs/2026-12-15-cobranca-pelo-ag
 - **Falta**: Mercado Pago, InfinitePay, Kiwify e Cakto (um adaptador por banco, em
   `lib/pagamentos/`); teste de ponta a ponta na caixa de testes do Asaas com aviso real (precisa
   de endereço público — só na VPS).
+
+## 15/12 — Painel do dono: gráficos, busca de pessoa e a porta de leitura do assistente (Opus 5.5 alto)
+
+Branch `feat/painel-do-dono` (sai de `feat/cobranca-pelo-agente`). Pedido do dono no mesmo dia,
+junto com a instalação do Hermes (assistente do dono no Telegram, na própria VPS).
+
+- **Visão geral** (aba nova, primeira, de `/admin/metricas`): cartões grandes (usando agora,
+  assinaturas ativas, MRR, gasto de IA 30 dias, em teste, atrasados, teste vencido, cancelados,
+  reembolsados — cada um abre a lista filtrada na aba Clientes), pizza de empresas por situação,
+  pizza de assinaturas ativas por plano, barras de **pagamentos recebidos por mês** (API do Asaas ao
+  vivo, `paymentDate[ge]`, status RECEIVED/CONFIRMED/RECEIVED_IN_CASH, até 20 páginas por status —
+  passou disso, a tela avisa que o total está por baixo) e linha de crescimento por mês. Leitura em
+  `lib/admin/painel-do-dono.ts` (`lerVisaoGeral`), gráficos em `metricas/_graficos-visao-geral.tsx`.
+- **Buscar pessoa** (`/admin/pessoas`, porta no menu do admin): nome da pessoa ou da empresa,
+  e-mail, telefone, CPF/CNPJ (com ou sem pontuação — o documento é `organizations.cnpj`) e pagador do
+  Asaas. Histórico em `/admin/pessoas/[id]`: quem é, assinatura (situação, plano, valor, datas de
+  assinatura, cancelamento e reembolso, troca pendente), cobranças no Asaas, linha do tempo de
+  cobrança, uso (contatos, agentes, números, conversas 30 dias, IA 6 meses) e as pessoas da empresa.
+  **Sem conteúdo de conversa** (decisão do dono). Auditoria: `platform_admin.pessoa_buscada` (o TIPO
+  do termo e quantos resultados, nunca o termo) e `platform_admin.pessoa_consultada`.
+- **Assistente do dono** (`/admin/assistente`): cria/revoga a chave `dskp_…` da porta SÓ DE LEITURA
+  `POST /api/plataforma/mcp` (MCP, 3 ferramentas: `resumo_da_plataforma`, `buscar_pessoa`,
+  `historico_da_pessoa`). Hash SHA-256 no banco, texto mostrado uma vez; a chave cai sozinha se quem
+  a criou sair de `platform_admins`; só escopo `full` cria/revoga; teto 60/min por chave; CPF/CNPJ
+  sai mascarado; toda chamada vira `platform_admin.leitura_pelo_assistente`. A tela traz o comando
+  que grava a chave no `~/.hermes/config.yaml` lendo-a escondida (`lib/admin/comando-do-hermes.ts`).
+- Migration **0590**: `fn_admin_situacao` (a régua da situação; o invariante confere que bate com
+  `fn_admin_metricas_clientes`), `fn_admin_buscar_pessoa`, `fn_admin_historico_da_empresa`,
+  tabela `platform_read_tokens`.
+- Provas: `tests/invariants/painel-do-dono-busca-e-leitura.test.ts` (11 casos, baseline install +
+  update num Postgres 16 local, pelo dublê do `docker` — o Docker Hub segue bloqueado aqui),
+  `lib/admin/painel-do-dono.test.ts`, `lib/admin/mcp-do-dono.test.ts` (a lista de ferramentas é
+  fechada e só de leitura; o termo não vai para a auditoria) e `lib/admin/comando-do-hermes.test.ts`
+  (o comando roda de verdade em bash + python3, com o lixo de colar do terminal do navegador).
+  **Não medido:** prova pela tela (sem Supabase local nesta máquina) e a leitura real do Asaas —
+  conferir na VPS depois da atualização.
+- **Prospecção pela Apify**: já existia (motor padrão, `lib/prospecting/provedor.ts`, só Google
+  Maps) e é só da empresa do dono (extra `prospeccao`). O dono pediu, em 15/12, a busca também pelo
+  **Instagram** — pendente.

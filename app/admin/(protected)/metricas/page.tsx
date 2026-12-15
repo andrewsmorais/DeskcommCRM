@@ -24,6 +24,8 @@ import {
   situacaoValida,
   type Situacao,
 } from "@/lib/admin/metricas";
+import { lerVisaoGeral } from "@/lib/admin/painel-do-dono";
+import { MOTIVO_LEGIVEL } from "@/lib/admin/asaas-leitura";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { loadAuthUser } from "@/lib/auth/server";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -34,11 +36,19 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { cn } from "@/lib/utils";
 
 import { GraficoDeCrescimento } from "./_grafico-crescimento";
+import {
+  BarrasDePagamentos,
+  LinhaDeCrescimento,
+  PizzaDePlanos,
+  PizzaDeSituacoes,
+  type FatiaDaSituacao,
+} from "./_graficos-visao-geral";
 
 export const metadata = { title: "Métricas — Admin Plataforma" };
 export const dynamic = "force-dynamic";
 
 const ABAS = [
+  { id: "visao", rotulo: "Visão geral" },
   { id: "clientes", rotulo: "Clientes" },
   { id: "receita", rotulo: "Receita" },
   { id: "aquisicao", rotulo: "Aquisição" },
@@ -98,7 +108,7 @@ export default async function MetricasPage({
   const t: Traduz = (texto) => traduzir(texto, idioma);
 
   const sp = await searchParams;
-  const aba: AbaId = ABAS.some((a) => a.id === sp.aba) ? (sp.aba as AbaId) : "clientes";
+  const aba: AbaId = ABAS.some((a) => a.id === sp.aba) ? (sp.aba as AbaId) : "visao";
   const incluirTeste = sp.teste === "1";
   const cambio = Number((sp.cambio ?? "").replace(",", "."));
   const cambioUsado = Number.isFinite(cambio) && cambio > 0 ? cambio : 5.5;
@@ -150,11 +160,200 @@ export default async function MetricasPage({
         ))}
       </nav>
 
+      {aba === "visao" ? await AbaVisaoGeral(incluirTeste, t) : null}
       {aba === "clientes" ? await AbaClientes(sp, incluirTeste, t, tagDeIdioma(idioma)) : null}
       {aba === "receita" ? await AbaReceita(incluirTeste, t) : null}
       {aba === "aquisicao" ? await AbaAquisicao(incluirTeste, t) : null}
       {aba === "ia" ? await AbaIA(t) : null}
       {aba === "lucro" ? await AbaLucro(cambioUsado, incluirTeste, t) : null}
+    </div>
+  );
+}
+
+/** Cartão de número grande, com link opcional para a lista filtrada. */
+function CartaoGrande({
+  titulo,
+  valor,
+  nota,
+  href,
+  tom = "neutro",
+}: {
+  titulo: string;
+  valor: string;
+  nota?: string;
+  href?: string;
+  tom?: "neutro" | "bom" | "atencao" | "ruim" | "info";
+}) {
+  const corDoNumero = {
+    neutro: "text-foreground",
+    bom: "text-success-fg",
+    atencao: "text-warning-fg",
+    ruim: "text-destructive",
+    info: "text-info-fg",
+  }[tom];
+  const corpo = (
+    <>
+      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{titulo}</p>
+      <p className={cn("text-4xl font-semibold tabular-nums leading-tight", corDoNumero)}>{valor}</p>
+      {nota ? <p className="text-xs text-muted-foreground">{nota}</p> : null}
+    </>
+  );
+  const classe = "flex flex-col gap-1 rounded-xl border bg-card p-4";
+  return href ? (
+    <Link href={href} className={cn(classe, "transition-colors hover:border-primary/50")}>
+      {corpo}
+    </Link>
+  ) : (
+    <div className={classe}>{corpo}</div>
+  );
+}
+
+async function AbaVisaoGeral(incluirTeste: boolean, t: Traduz) {
+  const leitura = await lerVisaoGeral(incluirTeste);
+  if (!leitura.ok) return <Falha>{t("Não consegui ler os números agora. Tente de novo em instantes.")}</Falha>;
+  const v = leitura.dados;
+  const s = v.situacoes;
+  const lista = (situacao: Situacao) =>
+    `/admin/metricas?aba=clientes&dias=1095&situacao=${situacao}${incluirTeste ? "&teste=1" : ""}`;
+  const pessoas = (n: number | null | undefined) => (typeof n === "number" ? inteiro(n) : "—");
+
+  const fatias: FatiaDaSituacao[] = [
+    { chave: "pagando", rotulo: t("Pagando"), valor: s.pagando ?? 0 },
+    { chave: "teste", rotulo: t("Em teste grátis"), valor: s.teste ?? 0 },
+    { chave: "atrasado", rotulo: t("Atrasado"), valor: s.atrasado ?? 0 },
+    { chave: "teste_vencido", rotulo: t("Teste vencido"), valor: s.teste_vencido ?? 0 },
+    { chave: "cancelado", rotulo: t("Cancelado"), valor: s.cancelado ?? 0 },
+    { chave: "reembolsado", rotulo: t("Reembolsado"), valor: s.reembolsado ?? 0 },
+    {
+      chave: "outros",
+      rotulo: t("Outros"),
+      valor: (s.pendente ?? 0) + (s.suspenso ?? 0) + (s.sem_assinatura ?? 0),
+    },
+  ];
+  const planos = v.por_plano
+    .map((p) => ({ rotulo: ROTULO_DO_PLANO[p.plano] ?? p.plano, valor: p.pagando }))
+    .sort((a, b) => b.valor - a.valor);
+  const recebido12m = v.pagamentos ? v.pagamentos.meses.reduce((soma, m) => soma + m.recebido, 0) : null;
+  const mesAtual = v.pagamentos?.meses.at(-1)?.recebido ?? null;
+  const reais = (n: number | null) =>
+    n === null ? "—" : n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <CartaoGrande
+          titulo={t("Usando agora")}
+          valor={pessoas(v.usuarios?.agora)}
+          nota={t("Pessoas com o sistema aberto na última hora")}
+          tom="info"
+        />
+        <CartaoGrande
+          titulo={t("Assinaturas ativas")}
+          valor={inteiro(s.pagando ?? 0)}
+          nota={t("Pagando e em dia")}
+          href={lista("pagando")}
+          tom="bom"
+        />
+        <CartaoGrande
+          titulo={t("Receita mensal (MRR)")}
+          valor={formatCentsBRL(s.mrr_cents ?? 0)}
+          nota={t("Soma do mensal de quem está pagando")}
+        />
+        <CartaoGrande
+          titulo={t("Gasto de IA (30 dias)")}
+          valor={formatCentsUSD(v.ia_30_dias_usd_cents)}
+          nota={t("Em dólar, como a OpenAI cobra")}
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <CartaoGrande titulo={t("Em teste grátis")} valor={inteiro(s.teste ?? 0)} href={lista("teste")} tom="info" />
+        <CartaoGrande titulo={t("Atrasados")} valor={inteiro(s.atrasado ?? 0)} href={lista("atrasado")} tom="atencao" />
+        <CartaoGrande
+          titulo={t("Teste vencido")}
+          valor={inteiro(s.teste_vencido ?? 0)}
+          href={lista("teste_vencido")}
+        />
+        <CartaoGrande titulo={t("Cancelados")} valor={inteiro(s.cancelado ?? 0)} href={lista("cancelado")} tom="ruim" />
+        <CartaoGrande
+          titulo={t("Reembolsados")}
+          valor={inteiro(s.reembolsado ?? 0)}
+          href={lista("reembolsado")}
+          tom="ruim"
+        />
+      </div>
+
+      <p className="text-xs text-muted-foreground">
+        {t("Nos últimos 30 dias")}: {inteiro(v.no_mes.cadastros)} {t("cadastros")} ·{" "}
+        {inteiro(v.no_mes.assinaturas)} {t("assinaturas")} · {inteiro(v.no_mes.cancelamentos)} {t("cancelamentos")} ·{" "}
+        {inteiro(v.no_mes.reembolsos)} {t("reembolsos")} · {t("Total de empresas")}: {inteiro(s.total)}
+      </p>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("Empresas por situação")}</CardTitle>
+            <CardDescription>{t("Como estão todas as empresas hoje.")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <PizzaDeSituacoes fatias={fatias} vazio={t("Nenhuma empresa ainda.")} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("Assinaturas ativas por plano")}</CardTitle>
+            <CardDescription>{t("Quais planos as empresas que pagam escolheram.")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <PizzaDePlanos planos={planos} vazio={t("Ninguém pagando ainda.")} />
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{t("Pagamentos recebidos por mês")}</CardTitle>
+          <CardDescription>
+            {t("O que entrou no Asaas nos últimos 12 meses, pela data do pagamento.")}
+            {recebido12m !== null ? ` ${t("Total")}: ${reais(recebido12m)} · ${t("Este mês")}: ${reais(mesAtual)}` : ""}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {v.pagamentos ? (
+            <>
+              <BarrasDePagamentos meses={v.pagamentos.meses} nomeDaSerie={t("Recebido")} />
+              {!v.pagamentos.completo ? (
+                <Falha>{t("Há pagamentos demais para somar aqui; o total está por baixo. Veja o extrato completo no Asaas.")}</Falha>
+              ) : null}
+            </>
+          ) : (
+            <Falha>
+              {t(MOTIVO_LEGIVEL[v.falhas.pagamentos ?? ""] ?? "Não consegui ler os pagamentos do Asaas agora.")}
+            </Falha>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{t("Crescimento por mês")}</CardTitle>
+          <CardDescription>{t("Novas empresas, novas assinaturas e cancelamentos nos últimos 12 meses.")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {v.crescimento ? (
+            <LinhaDeCrescimento
+              meses={v.crescimento}
+              nomes={{
+                empresas: t("Novas empresas"),
+                assinaturas: t("Novas assinaturas"),
+                cancelamentos: t("Cancelamentos"),
+              }}
+            />
+          ) : (
+            <Falha>{t("Não consegui ler o crescimento agora.")}</Falha>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
