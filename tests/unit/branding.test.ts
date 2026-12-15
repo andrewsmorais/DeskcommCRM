@@ -763,6 +763,11 @@ const HOSTS_DECLARADOS: Record<string, EntradaDeHost> = {
     motivo:
       "endpoint oficial de testes do Asaas, selecionado pela configuração do ambiente. É o destino da API do fornecedor no modo de testes, sem relação com a identidade visual do CRM.",
   },
+  "sandbox.asaas.com": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "página de checkout do Asaas no ambiente de testes (cobrança pelo agente, 0589): `lib/pagamentos/asaas.ts` monta o link do checkout a partir do id quando a resposta não traz o link pronto. É o endereço do fornecedor, só usado quando a empresa conecta a conta de testes.",
+  },
   "datamanager.googleapis.com": {
     categoria: "FORNECEDOR",
     motivo:
