@@ -86,10 +86,16 @@ describe("jev_observacoes — isolamento entre organizações", () => {
   it.each([
     ["A", AGENTE_A, ORG_A, ORG_B],
     ["B", AGENTE_B, ORG_B, ORG_A],
-  ])("o membro de %s lê as da própria organização e ZERO das do vizinho", (_lado, usuario, propria, vizinha) => {
+  ])("o membro de %s lê ZERO — nem as da própria organização, nem as do vizinho (0588)", (_lado, usuario, propria, vizinha) => {
+    // Até a 0588 o membro lia as da própria organização. Desde a auditoria de
+    // 15/12/2026 o Jev (modelo e custo) é da plataforma: o membro não lê nada.
+    // A fixture existir é conferida como superusuário logo abaixo.
+    expect(
+      Number(sql(`select count(*) from public.jev_observacoes where organization_id = '${propria}';`).trim().split("\n").at(-1)),
+    ).toBeGreaterThan(0);
     expect(
       contarComo(usuario, `select count(*) from public.jev_observacoes where organization_id = '${propria}';`),
-    ).toBeGreaterThan(0);
+    ).toBe(0);
     expect(
       contarComo(usuario, `select count(*) from public.jev_observacoes where organization_id = '${vizinha}';`),
     ).toBe(0);

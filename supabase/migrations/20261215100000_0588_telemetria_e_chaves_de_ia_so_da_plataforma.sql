@@ -27,6 +27,7 @@ do $$
 declare
   t text;
   p record;
+  c text;
 begin
   foreach t in array array[
     'llm_calls', 'ai_agent_runs', 'ai_invocations', 'ai_budgets', 'ai_purpose_bindings',
@@ -35,21 +36,40 @@ begin
     if to_regclass('public.' || t) is null then continue; end if;
     -- Toda política PERMISSIVA sai — inclusive as `_write` FOR ALL de admin da
     -- organização, que também davam LEITURA. As RESTRITIVAS (travas de suporte)
-    -- ficam. No lugar, uma só: a plataforma lê e escreve; o resto, ninguém pelo
-    -- login (o servidor usa a service role, que passa por cima da RLS).
+    -- ficam. No lugar, uma por comando, todas só da plataforma (a tela de
+    -- Provedores grava `ai_purpose_bindings` com o login do dono). Por comando,
+    -- e não FOR ALL: `rbac-config-ia-canais` reprova FOR ALL sem papel.
     for p in select policyname from pg_policies
               where schemaname = 'public' and tablename = t
                 and permissive = 'PERMISSIVE' loop
       execute format('drop policy if exists %I on public.%I', p.policyname, t);
     end loop;
-    execute format(
-      'create policy %I on public.%I for all to authenticated '
-      'using (public.fn_is_platform_admin()) with check (public.fn_is_platform_admin())',
-      t || '_so_plataforma', t);
+    foreach c in array array['select', 'insert', 'update', 'delete'] loop
+      execute format('drop policy if exists %I on public.%I', t || '_plataforma_' || c, t);
+      if c = 'insert' then
+        execute format(
+          'create policy %I on public.%I for insert to authenticated with check (public.fn_is_platform_admin())',
+          t || '_plataforma_' || c, t);
+      elsif c = 'update' then
+        execute format(
+          'create policy %I on public.%I for update to authenticated '
+          'using (public.fn_is_platform_admin()) with check (public.fn_is_platform_admin())',
+          t || '_plataforma_' || c, t);
+      else
+        execute format(
+          'create policy %I on public.%I for %s to authenticated using (public.fn_is_platform_admin())',
+          t || '_plataforma_' || c, t, c);
+      end if;
+    end loop;
   end loop;
 end $$;
 
 revoke insert, update, delete, truncate on public.ai_agent_runs from anon, authenticated;
 revoke insert, update, delete, truncate on public.ai_invocations from anon, authenticated;
+
+-- `ai_agent_runs` e `ai_invocations` viraram tabelas só do servidor (sem escrita
+-- pelo login): as travas de suporte de escrita delas ficam sem objeto e saem,
+-- como em toda tabela desse escopo.
+do $f$ begin perform public.fn_aplicar_travas_de_suporte(); end $f$;
 
 notify pgrst, 'reload schema';

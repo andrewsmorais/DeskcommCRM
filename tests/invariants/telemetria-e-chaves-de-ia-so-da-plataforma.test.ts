@@ -33,15 +33,20 @@ const TABELAS = [
 ] as const;
 
 describe("0588 — políticas", () => {
-  it.each(TABELAS)("%s: a única política permissiva é a da plataforma", async (t) => {
-    const r = await pool.query<{ policyname: string; qual: string | null; with_check: string | null }>(
-      `select policyname, qual, with_check from pg_policies
-        where schemaname = 'public' and tablename = $1 and permissive = 'PERMISSIVE'`,
+  it.each(TABELAS)("%s: as políticas permissivas são só as da plataforma, uma por comando", async (t) => {
+    const r = await pool.query<{ policyname: string; cmd: string; regra: string }>(
+      `select policyname, cmd, coalesce(qual, '') || ' ' || coalesce(with_check, '') regra from pg_policies
+        where schemaname = 'public' and tablename = $1 and permissive = 'PERMISSIVE'
+        order by policyname`,
       [t],
     );
-    expect(r.rows.map((l) => l.policyname)).toEqual([`${t}_so_plataforma`]);
-    expect(r.rows[0]!.qual).toMatch(/fn_is_platform_admin\(\)/);
-    expect(r.rows[0]!.qual).not.toMatch(/fn_user_org_ids/);
+    expect(r.rows.map((l) => l.policyname)).toEqual(
+      ["delete", "insert", "select", "update"].map((c) => `${t}_plataforma_${c}`),
+    );
+    for (const l of r.rows) {
+      expect(l.regra, l.policyname).toMatch(/fn_is_platform_admin\(\)/);
+      expect(l.regra, l.policyname).not.toMatch(/fn_user_org_ids|fn_role_at_least/);
+    }
   });
 
   it.each(["ai_agent_runs", "ai_invocations", "llm_calls"])(
@@ -77,6 +82,12 @@ describe("0588 — leitura de verdade", () => {
         "insert into public.ai_budgets (organization_id, monthly_limit_cents) values ($1, 12345) on conflict (organization_id) do update set monthly_limit_cents = 12345",
         [org],
       );
+      await db.query(
+        `insert into public.ai_provider_credentials
+           (organization_id, provider, label, api_key_encrypted, api_key_iv, api_key_tag, api_key_last4)
+         values ($1, 'openai', 'chave 0588', '\\x00'::bytea, '\\x00'::bytea, '\\x00'::bytea, '0588')`,
+        [org],
+      );
       if (comoPlataforma) {
         await db.query(
           "insert into public.platform_admins (user_id, granted_by, reason) values ($1, $1, 'teste 0588')",
@@ -91,18 +102,25 @@ describe("0588 — leitura de verdade", () => {
         "select monthly_limit_cents from public.ai_budgets where organization_id = $1",
         [org],
       );
-      return r.rows;
+      const c = await db.query<{ label: string }>(
+        "select label from public.ai_provider_credentials_safe where organization_id = $1",
+        [org],
+      );
+      return { teto: r.rows, credenciais: c.rows.map((l) => l.label) };
     } finally {
       await db.query("rollback");
       db.release();
     }
   }
 
-  it("o admin da empresa cliente não lê o teto de IA da própria empresa", async () => {
-    expect(await lerTeto(false)).toEqual([]);
+  it("o admin da empresa cliente não lê o teto nem as chaves de IA da própria empresa", async () => {
+    expect(await lerTeto(false)).toEqual({ teto: [], credenciais: [] });
   });
 
   it("a plataforma lê (controle)", async () => {
-    expect(await lerTeto(true)).toEqual([{ monthly_limit_cents: 12345 }]);
+    expect(await lerTeto(true)).toEqual({
+      teto: [{ monthly_limit_cents: 12345 }],
+      credenciais: ["chave 0588"],
+    });
   });
 });

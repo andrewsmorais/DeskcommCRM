@@ -189,8 +189,8 @@ const DIVIDA_RBAC_CONHECIDA = new Set([
   // llm_calls, outbound_copies, pacing_ledger, send_ledger,
   // storage_redaction_queue e reentry_template_* — prova em
   // fila-do-motor-so-pelo-servidor.test.ts.
-  "agent_cases", "ai_agent_runs",
-  "ai_invocations", "ai_router_decisions",
+  // ai_agent_runs e ai_invocations saíram na 0588: só a plataforma, por comando.
+  "agent_cases", "ai_router_decisions",
   "before_send_traces", "channel_session_warmup",
   "contacts", "crm_lead_reactivations", "crm_lead_risk_states",
   "crm_lead_scores", "demanda_conversas", "demandas",

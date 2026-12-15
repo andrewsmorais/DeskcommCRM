@@ -30,13 +30,16 @@ beforeAll(() => sql(`
 `));
 
 describe('decisões do roteador JEV no banco instalado', () => {
-  it.each([[UA,A,B],[UB,B,A]])('um membro lê somente a própria organização', (usuario, propria, outra) => {
+  // Até a 0588 o membro lia as decisões da própria organização. Desde a
+  // auditoria de 15/12/2026 o Jev (modelo e custo) é da plataforma.
+  it.each([[UA,A,B],[UB,B,A]])('um membro não lê nenhuma decisão — nem da própria organização (0588)', (usuario, propria, outra) => {
+    expect(ultima(sql(`select count(*) from public.jev_router_decisions where organization_id='${propria}';`))).toBe('1');
     const leitura = sql(`set role authenticated;
       select set_config('request.jwt.claims','{"sub":"${usuario}"}',false);
       select count(*) from public.jev_router_decisions where organization_id='${propria}';
       select count(*) from public.jev_router_decisions where organization_id='${outra}';
       select count(*) from public.jev_router_decisions;`);
-    expect(leitura.split('\n').slice(-3)).toEqual(['1','0','1']);
+    expect(leitura.split('\n').slice(-3)).toEqual(['0','0','0']);
   });
 
   it('sessão autenticada não forja revisão nem decisão', () => {
