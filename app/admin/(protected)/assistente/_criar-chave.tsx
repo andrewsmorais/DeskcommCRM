@@ -6,6 +6,7 @@ import { criarChaveDeLeitura } from "@/app/actions/admin/chaveDeLeitura";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/hooks/i18n/useT";
+import { copyToClipboard } from "@/lib/clipboard";
 
 const ERRO: Record<string, string> = {
   sem_permissao: "Só um dono da plataforma com acesso completo cria chaves.",
@@ -36,12 +37,7 @@ export function CriarChave({ endereco }: { endereco: string }) {
 
   async function copiar() {
     if (!chave) return;
-    try {
-      await navigator.clipboard.writeText(chave);
-      setCopiado(true);
-    } catch {
-      setCopiado(false);
-    }
+    setCopiado(await copyToClipboard(chave));
   }
 
   if (chave) {
