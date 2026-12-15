@@ -12,6 +12,7 @@ import { redirect } from "next/navigation";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { conexaoDaOrganizacao } from "@/lib/pagamentos/conexao";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { emReais } from "@/lib/webhooks/plataformas-de-venda";
@@ -28,7 +29,7 @@ type Cobranca = {
   status: string;
   created_at: string;
   paid_at: string | null;
-  contacts: { name: string | null; display_name: string | null } | null;
+  contacts: { name: string | null; display_name: string | null; phone_number: string | null } | null;
 };
 
 export default async function PagamentosPage() {
@@ -51,7 +52,7 @@ export default async function PagamentosPage() {
       .limit(100),
     admin
       .from("payment_charges")
-      .select("id, amount_cents, description, status, created_at, paid_at, contacts(name, display_name)")
+      .select("id, amount_cents, description, status, created_at, paid_at, contacts(name, display_name, phone_number)")
       .eq("organization_id", activeOrg.orgId)
       .order("created_at", { ascending: false })
       .limit(20),
@@ -134,7 +135,7 @@ export default async function PagamentosPage() {
               <tbody>
                 {lista.map((c) => (
                   <tr key={c.id} className="border-t">
-                    <td className="p-3">{c.contacts?.display_name || c.contacts?.name || "—"}</td>
+                    <td className="p-3">{rotuloDoContato(c.contacts, t)}</td>
                     <td className="p-3">{c.description}</td>
                     <td className="p-3 whitespace-nowrap">{emReais(Number(c.amount_cents))}</td>
                     <td className="p-3 whitespace-nowrap">

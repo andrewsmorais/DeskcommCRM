@@ -365,6 +365,27 @@ export const MANUAL_ORGANIZACAO: ManualDoGrupo = {
     ],
   },
 
+  "/app/settings/pagamentos": {
+    oQueE:
+      "Conecta a conta do Asaas da sua empresa para o agente de IA gerar o link de pagamento do cliente (Pix ou cartão) e saber quando ele pagou. Mostra também as últimas cobranças feitas pelo agente.",
+    comoUsar: [
+      "No Asaas, vá em Integrações › Chaves de API e gere uma chave.",
+      "Escolha o ambiente: “Produção” para cobranças de verdade, ou “Teste” para usar a conta de testes do Asaas.",
+      "Cole a chave em “Chave da API do Asaas” e clique em “Conectar”. O sistema cadastra sozinho, na sua conta do Asaas, o aviso de pagamento.",
+      "Se quiser, defina um “Valor máximo por cobrança”. Acima dele o agente não gera o link e pede ajuda de uma pessoa.",
+      "Em “Quem cuida de quem não pagou”, deixe só o follow-up de recuperação, ou escolha um agente para receber a conversa depois de algumas horas sem pagamento.",
+      "No funil, crie as etapas “Aguardando pagamento” e “Pago”. Em Follow-up, monte a sequência de recuperação que começa pela etapa “Aguardando pagamento”.",
+    ],
+    cuidados: [
+      "Só administrador abre esta tela.",
+      "A chave fica guardada criptografada e nunca é mostrada de volta, só os 4 últimos caracteres.",
+      "O link vale 24 horas. Se vencer, o agente gera outro quando o cliente voltar.",
+      "O agente só cobra o valor que está nas instruções dele ou na base de conhecimento. Confira os preços nas instruções do agente.",
+      "Se o aviso não puder ser cadastrado no Asaas, o sistema confere os pagamentos a cada 15 minutos.",
+      "“Desconectar” apaga a chave e tira o aviso da sua conta do Asaas. As cobranças já feitas continuam na lista.",
+    ],
+  },
+
   "/app/settings/marca": {
     oQueE:
       "Troca o nome, a cor e o logo que a sua empresa mostra para quem trabalha dentro do sistema.",

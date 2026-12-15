@@ -27,7 +27,7 @@ export interface ConexaoNaTela {
 }
 
 const CLASSE_DO_SELECT =
-  "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 
 export function FormularioDePagamentos({
   idioma,
