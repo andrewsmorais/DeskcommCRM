@@ -147,3 +147,38 @@ describe("fn_user_org_ids / fn_user_role_in_org recusam JWT de sessão apagada (
     });
   });
 });
+
+describe("as três funções que sobravam da 0587 (migration 0591)", () => {
+  const medirTres = (db: pg.PoolClient, c: Cenario) =>
+    db
+      .query<{ papel: string | null; plano: boolean; mascara: boolean }>(
+        `select public.fn_member_role_in_org($1, $2) papel,
+                public.fn_minha_org_alcanca_plano($2, 'essencial') plano,
+                public.fn_eu_oculto_telefone($2) mascara`,
+        [c.usuario, c.org],
+      )
+      .then((r) => r.rows[0]!);
+
+  it("sessão viva: papel do membro e máscara desligada (controle)", async () => {
+    const r = await comCenario(
+      (c) => ({ sub: c.usuario, role: "authenticated", session_id: c.sessao }),
+      async () => {},
+      medirTres,
+    );
+    expect(r.papel).toBe("admin");
+    expect(r.mascara).toBe(false);
+  });
+
+  it("sessão apagada: sem papel, sem plano e telefone ESCONDIDO", async () => {
+    const r = await comCenario(
+      (c) => ({ sub: c.usuario, role: "authenticated", session_id: c.sessao }),
+      async (db, c) => {
+        await db.query("delete from auth.sessions where id = $1", [c.sessao]);
+      },
+      medirTres,
+    );
+    expect(r.papel).toBeNull();
+    expect(r.plano).toBe(false);
+    expect(r.mascara).toBe(true);
+  });
+});

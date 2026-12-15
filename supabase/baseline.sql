@@ -50619,6 +50619,84 @@ alter table public.platform_read_tokens enable row level security;
 revoke all on table public.platform_read_tokens from anon, authenticated;
 
 
+-- ---- sessão apagada nas três funções que sobravam da 0587 (migration 0591) ----
+-- Ver o cabeçalho da migration. Antes da VARREDURA anon: recria funções.
+create or replace function public.fn_member_role_in_org(p_user uuid, p_org uuid)
+returns text
+language sql stable security definer
+set search_path = public
+as $$
+  select uo.role
+    from public.user_organizations uo
+   where uo.user_id = p_user
+     and uo.organization_id = p_org
+     and uo.revoked_at is null
+     and public.fn_sessao_do_jwt_viva()
+     and (
+       auth.uid() is null
+       or exists (
+         select 1 from public.user_organizations me
+          where me.user_id = auth.uid()
+            and me.organization_id = p_org
+            and me.revoked_at is null
+       )
+     )
+   limit 1;
+$$;
+
+revoke all on function public.fn_member_role_in_org(uuid, uuid) from public;
+revoke execute on function public.fn_member_role_in_org(uuid, uuid) from anon;
+grant execute on function public.fn_member_role_in_org(uuid, uuid) to authenticated, service_role;
+
+create or replace function public.fn_minha_org_alcanca_plano(p_org uuid, p_minimo text)
+returns boolean language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.fn_sessao_do_jwt_viva() then
+    return false;
+  end if;
+  if not exists (
+    select 1 from public.user_organizations m
+     where m.organization_id = p_org and m.user_id = auth.uid() and m.revoked_at is null
+  ) then
+    return false;
+  end if;
+  return public.fn_plano_alcanca(p_org, p_minimo);
+end;
+$$;
+
+revoke execute on function public.fn_minha_org_alcanca_plano(uuid, text) from public, anon;
+grant execute on function public.fn_minha_org_alcanca_plano(uuid, text) to authenticated, service_role;
+
+create or replace function public.fn_eu_oculto_telefone(p_org uuid default null)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $f$
+  select case when not public.fn_sessao_do_jwt_viva() then true else (
+    select coalesce(bool_or(uo.ocultar_telefone), false)
+      from public.user_organizations uo
+     where uo.user_id = auth.uid()
+       and uo.revoked_at is null
+       and (
+         p_org is null
+         or uo.organization_id = p_org
+         -- (migration 0519) p_org que não é uma organização MINHA não filtra
+         -- nada: um cookie trocado no navegador não desliga a máscara.
+         or not exists (
+           select 1 from public.user_organizations m
+            where m.user_id = auth.uid()
+              and m.revoked_at is null
+              and m.organization_id = p_org
+         )
+       )
+  ) end;
+$f$;
+
+revoke execute on function public.fn_eu_oculto_telefone(uuid) from public, anon;
+grant execute on function public.fn_eu_oculto_telefone(uuid) to authenticated, service_role;
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ DE PROPÓSITO, NENHUMA FUNÇÃO É CRIADA DEPOIS DESTE BLOCO. Apêndice que cria
