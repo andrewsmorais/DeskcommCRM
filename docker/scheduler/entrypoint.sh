@@ -82,6 +82,9 @@ CRONS="
 # Carrinho abandonado da Nuvemshop: a loja não avisa, o CRM lê pela API. O
 # carrinho precisa estar parado há 30 min, então 15 min de cadência basta.
 */15 * * * *|120|api/v1/cron/nuvemshop-checkouts
+# Cobrança pelo agente (0589): confere no banco do cliente o que o aviso não
+# resolveu e, passada a espera, entrega a conversa ao agente de recuperação.
+*/15 * * * *|90|api/v1/cron/conferir-pagamentos
 # A CAMPANHA. Minuto a minuto, e a rodada manda no máximo uma mensagem por
 # número: é o cron que dá a cadência base, e o ritmo da campanha e do canal
 # (channel_knobs + pacing_ledger) só sabem torná-la mais lenta.

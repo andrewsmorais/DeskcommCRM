@@ -558,3 +558,25 @@ foram fechados na segunda rodada (mesmo PR).
   `fn_eu_oculto_telefone`) ainda respondem ao JWT encerrado até expirar — vazamento pequeno.
 - **Página de vendas:** cartão com zero à esquerda recusado e impressão do cartão canônica.
 - Fragmento `.changes/auditoria-4-ia-e-confirmacao.md`. Migrations 0586 e 0587 (a 0585 é do PR #34).
+
+## 15/12 — Cobrança pelo agente + recuperação de quem não pagou (Opus 5.5 alto)
+
+Branch `feat/cobranca-pelo-agente` (sai de `fix/auditoria-4`; subir junto, depois do PR #35).
+Desenho e decisões do dono: `docs/superpowers/specs/2026-12-15-cobranca-pelo-agente-design.md`.
+
+- **Tela** Configurações › Pagamentos (admin): conectar o Asaas (chave da API, ambiente
+  teste/produção), valor máximo por cobrança, quem cuida de quem não pagou (só o follow-up, ou
+  passar a conversa para um agente de recuperação depois de X horas) e as últimas cobranças.
+- **Agente**: ferramentas `gerar_link_de_pagamento` e `consultar_pagamento`, só quando há banco
+  ativo (`lib/agent-engine/agent/ferramentas-de-pagamento.ts`). O link é um Checkout do Asaas
+  (Pix e cartão, 24 h; o pagador preenche os dados, sem pedir CPF no chat).
+- **Aviso**: `POST /api/v1/webhooks/pagamentos/[token]`, cadastrado sozinho na conta do Asaas ao
+  conectar, conferido pelo cabeçalho `asaas-access-token`.
+- **Conferência**: cron `conferir-pagamentos` (15 min) pergunta ao Asaas o que o aviso não resolveu
+  e faz a passagem ao agente de recuperação.
+- **Funil**: link enviado → etapa "Aguardando pagamento" (arma o follow-up de recuperação, todos os
+  planos); pago → "Pago" (o follow-up para sozinho).
+- **Banco**: migration 0589 (`payment_connections`, `payment_charges`, só servidor).
+- **Falta**: Mercado Pago, InfinitePay, Kiwify e Cakto (um adaptador por banco, em
+  `lib/pagamentos/`); teste de ponta a ponta na caixa de testes do Asaas com aviso real (precisa
+  de endereço público — só na VPS).

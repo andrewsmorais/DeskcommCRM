@@ -38,6 +38,9 @@ export const PUBLIC_PATHS: RegExp[] = [
   /^\/503$/,
   /^\/api\/v1\/health$/,
   /^\/api\/v1\/webhooks\//,
+  // Volta do checkout do banco (cobrança pelo agente, 0589): página sem efeito,
+  // aberta pelo navegador de quem pagou — nunca tem sessão nossa.
+  /^\/pagamento\/concluido$/,
   /^\/api\/v1\/cron\//,
   // Landing page de captura de clique do Google Ads (migration 0306). Quem
   // chega aqui é o NAVEGADOR de quem clicou no anúncio — nunca tem, e não

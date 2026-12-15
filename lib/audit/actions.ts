@@ -1208,6 +1208,15 @@ export const AUDIT_ACTIONS = [
   // sessões, tokens de API e fatores de dois passos deixados por quem fez o
   // checkout caíram (auditoria de 14/12/2026, `reivindicarContaDoCheckout`).
   "auth.conta_do_checkout_reivindicada",
+  /** Cobrança pelo agente (0589): banco do cliente conectado, ajustado ou desconectado. */
+  "pagamento.conexao_salva",
+  "pagamento.conexao_removida",
+  /** O agente criou um link de pagamento no banco do cliente. */
+  "pagamento.cobranca_criada",
+  /** A cobrança mudou de estado (paga, vencida, estornada) — pelo aviso ou pela conferência. */
+  "pagamento.cobranca_atualizada",
+  /** Rodada do cron conferir-pagamentos que mudou alguma cobrança ou passou conversa adiante. */
+  "pagamento.conferencia_run",
 ] as const;
 
 /** Um código de auditoria. Derivado de `AUDIT_ACTIONS` — não redigite a lista. */

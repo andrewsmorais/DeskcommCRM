@@ -273,6 +273,20 @@ const PROVA_PROPRIA: readonly Excecao[] = [
       "orçamento, criativo e performance de quem anuncia.",
   },
   {
+    tabela: "payment_connections",
+    razao:
+      "tests/invariants/cobranca-pelo-agente-e-server-side.test.ts — 0589: privilégio " +
+      "NENHUM para anon e authenticated, `permission denied` medido sob `set role`, " +
+      "RLS ligada e zero policies. Guarda a chave da API do banco do cliente e o token " +
+      "do aviso de pagamento; a tela lê pelo servidor filtrando organization_id.",
+  },
+  {
+    tabela: "payment_charges",
+    razao:
+      "tests/invariants/cobranca-pelo-agente-e-server-side.test.ts — mesmo `it.each` " +
+      "da linha acima. Quanto cada contato pagou e quando; lido só pelo servidor.",
+  },
+  {
     tabela: "ad_conversion_dispatches",
     razao:
       "tests/invariants/credencial-de-anuncios-e-server-side.test.ts — mesmo " +
