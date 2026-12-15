@@ -616,6 +616,13 @@ junto com a instalação do Hermes (assistente do dono no Telegram, na própria 
   (o comando roda de verdade em bash + python3, com o lixo de colar do terminal do navegador).
   **Não medido:** prova pela tela (sem Supabase local nesta máquina) e a leitura real do Asaas —
   conferir na VPS depois da atualização.
-- **Prospecção pela Apify**: já existia (motor padrão, `lib/prospecting/provedor.ts`, só Google
-  Maps) e é só da empresa do dono (extra `prospeccao`). O dono pediu, em 15/12, a busca também pelo
-  **Instagram** — pendente.
+- **Prospecção pela Apify**: já existia (motor padrão, `lib/prospecting/provedor.ts`, Google Maps) e
+  é só da empresa do dono (extra `prospeccao`).
+- **Prospecção pelo Instagram** (pedido do dono, 15/12): motor novo `apify-instagram` em
+  "Onde buscar as empresas", com a MESMA chave da Apify (`lib/prospecting/provedor-instagram.ts`,
+  actor `apify~instagram-scraper` em busca de perfis, termo = nicho + cidade). O telefone sai, nesta
+  ordem, do contato comercial, do link do WhatsApp (site ou bio) ou de um número com DDD na bio;
+  perfil sem número entra sem telefone e não é abordado. Candidato com chave `ig:<usuário>` e o link
+  do perfil (o painel do lead mostra "Ver no Instagram"). Prova por amostra:
+  `lib/prospecting/provedor-instagram.test.ts`. **Não medido:** busca real na Apify (a rede daqui não
+  alcança `api.apify.com`) — conferir com a chave do dono; os nomes de campo do actor podem mudar.

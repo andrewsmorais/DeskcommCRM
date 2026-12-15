@@ -121,7 +121,12 @@ export function LeadEnrichment({
                 !Number.isNaN(collected.getTime()) &&
                 ` · ${format(collected, "P", { locale })}`}
             </p>
-            <BusinessLink value={data.maps_url} label={t("Ver no Google Maps")} />
+            {/* A prospecção pelo Instagram (provedor `apify-instagram`) guarda o
+                link do PERFIL no mesmo campo: o rótulo diz o que o link abre. */}
+            <BusinessLink
+              value={data.maps_url}
+              label={/^https:\/\/(www\.)?instagram\.com\//.test(data.maps_url ?? "") ? t("Ver no Instagram") : t("Ver no Google Maps")}
+            />
             <p>{t("Dados públicos coletados na busca; podem ter mudado.")}</p>
           </div>
         </div>

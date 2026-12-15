@@ -20873,6 +20873,10 @@ export const DICIONARIO: Traducoes = {
   "Dê um nome para a chave (até 80 letras).": { es: "Dé un nombre a la clave (hasta 80 letras)." },
   "Não consegui criar a chave agora. Tente de novo.": { es: "No pude crear la clave ahora. Intente de nuevo." },
   "Não consegui ler os pagamentos do Asaas agora.": { es: "No pude leer los pagos de Asaas ahora." },
+  // Prospecção pelo Instagram (15/12/2026).
+  "Apify (Instagram)": { es: "Apify (Instagram)" },
+  "Busca perfis do Instagram pelo nicho e pela cidade, com a mesma chave da Apify. Só recebe mensagem quem mostra telefone ou WhatsApp no perfil.": { es: "Busca perfiles de Instagram por nicho y ciudad, con la misma clave de Apify. Solo recibe mensaje quien muestra teléfono o WhatsApp en el perfil." },
+  "Ver no Instagram": { es: "Ver en Instagram" },
 };
 /**
  * Traduz, ou devolve o próprio texto.

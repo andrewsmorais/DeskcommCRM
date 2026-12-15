@@ -51,6 +51,7 @@ import {
   startSearch as startSearchDaApify,
   type OpcoesDaBusca,
 } from "./provider";
+import { provedorInstagram } from "./provedor-instagram";
 import { provedorLocalHttp, validarCredencialLocalHttp } from "./provedor-local-http";
 import { provedorScavio, validarCredencialScavio } from "./provedor-scavio";
 import { provedorDeTeste } from "./provedor-teste";
@@ -142,6 +143,18 @@ const REGISTRO: Record<string, RegistroDoProvedor> = {
    * gasta crédito. Síncrona: a busca roda em `readResults` (F4) e os lugares
    * saem nos nomes que `normalizeProspect()` já lê (F3).
    */
+  /**
+   * Pedido do dono (15/12/2026): perfis do Instagram pela Apify, com a MESMA
+   * chave da Apify (mesma coluna cifrada, mesma régua `users/me`). Trocar entre
+   * `apify` e `apify-instagram` não manda a chave a outro fornecedor.
+   */
+  "apify-instagram": {
+    provedor: provedorInstagram,
+    validarCredencial: async (chave) => {
+      await providerRequest(chave, "users/me");
+    },
+    exigeCredencialDaOrganizacao: true,
+  },
   scavio: {
     provedor: provedorScavio,
     validarCredencial: validarCredencialScavio,
@@ -228,7 +241,7 @@ export async function validarCredencialDaOrganizacao(
 }
 
 /** Os motores de busca que a tela oferece (o `teste` é só de ambiente). */
-export const PROVEDORES_NA_TELA = ["apify", "scavio", "local-http"] as const;
+export const PROVEDORES_NA_TELA = ["apify", "apify-instagram", "scavio", "local-http"] as const;
 export type ProvedorNaTela = (typeof PROVEDORES_NA_TELA)[number];
 
 /** A escolha gravada desta organização, ou `null` quando ninguém escolheu (vale a Apify). */
