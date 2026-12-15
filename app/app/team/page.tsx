@@ -31,9 +31,9 @@ const ABAS: Record<string, string> = { membros: "members", atendimento: "attenda
 export default async function TeamPage({
   searchParams,
 }: {
-  searchParams: Promise<{ aba?: string }>;
+  searchParams: Promise<{ aba?: string; aviso?: string }>;
 }) {
-  const { aba } = await searchParams;
+  const { aba, aviso } = await searchParams;
   // Valor desconhecido cai na aba padrão em vez de deixar as duas fechadas —
   // link velho ou digitado errado não pode devolver uma tela sem conteúdo.
   const abaInicial = ABAS[aba ?? ""] ?? "members";
@@ -61,6 +61,28 @@ export default async function TeamPage({
           </Button>
         ) : null}
       </header>
+
+      {/*
+        Auditoria de 14/12/2026: a conta foi criada pela página de vendas e acabou
+        de ser reivindicada por quem entrou com o Google (senha, sessões, tokens
+        e convites pendentes de quem fez o checkout já caíram). Quem esse alguém
+        já tinha posto na equipe não sai sozinho — a mesma conta pode ser de um
+        comprador de verdade, com equipe de verdade —, então a tela pede para
+        conferir. Só para quem administra: é quem pode remover.
+      */}
+      {aviso === "conta-reivindicada" && isAdmin ? (
+        <div
+          role="status"
+          className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-4 text-sm"
+        >
+          <p className="font-medium">{t("Confira quem está na sua equipe")}</p>
+          <p className="mt-1">
+            {t(
+              "Esta conta foi criada pela página de vendas antes de você entrar com o Google. Por segurança, a senha antiga, as outras sessões abertas, os tokens de API e os convites que ninguém aceitou foram cancelados. Se aparecer aqui alguém que você não conhece, remova.",
+            )}
+          </p>
+        </div>
+      ) : null}
 
       <Tabs defaultValue={abaInicial} className="flex flex-1 flex-col">
         <TabsList>

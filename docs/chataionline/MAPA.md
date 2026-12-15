@@ -504,38 +504,41 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
 
 ## 14/12 — Correções da auditoria run-4 (Opus 5.5 alto)
 
-Branch `fix/auditoria-4` (CRM) e `fix/auditoria-4-cartao` (página de vendas, PR #2 no Qwen, base
+Branch `fix/auditoria-4` (CRM, PR #35) e `fix/auditoria-4-cartao` (página de vendas, PR #2 no Qwen, base
 `chataionline/escala-no-checkout`). Relatório em `~/security-audit-skill/ChatAI-Online/run-4/`. Um
-revisor independente conferiu a primeira versão e achou furos; os principais foram fechados aqui.
+revisor independente conferiu a primeira versão; os furos que ele achou e as pendências que ficaram
+foram fechados na segunda rodada (mesmo PR).
 
-- **Configuração de IA fora do alcance do cliente (item confirmado).** GET de `/api/v1/ai/providers`,
-  `/budget`, `/usage` e `/providers/:p/models` respondem 403 para quem não é dono da plataforma
-  (`podeEditarConfigTecnica`). `GET /agents`, `/agents/:id`, `/agents/:id/versions`, `/versions/:vid` e as
-  respostas de criação tiram os campos técnicos com `ocultarConfigTecnica` (`lib/ai/agents/config-tecnica.ts`).
-  A página da lista tira no servidor; `AgentCard`, `VersionHistory`, `VersionDiff` e `PublishConfirmDialog` só
-  mostram provedor/modelo com `mostrarConfigTecnica`. `GET /api/v1/ai/runs` (tela Execuções) devolve
-  provedor, modelo, tokens, custo e mensagem crua como `null` para o cliente. `useModelMeta` não pergunta o
-  catálogo para quem não é dono.
-  **Ainda falta (próxima rodada):** a página do EDITOR do agente (`[id]/page.tsx`, `new/page.tsx`) ainda manda
-  as versões com campos técnicos para o formulário; a RLS de leitura de `ai_agent_versions`, `ai_budgets` e
-  `ai_purpose_bindings` deixa o membro ler direto pela REST; e estas leituras ainda mostram custo, modelo ou
-  provedor ao gerente: `GET /agents/:id/runs` (RunsTable, RunDetailDrawer), `routing-results`, `evolution`,
-  `jev`, `credentials` (GET), `voz` (GET), `knowledge/chave`, o TestPanel e o seletor de modelo do
-  classificador no editor de roteador. O editor legado de voz (`components/ai/AgentEditor.tsx`) mostra e
-  deixa o admin trocar `ai_agents.model` (já era assim).
-- **Link de confirmação de e-mail com chave própria.** `lib/auth/confirmacao-de-email.ts` assina com
-  `chaveDeAssinatura(ROTULOS_DE_ASSINATURA.confirmarEmail)` (raiz: `LINK_SIGNING_SECRET` ou a service role).
-  Links antigos param de valer uma vez; "reenviar" manda outro. `invite-token.ts` e `recovery-codes.ts`
-  ainda usam `INTERNAL_SECRET` (próxima rodada).
-- **Conta criada pelo checkout com e-mail alheio.** `reivindicarContaDoCheckout`: quando a conta do checkout
-  ganha outra forma de entrar (Google), a senha vira aleatória e `fn_encerrar_acessos_do_usuario`
-  (migration **0586**, só `service_role`) derruba as sessões (menos a de quem acabou de entrar), revoga os
-  `api_tokens` que o usuário criou e apaga os fatores de dois passos. Roda no `/auth/callback` (Google,
-  ANTES da checagem de TOTP), cobrindo as duas ordens (Google antes ou depois do link), e no link de
-  confirmação se o Google já estava ligado. Uma vez por conta (`app_metadata.conta_reivindicada_em`). Falha
-  fechada. O checkout continua igual. **Resta:** o JWT de quem fez o checkout ainda vale na REST até
-  expirar (~1 h), e membros que ele tenha convidado para a organização continuam lá; se a ligação manual
-  de identidades estiver ligada no Supabase, uma identidade ligada por ele não é desligada.
-- **Página de vendas:** cartão com zero à esquerda recusado e impressão do cartão canônica (`src/lib/asaas/cartao.ts`,
-  `src/lib/impressao-do-cartao.ts`).
-- Fragmento `.changes/auditoria-4-ia-e-confirmacao.md` (2.2.1, junto com o PR #34 se ele entrar antes).
+- **Configuração de IA fora do alcance do cliente.** Regra: `podeEditarConfigTecnica` (só o super-admin,
+  fora de suporte). Rotas com 403 para o cliente: `GET /api/v1/ai/providers`, `/budget`, `/usage`,
+  `/providers/:p/models`, `/credentials`, `/jev`. Rotas que devolvem sem os campos técnicos:
+  `/agents`, `/agents/:id`, `/agents/:id/versions(/:vid)`, `/agents/:id/runs` (sem tokens, custo, mensagem
+  crua), `/runs` (Execuções), `/routing-results` (sem modelo/custo do Jev; filtro por modelo ignorado),
+  `/evolution` (sem custo), `/voz` (sem `modelId`), `/knowledge/chave` (só `pode_indexar`), `/routers` e
+  `/routers/:id` (sem `classifier_model`/`classifier_provider`; o PATCH e o POST do cliente não mudam o
+  classificador). Telas: a lista e o EDITOR do agente (`[id]/page.tsx`, `new/page.tsx`) tiram tudo no
+  servidor — versões, credenciais, provedores da instalação, padrão da plataforma, `ai_agents.model` e as
+  chaves técnicas do `config` legado; o formulário manda a versão sem campos técnicos
+  (`versionSemConfigTecnicaSchema`) e o servidor preenche (`preencherConfigTecnica`) antes de validar;
+  "a IA está pronta?" vem decidido (`iaProntaParaOCliente`). Execuções, teste, histórico, diff, publicar,
+  Evolução, roteador e "O que o agente sabe" (sem chave; sem chave cadastrada → "fale com o suporte").
+  **Ficou:** o editor LEGADO de agente de voz (`components/ai/AgentEditor.tsx`) ainda mostra e deixa o
+  admin trocar modelo; e a RLS de leitura de `ai_agent_versions`/`ai_budgets`/`ai_purpose_bindings` deixa
+  o membro ler direto pela REST (a tela não usa).
+- **Links com chave própria.** Confirmação de e-mail (`confirmar-email`), convite de equipe
+  (`convite-de-equipe`; `INVITE_TOKEN_SECRET` ≥32 caracteres ainda vale) e códigos de recuperação
+  (`codigo-de-recuperacao`) usam `chaveDeAssinatura`; acabou o `INTERNAL_SECRET` e o `"dev-fallback"`.
+  O convite também passou a conferir a linha de `team_invites` (organização, papel e e-mail iguais aos do
+  token). Códigos de recuperação antigos seguem valendo (`hashesParaConferir`).
+- **Conta criada pelo checkout com e-mail alheio.** `reivindicarContaDoCheckout` (no `/auth/callback`
+  antes do TOTP, nas duas ordens, e no link se o Google já estava ligado): senha aleatória e
+  `fn_encerrar_acessos_do_usuario` (migration **0586**) derruba sessões (menos a atual), tokens de API,
+  fatores de dois passos e convites pendentes; primeira tela é `/app/team?aviso=conta-reivindicada`.
+  Migration **0587**: `fn_user_org_ids`/`fn_user_role_in_org` não enxergam nada quando o `session_id` do
+  JWT não existe mais em `auth.sessions` — a hora em que o JWT encerrado seguia na REST/Realtime acabou.
+  **Ficou:** membros que quem fez o checkout já tinha posto na equipe (e que aceitaram) continuam; a tela
+  avisa para conferir. Se a ligação manual de identidades estiver ligada no Supabase, uma identidade
+  ligada por ele não é desligada. As funções que usam `auth.uid()` sem passar por `fn_user_org_ids`
+  ainda aceitam o JWT encerrado até expirar.
+- **Página de vendas:** cartão com zero à esquerda recusado e impressão do cartão canônica.
+- Fragmento `.changes/auditoria-4-ia-e-confirmacao.md`. Migrations 0586 e 0587 (a 0585 é do PR #34).

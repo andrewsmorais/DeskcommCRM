@@ -44,6 +44,13 @@ async function emTransacao<T>(fn: (c: pg.PoolClient) => Promise<T>): Promise<T> 
       [ALVO, OUTRO, ORG],
     );
     await c.query(
+      `insert into public.team_invites (organization_id, email, role, invited_by, expires_at, accepted_at) values
+         ($3, 'pendente@example.test', 'admin', $1, now() + interval '1 day', null),
+         ($3, 'aceito@example.test', 'agent', $1, now() + interval '1 day', now()),
+         ($3, 'do-outro@example.test', 'agent', $2, now() + interval '1 day', null)`,
+      [ALVO, OUTRO, ORG],
+    );
+    await c.query(
       `insert into auth.mfa_factors (id, user_id, status) values
          (gen_random_uuid(), $1, 'verified'), (gen_random_uuid(), $2, 'verified')`,
       [ALVO, OUTRO],
@@ -65,7 +72,7 @@ describe("fn_encerrar_acessos_do_usuario (0586)", () => {
         "select public.fn_encerrar_acessos_do_usuario($1, $2) r",
         [ALVO, SESSAO_MANTIDA],
       );
-      expect(r.rows[0]!.r).toEqual({ sessoes: 1, tokens: 2, fatores: 1 });
+      expect(r.rows[0]!.r).toEqual({ sessoes: 1, tokens: 2, fatores: 1, convites: 1 });
 
       expect(await n(c, "select count(*) n from auth.sessions where user_id = $1", [ALVO])).toBe(1);
       expect(await n(c, "select count(*) n from auth.sessions where id = $1", [SESSAO_MANTIDA])).toBe(1);
@@ -78,6 +85,13 @@ describe("fn_encerrar_acessos_do_usuario (0586)", () => {
       ).toBe(1);
       expect(await n(c, "select count(*) n from auth.mfa_factors where user_id = $1", [ALVO])).toBe(0);
       expect(await n(c, "select count(*) n from auth.mfa_factors where user_id = $1", [OUTRO])).toBe(1);
+      // Convite pendente do alvo cai; o aceito e o do outro ficam.
+      expect(
+        await n(c, "select count(*) n from public.team_invites where email = 'pendente@example.test' and revoked_at is not null", []),
+      ).toBe(1);
+      expect(
+        await n(c, "select count(*) n from public.team_invites where email in ('aceito@example.test','do-outro@example.test') and revoked_at is null", []),
+      ).toBe(2);
     });
   });
 
@@ -93,7 +107,7 @@ describe("fn_encerrar_acessos_do_usuario (0586)", () => {
       const r = await c.query<{ r: Record<string, number> }>(
         "select public.fn_encerrar_acessos_do_usuario(null) r",
       );
-      expect(r.rows[0]!.r).toEqual({ sessoes: 0, tokens: 0, fatores: 0 });
+      expect(r.rows[0]!.r).toEqual({ sessoes: 0, tokens: 0, fatores: 0, convites: 0 });
       expect(await n(c, "select count(*) n from auth.sessions where user_id = $1", [ALVO])).toBe(2);
     });
   });

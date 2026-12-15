@@ -93,6 +93,49 @@ export function ocultarConfigTecnica<T extends Record<string, unknown>>(linha: T
   return saida as T;
 }
 
+/**
+ * Para quem não é dono: a IA que a versão vai usar tem chave? O cliente não vê
+ * provedor, modelo nem chave, mas precisa saber se o agente vai responder.
+ * Mesma régua de `travarConfigTecnica` em modo `insert`: vale a versão-base
+ * (o que o dono configurou) ou, sem ela, o padrão da plataforma.
+ */
+export function iaProntaParaOCliente(args: {
+  base?: { provider?: unknown; credential_id?: unknown } | null;
+  credenciais: Array<{
+    id: string;
+    is_active?: boolean | null;
+    validated_at?: string | null;
+    validation_error?: string | null;
+  }>;
+  provedoresDaInstalacao: string[];
+  ambiente?: Record<string, string | undefined>;
+}): boolean {
+  const base = args.base && typeof args.base.provider === "string" ? args.base : null;
+  if (base && typeof base.credential_id === "string" && base.credential_id) {
+    const c = args.credenciais.find((x) => x.id === base.credential_id);
+    return Boolean(c && c.is_active !== false && c.validated_at && !c.validation_error);
+  }
+  const provedor = base ? String(base.provider) : configTecnicaDaPlataforma(args.ambiente).provider;
+  return args.provedoresDaInstalacao.includes(provedor);
+}
+
+/**
+ * Preenche os campos técnicos de um payload de versão que chegou SEM eles,
+ * antes da validação, para quem não é dono da plataforma. Os campos que vierem
+ * são sobrescritos do mesmo jeito: quem decide é a plataforma.
+ */
+export function preencherConfigTecnica(
+  payload: unknown,
+  opts: { pode: boolean; base?: Partial<Record<CampoTecnico, unknown>> | null },
+): unknown {
+  if (opts.pode || !payload || typeof payload !== "object" || Array.isArray(payload)) return payload;
+  return travarConfigTecnica(payload as Record<string, unknown>, {
+    pode: false,
+    modo: "insert",
+    base: opts.base ?? null,
+  });
+}
+
 /** Só o super-admin da plataforma, fora de sessão de suporte. */
 export function podeEditarConfigTecnica(user: {
   is_platform_admin?: boolean | null;

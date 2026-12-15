@@ -24,6 +24,8 @@ import { RunDetailDrawer } from "./RunDetailDrawer";
 interface Props {
   agentId: string;
   active: boolean;
+  /** Tokens e custo só para a plataforma (auditoria de 14/12/2026). */
+  mostrarConfigTecnica?: boolean;
 }
 
 const STATUS_VARIANT: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
@@ -46,7 +48,7 @@ function fmtCost(cents: number | null): string {
   return `US$ ${(cents / 100).toFixed(4)}`;
 }
 
-export function RunsTable({ agentId, active }: Props) {
+export function RunsTable({ agentId, active, mostrarConfigTecnica = true }: Props) {
   const t = useT();
   const { data, isLoading, error, refetch, isFetching } = useAgentRuns(agentId, {
     enabled: active,
@@ -86,8 +88,12 @@ export function RunsTable({ agentId, active }: Props) {
               <TableHead className="w-[170px]">{t("Início")}</TableHead>
               <TableHead>{t("Status")}</TableHead>
               <TableHead>{t("Tipo")}</TableHead>
-              <TableHead>{t("Tokens (in/out)")}</TableHead>
-              <TableHead>{t("Custo")}</TableHead>
+              {mostrarConfigTecnica ? (
+                <>
+                  <TableHead>{t("Tokens (in/out)")}</TableHead>
+                  <TableHead>{t("Custo")}</TableHead>
+                </>
+              ) : null}
               <TableHead>{t("Latência")}</TableHead>
               <TableHead>{t("Steps")}</TableHead>
               <TableHead className="text-right">{t("Ações")}</TableHead>
@@ -96,7 +102,7 @@ export function RunsTable({ agentId, active }: Props) {
           <TableBody>
             {rows.length === 0 && !isLoading ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center text-sm text-muted-foreground">
+                <TableCell colSpan={mostrarConfigTecnica ? 8 : 6} className="text-center text-sm text-muted-foreground">
                   {t("Nenhuma execução ainda.")}
                 </TableCell>
               </TableRow>
@@ -128,11 +134,15 @@ export function RunsTable({ agentId, active }: Props) {
                     <span className="text-muted-foreground">{t("produção")}</span>
                   )}
                 </TableCell>
-                <TableCell className="font-mono text-xs">
-                  {(r.tokens_in ?? 0).toLocaleString()} /{" "}
-                  {(r.tokens_out ?? 0).toLocaleString()}
-                </TableCell>
-                <TableCell className="font-mono text-xs">{fmtCost(r.cost_cents)}</TableCell>
+                {mostrarConfigTecnica ? (
+                  <>
+                    <TableCell className="font-mono text-xs">
+                      {(r.tokens_in ?? 0).toLocaleString()} /{" "}
+                      {(r.tokens_out ?? 0).toLocaleString()}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">{fmtCost(r.cost_cents)}</TableCell>
+                  </>
+                ) : null}
                 <TableCell className="font-mono text-xs">{fmtLatency(r.latency_ms)}</TableCell>
                 <TableCell className="font-mono text-xs">{r.steps_count ?? 0}</TableCell>
                 <TableCell className="text-right">
@@ -154,7 +164,12 @@ export function RunsTable({ agentId, active }: Props) {
         </Table>
       </div>
 
-      <RunDetailDrawer run={selected} open={open} onOpenChange={setOpen} />
+      <RunDetailDrawer
+        run={selected}
+        open={open}
+        onOpenChange={setOpen}
+        mostrarConfigTecnica={mostrarConfigTecnica}
+      />
     </div>
   );
 }

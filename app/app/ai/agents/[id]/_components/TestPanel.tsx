@@ -39,6 +39,8 @@ interface Props {
   draft: AgentVersionRow | null;
   published: AgentVersionRow | null;
   readOnly?: boolean;
+  /** Tokens e custo só para a plataforma (auditoria de 14/12/2026). */
+  mostrarConfigTecnica?: boolean;
 }
 
 interface TestResponse {
@@ -364,11 +366,15 @@ export function TestPanel({ agent, draft, published, readOnly }: Props) {
               <Cell label={t("Latência")}>
                 {typeof result.latency_ms === "number" ? `${result.latency_ms}ms` : "—"}
               </Cell>
-              <Cell label={t("Tokens in/out")}>
-                {result.tokens_in?.toLocaleString()??"—"} /{" "}
-                {result.tokens_out?.toLocaleString()??"—"}
-              </Cell>
-              <Cell label={t("Custo (cents)")}>{result.cost_cents ?? "—"}</Cell>
+              {props.mostrarConfigTecnica !== false ? (
+                <>
+                  <Cell label={t("Tokens in/out")}>
+                    {result.tokens_in?.toLocaleString()??"—"} /{" "}
+                    {result.tokens_out?.toLocaleString()??"—"}
+                  </Cell>
+                  <Cell label={t("Custo (cents)")}>{result.cost_cents ?? "—"}</Cell>
+                </>
+              ) : null}
             </div>
 
             <RunTrace

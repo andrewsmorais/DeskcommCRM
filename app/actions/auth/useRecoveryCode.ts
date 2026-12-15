@@ -9,7 +9,7 @@ import { z } from "zod";
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
-import { hashRecoveryCode, normalizeRecoveryCode } from "@/lib/auth/recovery-codes";
+import { hashesParaConferir, normalizeRecoveryCode } from "@/lib/auth/recovery-codes";
 
 export type UseRecoveryCodeResult =
   | { ok: false; error: "invalid_or_used" }
@@ -77,12 +77,13 @@ export async function useRecoveryCode(
   }
 
   // 2) Find an unused recovery code matching the sha256 hash.
-  const codeHash = hashRecoveryCode(code);
+  // As duas formas: códigos gravados antes da troca de chave (auditoria de
+  // 14/12/2026) seguem valendo — ver `hashesParaConferir`.
   const { data: row, error: rowErr } = await admin
     .from("user_recovery_codes")
     .select("id, used_at")
     .eq("user_id", targetUser.id)
-    .eq("code_hash", codeHash)
+    .in("code_hash", hashesParaConferir(code))
     .is("used_at", null)
     .limit(1)
     .maybeSingle();

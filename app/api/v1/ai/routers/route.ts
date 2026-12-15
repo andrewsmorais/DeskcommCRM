@@ -15,6 +15,8 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
+import { podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
+import { semClassificador } from "@/lib/ai/routers/classificador-da-plataforma";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -64,7 +66,15 @@ export async function GET(_req: NextRequest): Promise<Response> {
     counts.set(m.router_id, (counts.get(m.router_id) ?? 0) + 1);
   }
 
-  const result = (routers ?? []).map((r) => ({ ...r, member_count: counts.get(r.id) ?? 0 }));
+  // Modelo do classificador só para a plataforma (auditoria de 14/12/2026).
+  const pode = podeEditarConfigTecnica(authz.user);
+  const result = (routers ?? []).map((r) => {
+    const linha = { ...r, member_count: counts.get(r.id) ?? 0 } as Record<string, unknown>;
+    if (!pode && "config" in linha) {
+      linha.config = semClassificador(linha.config as Record<string, unknown> | null);
+    }
+    return linha;
+  });
 
   return ok({ routers: result }, { requestId });
 }
@@ -136,7 +146,10 @@ export async function POST(req: NextRequest): Promise<Response> {
       name: input.name,
       channel_session_id: input.channel_session_id,
       fallback_agent_id: input.fallback_agent_id ?? null,
-      ...(input.config !== undefined ? { config: input.config } : {}),
+      // O modelo do classificador é da plataforma (auditoria de 14/12/2026).
+      ...(input.config !== undefined
+        ? { config: podeEditarConfigTecnica(authUser) ? input.config : semClassificador(input.config) }
+        : {}),
       created_by: authUser.id,
     })
     .select("id")

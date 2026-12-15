@@ -1,7 +1,11 @@
 import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { configTecnicaDaPlataforma, podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
+import {
+  configTecnicaDaPlataforma,
+  iaProntaParaOCliente,
+  podeEditarConfigTecnica,
+} from "@/lib/ai/agents/config-tecnica";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { createClient } from "@/lib/supabase/server";
@@ -74,7 +78,11 @@ export default async function NewAgentPage() {
       .eq("is_archived", false),
   ]);
 
-  const credentials = (credentialsRes.data ?? []) as CredentialRow[];
+  const credenciaisDaOrg = (credentialsRes.data ?? []) as CredentialRow[];
+  // Provedor, modelo e chaves só para a plataforma (auditoria de 14/12/2026): a
+  // prop de um componente de cliente viaja inteira para o navegador.
+  const mostrarConfigTecnica = podeEditarConfigTecnica(user);
+  const credentials = mostrarConfigTecnica ? credenciaisDaOrg : [];
   const funis = (funisRes.data ?? []) as unknown as FunilDaResposta[];
   const materiais = (acervoRes.data ?? []) as unknown as MaterialDoAcervo[];
   const etapasPorFunil = new Map<string, EtapaDoMapa[]>();
@@ -96,18 +104,31 @@ export default async function NewAgentPage() {
         mode="create"
         nomeDaOrganizacao={activeOrg.name}
         credentials={credentials}
-        provedoresDaInstalacao={provedoresDaInstalacao()}
-        provedorPadrao={llmDaOrg?.provider}
+        provedoresDaInstalacao={mostrarConfigTecnica ? provedoresDaInstalacao() : []}
+        provedorPadrao={mostrarConfigTecnica ? llmDaOrg?.provider : undefined}
         channelSessions={channelSessions}
         funis={funis}
         materiais={materiais}
         cobertura={cobertura}
         organizationTimezone={fusoUtilizavel(activeOrg.timezone)}
-        mostrarConfigTecnica={podeEditarConfigTecnica(user)}
-        padraoDaPlataforma={{
-          provider: configTecnicaDaPlataforma().provider,
-          model: configTecnicaDaPlataforma().model,
-        }}
+        mostrarConfigTecnica={mostrarConfigTecnica}
+        padraoDaPlataforma={
+          mostrarConfigTecnica
+            ? {
+                provider: configTecnicaDaPlataforma().provider,
+                model: configTecnicaDaPlataforma().model,
+              }
+            : undefined
+        }
+        iaPronta={
+          mostrarConfigTecnica
+            ? undefined
+            : iaProntaParaOCliente({
+                base: null,
+                credenciais: credenciaisDaOrg,
+                provedoresDaInstalacao: provedoresDaInstalacao(),
+              })
+        }
       />
     </div>
   );

@@ -54,6 +54,16 @@ describe("GET das rotas técnicas para o gerente do cliente", () => {
     const { GET } = await import("@/app/api/v1/ai/usage/route");
     expect((await GET(new NextRequest("http://localhost/api/v1/ai/usage"))).status).toBe(403);
   });
+
+  it("credenciais: 403", async () => {
+    const { GET } = await import("@/app/api/v1/ai/credentials/route");
+    expect((await GET()).status).toBe(403);
+  });
+
+  it("Jev (provedor, custo e credencial): 403", async () => {
+    const { GET } = await import("@/app/api/v1/ai/jev/route");
+    expect((await GET()).status).toBe(403);
+  });
 });
 
 describe("cartão do agente", () => {

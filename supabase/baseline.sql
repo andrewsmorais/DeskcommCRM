@@ -50253,8 +50253,9 @@ create index if not exists campaigns_janela_que_gira_idx
   where status = 'running';
 
 -- ---- encerrar os acessos de um usuário (migration 0586) ----
--- Ver o cabeçalho da migration 0586: sessões, tokens de API e fatores de dois
--- passos da conta criada pelo checkout caem quando o dono do e-mail a reivindica.
+-- Ver o cabeçalho da migration 0586: sessões, tokens de API, fatores de dois
+-- passos e convites pendentes da conta criada pelo checkout caem quando o dono
+-- do e-mail a reivindica.
 create or replace function public.fn_encerrar_acessos_do_usuario(
   p_user_id uuid,
   p_manter_sessao uuid default null
@@ -50269,9 +50270,10 @@ declare
   v_sessoes integer := 0;
   v_tokens  integer := 0;
   v_fatores integer := 0;
+  v_convites integer := 0;
 begin
   if p_user_id is null then
-    return jsonb_build_object('sessoes', 0, 'tokens', 0, 'fatores', 0);
+    return jsonb_build_object('sessoes', 0, 'tokens', 0, 'fatores', 0, 'convites', 0);
   end if;
 
   delete from auth.sessions
@@ -50288,12 +50290,73 @@ begin
   delete from auth.mfa_factors where user_id = p_user_id;
   get diagnostics v_fatores = row_count;
 
-  return jsonb_build_object('sessoes', v_sessoes, 'tokens', v_tokens, 'fatores', v_fatores);
+  update public.team_invites
+     set revoked_at = now()
+   where invited_by = p_user_id
+     and accepted_at is null
+     and revoked_at is null;
+  get diagnostics v_convites = row_count;
+
+  return jsonb_build_object(
+    'sessoes', v_sessoes, 'tokens', v_tokens, 'fatores', v_fatores, 'convites', v_convites
+  );
 end
 $$;
 
 revoke execute on function public.fn_encerrar_acessos_do_usuario(uuid, uuid) from public, anon, authenticated;
 grant  execute on function public.fn_encerrar_acessos_do_usuario(uuid, uuid) to service_role;
+
+notify pgrst, 'reload schema';
+
+-- ---- sessão apagada não lê mais o banco (migration 0587) ----
+-- Ver o cabeçalho da migration 0587: fn_user_org_ids/fn_user_role_in_org não
+-- devolvem nada para JWT cuja sessão foi apagada em auth.sessions.
+-- plpgsql, não sql: numa função sql o planejador pode montar a subconsulta
+-- (e o cast para uuid) antes de o `case` descartar um `session_id` inválido.
+create or replace function public.fn_sessao_do_jwt_viva()
+  returns boolean
+  language plpgsql
+  stable
+  security definer
+  set search_path to ''
+as $$
+declare
+  v_sessao text := coalesce(auth.jwt() ->> 'session_id', '');
+begin
+  if v_sessao = '' then
+    return true;
+  end if;
+  if v_sessao !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    return false;
+  end if;
+  return exists (select 1 from auth.sessions s where s.id = v_sessao::uuid);
+end
+$$;
+
+revoke execute on function public.fn_sessao_do_jwt_viva() from public, anon, authenticated;
+grant  execute on function public.fn_sessao_do_jwt_viva() to service_role;
+
+create or replace function public.fn_user_org_ids()
+returns setof uuid language sql stable security definer set search_path = public as $f$
+ select organization_id from public.user_organizations
+  where user_id=auth.uid() and revoked_at is null and public.fn_sessao_do_jwt_viva()
+ union select (s->>'organization_id')::uuid from (select public.fn_support_context() s) c
+  where s->>'status'='active' and public.fn_sessao_do_jwt_viva();
+$f$;
+
+create or replace function public.fn_user_role_in_org(p_org uuid)
+returns text language sql stable security definer set search_path = public as $f$
+ select case when not public.fn_sessao_do_jwt_viva() then null
+ when s->>'status'='active' and (s->>'organization_id')::uuid=p_org
+ then case when s->>'access_mode'='full' then 'admin' else 'viewer' end
+ else (select role from public.user_organizations where user_id=auth.uid() and organization_id=p_org and revoked_at is null limit 1) end
+ from (select public.fn_support_context() s) c;
+$f$;
+
+revoke execute on function public.fn_user_org_ids() from public, anon;
+revoke execute on function public.fn_user_role_in_org(uuid) from public, anon;
+grant execute on function public.fn_user_org_ids() to authenticated, service_role;
+grant execute on function public.fn_user_role_in_org(uuid) to authenticated, service_role;
 
 notify pgrst, 'reload schema';
 

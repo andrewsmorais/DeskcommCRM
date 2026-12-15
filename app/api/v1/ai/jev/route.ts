@@ -37,6 +37,7 @@ import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import { MENSAGEM_SO_PLATAFORMA, podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 
 import { exigirRecursoDoPlano } from "@/lib/billing/acesso";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
@@ -345,6 +346,11 @@ export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "ai_jev" });
   if (!authz.ok) return authz.response;
+  // Provedor, custo e credencial do Jev são da plataforma; só a tela de
+  // Provedores (dela) lê esta rota (auditoria de 14/12/2026).
+  if (!podeEditarConfigTecnica(authz.user)) {
+    return fail("forbidden", traduzir(MENSAGEM_SO_PLATAFORMA, authz.user.idioma), 403, { requestId });
+  }
   const { org } = authz;
 
   const db = await createClient();

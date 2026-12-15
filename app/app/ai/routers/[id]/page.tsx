@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
+import { podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
+import { semClassificador } from "@/lib/ai/routers/classificador-da-plataforma";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { listClassifierModels } from "@/lib/ai/classifier-models";
 import { listSelectableChannels } from "@/lib/channels/selectable";
@@ -52,13 +54,21 @@ export default async function RouterEditorPage({ params }: { params: Promise<{ i
 
   // Só os modelos que esta organização consegue usar de fato — ver a razão em
   // lib/ai/classifier-models.
-  const classifierModels = await listClassifierModels(supabase, activeOrg.orgId, {
-    anthropic: Boolean(process.env.ANTHROPIC_API_KEY),
-    openai: Boolean(process.env.OPENAI_API_KEY),
-  });
+  // Modelo do classificador só para a plataforma (auditoria de 14/12/2026): a
+  // lista e o valor atual saem daqui antes de virar prop do componente de cliente.
+  const mostrarConfigTecnica = podeEditarConfigTecnica(user);
+  const classifierModels = mostrarConfigTecnica
+    ? await listClassifierModels(supabase, activeOrg.orgId, {
+        anthropic: Boolean(process.env.ANTHROPIC_API_KEY),
+        openai: Boolean(process.env.OPENAI_API_KEY),
+      })
+    : [];
+  const routerDaTela = mostrarConfigTecnica
+    ? routerRow
+    : { ...routerRow, config: semClassificador(routerRow.config as Record<string, unknown> | null) };
 
   const initialState: RouterDetailState = {
-    router: routerRow as RouterDetailState["router"],
+    router: routerDaTela as RouterDetailState["router"],
     members: (memberRows ?? []) as RouterDetailState["members"],
   };
 
@@ -72,6 +82,7 @@ export default async function RouterEditorPage({ params }: { params: Promise<{ i
         agents={agents}
         channelSessions={channelSessions}
         classifierModels={classifierModels}
+        mostrarConfigTecnica={mostrarConfigTecnica}
       />
     </div>
   );

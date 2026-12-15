@@ -1,21 +1,21 @@
 ---
 impacto: nada_mudou
 secao: corrigido
-titulo: Configuração de IA fora do alcance do cliente e link de confirmação de e-mail mais seguro
+titulo: Configuração de IA fora do alcance do cliente, links assinados com chave própria e conta do checkout protegida
 ---
 
-Três correções da auditoria de segurança de 14/12/2026. O gerente e o
-administrador da empresa cliente não recebem mais o provedor, o modelo, os
-preços, o teto nem o gasto de IA: as rotas de leitura respondem 403 para quem
-não é dono da plataforma, e o cartão do agente, o histórico de versões e a
-janela de publicar não mostram mais provedor e modelo. O link de confirmação de
-e-mail passa a ser assinado com uma chave própria, e não mais com a chave do
-agendador: links enviados antes da atualização deixam de valer uma vez, e o
-botão "reenviar" manda outro. E, quando o dono do e-mail entra com o Google numa
-conta criada pelo checkout (antes ou depois de confirmar o e-mail), a senha
-escolhida no checkout é trocada, e as outras sessões, os tokens de API e os
-fatores de dois passos criados antes caem. Quem comprou pelo checkout e depois
-passa a entrar com o Google entra pelo Google ou por "esqueci a senha". A tela
-Execuções também deixa de mostrar provedor, modelo, tokens e custo a quem não é
-dono da plataforma. A atualização aplica a mudança no banco sozinha e não pede
-ação manual.
+Correções da auditoria de segurança de 14/12/2026. Quem não é dono da
+plataforma não recebe mais provedor, modelo, chave, preços, teto, limites, tokens
+nem custo de IA: nem na tela (cartão e editor do agente, histórico, janela de
+publicar, Execuções, Evolução, execuções e teste do agente, roteador e "O que o
+agente sabe"), nem pela API. O link de confirmação de e-mail, o convite de equipe
+e os códigos de recuperação passam a usar chaves próprias, e não mais a chave do
+agendador: links de confirmação e convites enviados antes da atualização deixam
+de valer uma vez (o botão de reenviar ou de copiar o link gera outro), e os
+códigos de recuperação já emitidos continuam valendo. Quando o dono do e-mail
+entra com o Google numa conta criada pelo checkout, a senha escolhida no
+checkout é trocada, e as outras sessões, os tokens de API, os fatores de dois
+passos e os convites pendentes criados antes caem; a primeira tela é a Equipe,
+com o aviso de conferir quem está lá. E uma sessão encerrada deixa de ler o banco
+na hora, em vez de seguir valendo por até uma hora. A atualização aplica as
+mudanças no banco sozinha e não pede ação manual.

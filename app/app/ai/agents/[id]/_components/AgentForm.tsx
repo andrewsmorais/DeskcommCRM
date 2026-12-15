@@ -71,7 +71,9 @@ import { saveAgentDraftAction, publishAgentAction, createMcpAgentAction } from "
 
 import {
   versionCreateSchema,
+  versionSemConfigTecnicaSchema,
   agentMcpCreateSchema,
+  agentMcpCreateSemConfigTecnicaSchema,
   agentMcpPatchSchema,
 } from "@/lib/ai/agents/validation";
 import type { SelectableChannel as ChannelSessionLite } from "@/lib/channels/selectable";
@@ -133,6 +135,12 @@ interface BaseProps {
   mostrarConfigTecnica?: boolean;
   /** Provedor e modelo que o agente novo de cliente recebe sem escolher. */
   padraoDaPlataforma?: { provider: string; model: string };
+  /**
+   * Para quem NÃO vê a configuração técnica: a IA que o agente vai usar tem
+   * chave? Decidido no servidor (`iaProntaParaOCliente`), sem mandar provedor,
+   * modelo nem chave para a tela (auditoria de 14/12/2026). Ausente = pronta.
+   */
+  iaPronta?: boolean;
 }
 
 interface EditProps extends BaseProps {
@@ -351,7 +359,32 @@ function toCadastroPayload(s: FormState) {
   };
 }
 
-function toVersionPayload(s: FormState) {
+/**
+ * Os campos que só a plataforma decide (`CAMPOS_TECNICOS`). Para quem não é
+ * dono, a tela nem os recebe nem os manda: o servidor preenche (auditoria de
+ * 14/12/2026).
+ */
+const CAMPOS_DA_PLATAFORMA = [
+  "provider",
+  "model",
+  "credential_id",
+  "operator_model",
+  "max_steps",
+  "token_budget",
+  "cost_budget_cents",
+  "history_message_window",
+  "history_token_window",
+] as const;
+
+function toVersionPayload(s: FormState, comConfigTecnica = true) {
+  const completo = toVersaoCompletaPayload(s);
+  if (comConfigTecnica) return completo;
+  const semTecnica: Record<string, unknown> = { ...completo };
+  for (const campo of CAMPOS_DA_PLATAFORMA) delete semTecnica[campo];
+  return semTecnica as Omit<typeof completo, (typeof CAMPOS_DA_PLATAFORMA)[number]>;
+}
+
+function toVersaoCompletaPayload(s: FormState) {
   return {
     system_prompt: s.system_prompt,
     provider: s.provider,
@@ -410,9 +443,11 @@ function toVersionPayload(s: FormState) {
  * isso seria trocar um defeito por outro. Sem parse, compara-se o cru — que é o
  * que a tela sempre fez.
  */
-function payloadQueSeraGravado(s: FormState) {
-  const cru = { cadastro: toCadastroPayload(s), versao: toVersionPayload(s) };
-  const versao = versionCreateSchema.safeParse(cru.versao);
+function payloadQueSeraGravado(s: FormState, comConfigTecnica = true) {
+  const cru = { cadastro: toCadastroPayload(s), versao: toVersionPayload(s, comConfigTecnica) };
+  const versao = (comConfigTecnica ? versionCreateSchema : versionSemConfigTecnicaSchema).safeParse(
+    cru.versao,
+  );
   const cadastro = agentMcpPatchSchema.safeParse(cru.cadastro);
   return {
     cadastro: cadastro.success ? cadastro.data : cru.cadastro,
@@ -475,8 +510,8 @@ export function AgentForm(props: Props) {
    * apagado depois de salvar (#3951).
    */
   const referenciaDoServidor = React.useMemo(
-    () => payloadQueSeraGravado(baseline),
-    [baseline],
+    () => payloadQueSeraGravado(baseline, mostrarConfigTecnica),
+    [baseline, mostrarConfigTecnica],
   );
 
   /**
@@ -523,7 +558,7 @@ export function AgentForm(props: Props) {
       : null);
 
   const dirty = !mesmoRascunho(
-    payloadQueSeraGravado(form),
+    payloadQueSeraGravado(form, mostrarConfigTecnica),
     salvoDaqui?.payload ?? referenciaDoServidor,
   );
 
@@ -567,22 +602,22 @@ export function AgentForm(props: Props) {
       errors.system_prompt =
         `${t("As instruções têm")} ${tamanhoDoPrompt.toLocaleString("pt-BR")} ${t("caracteres, e o máximo é 20.000. Corte")} ` +
         `${(tamanhoDoPrompt - 20000).toLocaleString("pt-BR")} ${t("para conseguir salvar.")}`;
-    if (!form.model) errors.model = t("Escolha o modelo de inteligência artificial.");
-    if (!form.credential_id)
-      errors.credential_id = t("Escolha a chave de acesso da empresa de inteligência artificial.");
-    // Escolher "a chave desta instalação" para um provedor que a instalação NÃO
-    // tem seria publicar um agente que morre em toda mensagem. A mesma recusa
-    // existe no servidor (rota de versões); aqui ela chega antes do clique.
-    if (
-      form.credential_id === CHAVE_DA_INSTALACAO &&
-      !(props.provedoresDaInstalacao ?? []).includes(form.provider)
-    )
-      errors.credential_id = `${t("Esta instalação não tem chave de")} ${form.provider}. ${t("Escolha outra empresa de IA ou cadastre uma chave.")}`;
-    // Sem os cards na tela, um erro neles seria um aviso sobre algo que o
-    // cliente não vê nem resolve. Vira uma frase só, no lugar do botão.
-    if (!mostrarConfigTecnica && (errors.model || errors.credential_id)) {
-      delete errors.model;
-      delete errors.credential_id;
+    if (mostrarConfigTecnica) {
+      if (!form.model) errors.model = t("Escolha o modelo de inteligência artificial.");
+      if (!form.credential_id)
+        errors.credential_id = t("Escolha a chave de acesso da empresa de inteligência artificial.");
+      // Escolher "a chave desta instalação" para um provedor que a instalação NÃO
+      // tem seria publicar um agente que morre em toda mensagem. A mesma recusa
+      // existe no servidor (rota de versões); aqui ela chega antes do clique.
+      if (
+        form.credential_id === CHAVE_DA_INSTALACAO &&
+        !(props.provedoresDaInstalacao ?? []).includes(form.provider)
+      )
+        errors.credential_id = `${t("Esta instalação não tem chave de")} ${form.provider}. ${t("Escolha outra empresa de IA ou cadastre uma chave.")}`;
+    } else if (props.iaPronta === false) {
+      // Sem os cards na tela, um erro neles seria um aviso sobre algo que o
+      // cliente não vê nem resolve. Vira uma frase só, no lugar do botão. Quem
+      // decide se está pronta é o servidor, sem mandar provedor nem chave.
       errors.config_tecnica = t(
         "A inteligência artificial ainda não está pronta nesta conta. Fale com o suporte.",
       );
@@ -603,7 +638,9 @@ export function AgentForm(props: Props) {
 
     // Tenta o schema completo:
     if (Object.keys(errors).length === 0) {
-      const parsed = versionCreateSchema.safeParse(toVersionPayload(form));
+      const parsed = (
+        mostrarConfigTecnica ? versionCreateSchema : versionSemConfigTecnicaSchema
+      ).safeParse(toVersionPayload(form, mostrarConfigTecnica));
       if (!parsed.success) {
         const flat = parsed.error.flatten();
         const first = Object.entries(flat.fieldErrors)[0];
@@ -611,7 +648,7 @@ export function AgentForm(props: Props) {
       }
     }
     return errors;
-  }, [form, t, mostrarConfigTecnica]);
+  }, [form, t, mostrarConfigTecnica, props.iaPronta, props.provedoresDaInstalacao]);
 
   const isValid = Object.keys(validation).length === 0;
 
@@ -632,14 +669,28 @@ export function AgentForm(props: Props) {
       formularioValido: isValid,
       alteracoesNaoSalvas: dirty,
       provedor: form.provider,
-      chave: {
-        daInstalacao: form.credential_id === CHAVE_DA_INSTALACAO,
-        instalacaoTemChaveDoProvedor: (props.provedoresDaInstalacao ?? []).includes(form.provider),
-        estadoDaCredencialDaOrg: credSt,
-      },
+      // Para quem não vê a configuração técnica, a chave é da plataforma e a
+      // resposta "está pronta?" já veio decidida do servidor (`iaPronta`).
+      chave: mostrarConfigTecnica
+        ? {
+            daInstalacao: form.credential_id === CHAVE_DA_INSTALACAO,
+            instalacaoTemChaveDoProvedor: (props.provedoresDaInstalacao ?? []).includes(form.provider),
+            estadoDaCredencialDaOrg: credSt,
+          }
+        : {
+            daInstalacao: true,
+            instalacaoTemChaveDoProvedor: props.iaPronta !== false,
+            estadoDaCredencialDaOrg: null,
+          },
       numero: { estado: channelSession?.status ?? null },
     });
     if (!motivo) return null;
+    if (
+      !mostrarConfigTecnica &&
+      ["instalacao_sem_chave_do_provedor", "sem_chave", "chave_nao_utilizavel"].includes(motivo.codigo)
+    ) {
+      return t("A inteligência artificial ainda não está pronta nesta conta. Fale com o suporte.");
+    }
     switch (motivo.codigo) {
       case "sem_rascunho":
         return t("Sem rascunho para publicar.");
@@ -660,7 +711,7 @@ export function AgentForm(props: Props) {
       case "numero_desconectado":
         return `${t("Número WhatsApp não está conectado (status:")} ${motivo.estado}).`;
     }
-  }, [isEdit, props, isValid, dirty, credSt, form.provider, form.credential_id, channelSession, rascunhoParaPublicar, t]);
+  }, [isEdit, props, isValid, dirty, credSt, form.provider, form.credential_id, channelSession, rascunhoParaPublicar, t, mostrarConfigTecnica]);
 
   // ---------------------------------------------------------------------
   // Handlers
@@ -687,7 +738,7 @@ export function AgentForm(props: Props) {
         }
         const res = await saveAgentDraftAction(
           props.agent.id,
-          toVersionPayload(form),
+          toVersionPayload(form, mostrarConfigTecnica),
           cadastro.data,
         );
         if (!res.ok) {
@@ -702,7 +753,7 @@ export function AgentForm(props: Props) {
           versionId: res.data!.version_id,
           versionNumber: res.data!.version_number,
           formulario: form,
-          payload: payloadQueSeraGravado(form),
+          payload: payloadQueSeraGravado(form, mostrarConfigTecnica),
         });
         toast.success(`${t("Rascunho")} v${res.data!.version_number} ${t("salvo.")}`);
         router.refresh();
@@ -711,9 +762,11 @@ export function AgentForm(props: Props) {
           name: form.name,
           description: form.description.trim() === "" ? undefined : form.description,
           priority: form.priority,
-          version: toVersionPayload(form),
+          version: toVersionPayload(form, mostrarConfigTecnica),
         };
-        const validated = agentMcpCreateSchema.safeParse(payload);
+        const validated = (
+          mostrarConfigTecnica ? agentMcpCreateSchema : agentMcpCreateSemConfigTecnicaSchema
+        ).safeParse(payload);
         if (!validated.success) {
           toast.error(t("Validação falhou."));
           return;

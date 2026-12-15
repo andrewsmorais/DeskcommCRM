@@ -27,7 +27,7 @@ let filtros: Array<[string,string,unknown]>;
 beforeEach(() => {
   vi.clearAllMocks();
   linhas = []; observacoes = []; chamadas = []; filtros = [];
-  vi.mocked(requireRole).mockResolvedValue({ ok: true, user: { id: 'u' }, org: { orgId: ORG, role: 'admin' } } as never);
+  vi.mocked(requireRole).mockResolvedValue({ ok: true, user: { id: 'u', is_platform_admin: true }, org: { orgId: ORG, role: 'admin' } } as never);
   vi.mocked(createAdminClient).mockReturnValue({
     from: (nome: string) => {
       const chain = {
@@ -81,6 +81,18 @@ describe('resultados do roteamento', () => {
     const { body } = await pedir();
     expect(body.data.resumo).toMatchObject({ custo_total_cents: 0, custos_incompletos: 1 });
     expect(body.data.casos[0].custo_jev_cents).toBeNull();
+  });
+
+  it('para o gerente do cliente: sem modelo nem custo, e o filtro por modelo não vira sonda (auditoria de 14/12/2026)', async () => {
+    vi.mocked(requireRole).mockResolvedValue({ ok: true, user: { id: 'u' }, org: { orgId: ORG, role: 'admin' } } as never);
+    linhas = [caso({ modelo_jev: 'jev-1' })];
+    chamadas = [{ job_id: JOB, provider: 'typesafe', cost_cents: .01, model: 'jev-1' }];
+    const { body } = await pedir('?modelo=outro-modelo');
+    expect(body.data.mostra_config_tecnica).toBe(false);
+    expect(body.data.resumo.custo_total_cents).toBeNull();
+    expect(body.data.casos).toHaveLength(1);
+    expect(body.data.casos[0]).toMatchObject({ modelo_jev: null, custo_jev_cents: null, custo_tradicional_cents: null });
+    expect(JSON.stringify(body)).not.toContain('jev-1');
   });
 
   it('query inválida é recusada antes de consultar o banco', async () => {

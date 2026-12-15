@@ -69,6 +69,8 @@ export const ROTULOS_DE_ASSINATURA = {
   estadoDeAnuncios: "google-ads:estado",
   vinculoDeAnuncios: "google-ads:vinculo",
   confirmarEmail: "confirmar-email",
+  conviteDeEquipe: "convite-de-equipe",
+  codigoDeRecuperacao: "codigo-de-recuperacao",
 } as const;
 
 function raiz(): string {

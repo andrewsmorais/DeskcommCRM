@@ -17,6 +17,7 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
+import { podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
@@ -105,7 +106,9 @@ export async function GET(): Promise<Response> {
   return ok(
     {
       voiceId: voz.voice_id ?? null,
-      modelId: voz.model_id ?? null,
+      // A voz é escolha do cliente; o MODELO da ElevenLabs é da plataforma
+      // (auditoria de 14/12/2026).
+      modelId: podeEditarConfigTecnica(authz.user) ? (voz.model_id ?? null) : null,
       vozesDisponiveis,
       catalogo,
       catalogoVeioDoProvedor,

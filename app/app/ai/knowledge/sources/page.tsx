@@ -8,6 +8,8 @@ import {
   EXPLICACAO_DA_ORIGEM,
   resolverChaveDeEmbedding,
 } from "@/lib/ai/embeddings/chave";
+import { podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
+import { estadoDaChaveParaQuemVe } from "@/lib/ai/embeddings/estado-para-quem-ve";
 import type { EstadoDaChave } from "@/components/ai/ChaveDeConhecimento";
 import type { SourceRow } from "@/hooks/ai/useKnowledgeSources";
 import { AcervoClient, type AgenteQueUsa } from "./_client";
@@ -88,14 +90,20 @@ export default async function AcervoPage() {
     })
     .filter((a) => a.materiais.length > 0);
 
-  const estadoDaChave: EstadoDaChave = {
-    pode_indexar: chave !== null,
-    origem: chave?.origem ?? null,
-    explicacao: chave ? EXPLICACAO_DA_ORIGEM[chave.origem] : null,
-    chave_em_uso: chave?.rotulo ?? null,
-    avisos: chave?.avisos ?? [],
-    credenciais_embedding: (credenciais ?? []) as EstadoDaChave["credenciais_embedding"],
-  };
+  // Chave de IA só para a plataforma (auditoria de 14/12/2026): tirada aqui,
+  // antes de virar prop do componente de cliente.
+  const mostrarConfigTecnica = podeEditarConfigTecnica(user);
+  const estadoDaChave: EstadoDaChave = estadoDaChaveParaQuemVe(
+    {
+      pode_indexar: chave !== null,
+      origem: chave?.origem ?? null,
+      explicacao: chave ? EXPLICACAO_DA_ORIGEM[chave.origem] : null,
+      chave_em_uso: chave?.rotulo ?? null,
+      avisos: chave?.avisos ?? [],
+      credenciais_embedding: (credenciais ?? []) as EstadoDaChave["credenciais_embedding"],
+    },
+    mostrarConfigTecnica,
+  );
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
@@ -112,6 +120,7 @@ export default async function AcervoPage() {
         initialSources={initialSources}
         initialChave={estadoDaChave}
         agentes={agentes}
+        mostrarConfigTecnica={mostrarConfigTecnica}
       />
     </div>
   );

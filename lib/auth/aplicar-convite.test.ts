@@ -54,7 +54,19 @@ const rpcDoAceite = vi.fn(async () => ({ data: { id: "m1", changed: true }, erro
  * Dublê do admin client. `select` devolve a linha de `team_invites` pedida;
  * `update` (o fechamento do convite) aceita e não diz nada.
  */
-function adminComConvite(linha: { revoked_at: string | null } | null) {
+type LinhaDoConvite = {
+  revoked_at: string | null;
+  organization_id?: string;
+  role?: string;
+  email?: string;
+};
+
+/** A linha como o banco devolve: por padrão, a MESMA org, papel e e-mail do token. */
+const linhaDe = (l: LinhaDoConvite | null) =>
+  l && { organization_id: ORG, role: PAYLOAD.role, email: PAYLOAD.email, ...l };
+
+function adminComConvite(linhaCrua: LinhaDoConvite | null) {
+  const linha = linhaDe(linhaCrua);
   const cadeiaDeUpdate = () => {
     const c: Record<string, unknown> = {};
     for (const m of ["eq", "is"]) c[m] = () => c;
@@ -75,7 +87,7 @@ function adminComConvite(linha: { revoked_at: string | null } | null) {
   };
 }
 
-async function aplicar(linha: { revoked_at: string | null } | null) {
+async function aplicar(linha: LinhaDoConvite | null) {
   const { createAdminClient } = await import("@/lib/supabase/admin");
   vi.mocked(createAdminClient).mockReturnValue(adminComConvite(linha) as never);
   const { aplicarConvite } = await import("@/lib/auth/aplicar-convite");
@@ -114,6 +126,23 @@ describe("aplicarConvite consulta a LINHA, não só o token", () => {
     // `!linha || linha.revoked_at` e quebraria todo convite antigo, numa
     // instalação que não tem como reemitir o que já foi enviado.
     expect((await aplicar(null)).ok).toBe(true);
+  });
+
+  // Auditoria de 14/12/2026: o aceite tira organização e papel do TOKEN. Se a
+  // linha do convite existe, ela tem de dizer o mesmo — senão um token assinado
+  // com o id de um convite de outra organização (ou com papel trocado) passava.
+  it.each([
+    ["outra organização", { organization_id: "99999999-9999-4999-8999-999999999999" }],
+    ["outro papel", { role: "viewer" }],
+    ["outro e-mail", { email: "outra@example.com" }],
+  ])("linha que diz %s que o token é recusada", async (_nome, diferenca) => {
+    const r = await aplicar({ revoked_at: null, ...diferenca });
+    expect(r).toEqual({ ok: false, motivo: "invalid_or_expired" });
+    expect(rpcDoAceite).not.toHaveBeenCalled();
+  });
+
+  it("e-mail com maiúsculas na linha ainda confere", async () => {
+    expect((await aplicar({ revoked_at: null, email: "Revogada@Example.com" })).ok).toBe(true);
   });
 
   it("a recusa da própria função do banco (42501) também não é vínculo", async () => {

@@ -949,6 +949,15 @@ export const DICIONARIO: Traducoes = {
   "Não abordado": { es: "No contactado" },
   Respondeu: { es: "Respondió" },
   "Disponível só para a plataforma.": { es: "Disponible solo para la plataforma." },
+  "Confira quem está na sua equipe": { es: "Revisa quién está en tu equipo" },
+  "O agente ainda não consegue aprender o seu material nesta conta. Você pode cadastrar os documentos agora; para eles começarem a valer, fale com o suporte.":
+    {
+      es: "El agente todavía no puede aprender tu material en esta cuenta. Puedes registrar los documentos ahora; para que empiecen a valer, habla con soporte.",
+    },
+  "Esta conta foi criada pela página de vendas antes de você entrar com o Google. Por segurança, a senha antiga, as outras sessões abertas, os tokens de API e os convites que ninguém aceitou foram cancelados. Se aparecer aqui alguém que você não conhece, remova.":
+    {
+      es: "Esta cuenta se creó en la página de ventas antes de que entraras con Google. Por seguridad, se cancelaron la contraseña anterior, las otras sesiones abiertas, los tokens de API y las invitaciones que nadie aceptó. Si aparece aquí alguien que no conoces, elimínalo.",
+    },
   "Logo para o tema escuro (opcional)": { es: "Logo para el tema oscuro (opcional)" },
   "Remover logo escuro": { es: "Eliminar logo oscuro" },
   "Use uma versão legível sobre fundo escuro. Ela aparece sem moldura branca. Sem ela, o logo padrão mantém a proteção de contraste. PNG ou JPG, até 512 KB.":

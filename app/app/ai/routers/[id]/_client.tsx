@@ -59,6 +59,11 @@ interface Props {
   channelSessions: ChannelSessionLite[];
   /** Só os modelos que esta organização consegue usar — ver lib/ai/classifier-models. */
   classifierModels: ClassifierModelOption[];
+  /**
+   * O modelo do classificador roda na chave da plataforma: só ela vê e escolhe
+   * (auditoria de 14/12/2026). Ausente = mostra.
+   */
+  mostrarConfigTecnica?: boolean;
 }
 
 interface DraftMember extends RouterMemberInput {
@@ -90,6 +95,7 @@ export function RouterEditorClient({
   agents,
   channelSessions,
   classifierModels,
+  mostrarConfigTecnica = true,
 }: Props) {
   const t = useT();
   const nextRouter = useNextRouter();
@@ -217,11 +223,16 @@ export function RouterEditorClient({
           is_active: isActive,
           fallback_agent_id: fallbackAgentId || null,
           // O PATCH mescla `config` com a existente, então mandar só estes dois
-          // campos preserva sticky/min_confidence.
-          config:
-            classifier === AUTO
-              ? { classifier_model: null, classifier_provider: null }
-              : { classifier_model: modelId, classifier_provider: provider },
+          // campos preserva sticky/min_confidence. Quem não vê o classificador
+          // não manda nada dele: o valor atual (que a tela nem recebeu) fica.
+          ...(mostrarConfigTecnica
+            ? {
+                config:
+                  classifier === AUTO
+                    ? { classifier_model: null, classifier_provider: null }
+                    : { classifier_model: modelId, classifier_provider: provider },
+              }
+            : {}),
         });
       }
       if (JSON.stringify(currentMembers) !== JSON.stringify(baseline.members)) {
@@ -311,6 +322,7 @@ export function RouterEditorClient({
             </div>
           </Card>
 
+          {mostrarConfigTecnica ? (
           <Card className="space-y-3 p-4">
             <h3 className="text-sm font-medium">{t("Modelo que identifica a intenção")}</h3>
             <div className="space-y-1">
@@ -344,6 +356,7 @@ export function RouterEditorClient({
               </p>
             </div>
           </Card>
+          ) : null}
 
           <Card className="space-y-3 p-4">
             <h3 className="text-sm font-medium">{t("Se nenhuma intenção casar")}</h3>

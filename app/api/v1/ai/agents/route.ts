@@ -21,7 +21,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { mcpAgentDraftRecords } from "@/lib/ai/agents/create-draft";
-import { ocultarConfigTecnica, podeEditarConfigTecnica, travarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
+import { ocultarConfigTecnica, podeEditarConfigTecnica, preencherConfigTecnica, travarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { criarDentroDaCotaDeAgentes } from "@/lib/billing/cota-de-agentes";
 import { mensagemDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
 import { agentCreateSchema } from "@/lib/ai/guardrails-schema";
@@ -128,7 +128,19 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   async function criarAgente(): Promise<Response> {
     if (wantsMcp) {
-      const parsed = agentMcpCreateSchema.safeParse(rawBody);
+      // O cliente não vê nem manda campos técnicos (auditoria de 14/12/2026):
+      // o padrão da plataforma entra antes da validação.
+      const podeCriar = podeEditarConfigTecnica(authUser);
+      const corpo =
+        rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)
+          ? {
+              ...(rawBody as Record<string, unknown>),
+              version: preencherConfigTecnica((rawBody as Record<string, unknown>).version, {
+                pode: podeCriar,
+              }),
+            }
+          : rawBody;
+      const parsed = agentMcpCreateSchema.safeParse(corpo);
       if (!parsed.success) {
         return fail("validation_failed", t("Campos inválidos."), 422, {
           requestId,

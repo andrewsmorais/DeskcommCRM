@@ -21,6 +21,9 @@
 import { randomUUID } from "node:crypto";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
+import { podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
+import { estadoDaChaveParaQuemVe } from "@/lib/ai/embeddings/estado-para-quem-ve";
+import type { EstadoDaChave } from "@/components/ai/ChaveDeConhecimento";
 import { createClient } from "@/lib/supabase/server";
 import {
   EXPLICACAO_DA_ORIGEM,
@@ -46,16 +49,23 @@ export async function GET(): Promise<Response> {
     .in("provider", ["openai", "openrouter"])
     .order("created_at", { ascending: true });
 
-  return ok(
+  const estado = estadoDaChaveParaQuemVe(
     {
       pode_indexar: chave !== null,
       origem: chave?.origem ?? null,
       explicacao: chave ? EXPLICACAO_DA_ORIGEM[chave.origem] : null,
       chave_em_uso: chave?.rotulo ?? null,
       avisos: chave?.avisos ?? [],
-      credenciais_embedding: credenciais ?? [],
+      credenciais_embedding: (credenciais ?? []) as EstadoDaChave["credenciais_embedding"],
+    },
+    // Chave de IA só para a plataforma (auditoria de 14/12/2026).
+    podeEditarConfigTecnica(authz.user),
+  );
+  return ok(
+    {
+      ...estado,
       // Compatibilidade com clientes da rota anterior.
-      credenciais_openai: (credenciais ?? []).filter((c) => c.provider === "openai"),
+      credenciais_openai: estado.credenciais_embedding.filter((c) => c.provider === "openai"),
     },
     { requestId },
   );

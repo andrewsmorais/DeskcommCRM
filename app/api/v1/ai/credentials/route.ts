@@ -16,6 +16,7 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
+import { MENSAGEM_SO_PLATAFORMA, podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { guardarCredencial } from "@/lib/ai/credenciais/guardar";
 import { IDS_COM_CHAVE } from "@/lib/ai/pontos/provedores";
 import { IDS_DE_SERVICO } from "@/lib/ai/pontos/provedores-de-servico";
@@ -55,6 +56,10 @@ export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "ai_credentials" });
   if (!authz.ok) return authz.response;
+  // Chave de IA é da plataforma (decisão do dono; auditoria de 14/12/2026).
+  if (!podeEditarConfigTecnica(authz.user)) {
+    return fail("forbidden", traduzir(MENSAGEM_SO_PLATAFORMA, authz.user.idioma), 403, { requestId });
+  }
   const { org: activeOrg } = authz;
 
   const supabase = await createClient();

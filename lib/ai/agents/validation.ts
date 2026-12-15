@@ -284,6 +284,26 @@ export type VersionInput = z.infer<typeof versionShapeSchema>;
 
 export const versionCreateSchema = versionShapeSchema;
 
+/**
+ * A versão como o CLIENTE a manda: sem provedor, modelo, chave, modelo do
+ * operador nem freios — quem decide esses campos é a plataforma, e o servidor
+ * os preenche (`travarConfigTecnica`, modo `insert`) antes de validar.
+ * Auditoria de 14/12/2026: a tela do editor deixou de receber esses campos de
+ * quem não é dono da plataforma, então também deixou de mandá-los. A lista é a
+ * de `CAMPOS_TECNICOS` (`lib/ai/agents/config-tecnica.ts`), conferida em teste.
+ */
+export const versionSemConfigTecnicaSchema = versionShapeSchema.omit({
+  provider: true,
+  model: true,
+  credential_id: true,
+  operator_model: true,
+  max_steps: true,
+  token_budget: true,
+  cost_budget_cents: true,
+  history_message_window: true,
+  history_token_window: true,
+});
+
 /** Edits permitted only on draft versions. Omitted fields never receive create defaults. */
 export const versionPatchSchema = versionShapeSchema
   .extend({
@@ -320,6 +340,11 @@ export const agentMcpCreateSchema = z
     version: versionShapeSchema,
   })
   .strict();
+
+/** `agentMcpCreateSchema` com a versão sem configuração técnica (ver acima). */
+export const agentMcpCreateSemConfigTecnicaSchema = agentMcpCreateSchema.extend({
+  version: versionSemConfigTecnicaSchema,
+});
 
 export const agentMcpPatchSchema = z
   .object({

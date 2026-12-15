@@ -26,6 +26,8 @@ interface Props {
   run: AgentRunRow | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Tokens, custo e a mensagem crua do provedor só para a plataforma (auditoria de 14/12/2026). */
+  mostrarConfigTecnica?: boolean;
 }
 
 function fmtCost(cents: number | null): string {
@@ -48,7 +50,7 @@ const STATUS_VARIANT: Record<string, "default" | "secondary" | "destructive" | "
   timeout: "destructive",
 };
 
-export function RunDetailDrawer({ run, open, onOpenChange }: Props) {
+export function RunDetailDrawer({ run, open, onOpenChange, mostrarConfigTecnica = true }: Props) {
   const t = useT();
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -79,10 +81,14 @@ export function RunDetailDrawer({ run, open, onOpenChange }: Props) {
               <Cell label={t("Concluído")}>
                 {run.completed_at ? new Date(run.completed_at).toLocaleString() : "—"}
               </Cell>
-              <Cell label={t("Tokens (in/out)")}>
-                {(run.tokens_in ?? 0).toLocaleString()} / {(run.tokens_out ?? 0).toLocaleString()}
-              </Cell>
-              <Cell label={t("Custo")}>{fmtCost(run.cost_cents)}</Cell>
+              {mostrarConfigTecnica ? (
+                <>
+                  <Cell label={t("Tokens (in/out)")}>
+                    {(run.tokens_in ?? 0).toLocaleString()} / {(run.tokens_out ?? 0).toLocaleString()}
+                  </Cell>
+                  <Cell label={t("Custo")}>{fmtCost(run.cost_cents)}</Cell>
+                </>
+              ) : null}
               <Cell label={t("Latência")}>{fmtLatency(run.latency_ms)}</Cell>
               <Cell label={t("Steps")}>{run.steps_count ?? 0}</Cell>
             </dl>

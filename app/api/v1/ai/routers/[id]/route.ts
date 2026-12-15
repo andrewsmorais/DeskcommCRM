@@ -14,6 +14,8 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
+import { podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
+import { CHAVES_DO_CLASSIFICADOR, semClassificador } from "@/lib/ai/routers/classificador-da-plataforma";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { traduzir } from "@/lib/i18n/dicionario";
 
@@ -74,7 +76,12 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("internal_error", "Erro ao buscar membros do router.", 500, { requestId });
   }
 
-  return ok({ router, members: members ?? [] }, { requestId });
+  // Modelo e provedor do classificador só para a plataforma (auditoria de 14/12/2026).
+  const routerDaResposta =
+    router && !podeEditarConfigTecnica(authz.user)
+      ? { ...router, config: semClassificador(router.config as Record<string, unknown> | null) }
+      : router;
+  return ok({ router: routerDaResposta, members: members ?? [] }, { requestId });
 }
 
 // ---------------------------------------------------------------------------
@@ -133,7 +140,13 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (patch.fallback_agent_id !== undefined) update.fallback_agent_id = patch.fallback_agent_id;
   if (patch.config !== undefined) {
     const currentConfig = (existing.config ?? {}) as Record<string, unknown>;
-    update.config = { ...currentConfig, ...patch.config };
+    // O modelo do classificador roda na chave da plataforma: só ela escolhe
+    // (auditoria de 14/12/2026). O resto da config segue do jeito que veio.
+    const pedido = { ...patch.config };
+    if (!podeEditarConfigTecnica(authUser)) {
+      for (const chave of CHAVES_DO_CLASSIFICADOR) delete pedido[chave];
+    }
+    update.config = { ...currentConfig, ...pedido };
   }
 
   if (Object.keys(update).length === 0) {

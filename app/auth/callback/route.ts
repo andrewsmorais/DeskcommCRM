@@ -151,6 +151,7 @@ export async function GET(request: NextRequest) {
   // inclusive a do segundo fator, que pode ter sido cadastrado por quem fez o
   // checkout —, tudo o que essa pessoa deixou de pé cai: senha, sessões (menos
   // esta), tokens de API e fatores. Falha fechada: sem isso, ninguém entra.
+  let reivindicou = false;
   if (contaDoCheckoutAReivindicar(usuario)) {
     const reivindicada = await reivindicarContaDoCheckout(usuario.id, {
       manterSessao: sessaoDoJwt(data.session?.access_token),
@@ -171,6 +172,7 @@ export async function GET(request: NextRequest) {
       metadata: { provider: "google" },
       requestId,
     });
+    reivindicou = true;
   }
 
   // O Google autentica com dois fatores (e a conta pode tê-los). O login por
@@ -219,7 +221,12 @@ export async function GET(request: NextRequest) {
     });
     // ENTRADA: o destino é `/app` (ou o `next` pedido) — tela COM sessão, logo
     // ponte e não 302 (issue #1646).
-    return await paraTelaAutenticada(safeNext(next, "/app"));
+    // Conta do checkout recém-reivindicada: a primeira tela é a Equipe, com o
+    // aviso de conferir quem está lá — quem fez o checkout pode ter convidado
+    // gente antes de a conta ser reivindicada, e isso não se desfaz sozinho.
+    return await paraTelaAutenticada(
+      reivindicou ? "/app/team?aviso=conta-reivindicada" : safeNext(next, "/app"),
+    );
   }
 
   // TERCEIRA população, e ela não estava no desenho: quem TEVE organização e

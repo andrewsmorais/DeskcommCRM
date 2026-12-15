@@ -61,6 +61,14 @@ async function postgrest(entrada: RequestInfo | URL, init?: RequestInit): Promis
   const casa = (l: Linha) =>
     filtros.every(([col, f]) => {
       if (f === "is.null") return l[col as keyof Linha] === null;
+      if (f.startsWith("in.(")) {
+        // `in.("\\x…","\\x…")` — as duas formas que a busca do login confere.
+        const valores = [...f.slice(4, -1).matchAll(/"((?:[^"\\]|\\.)*)"|([^,]+)/g)].map(
+          (m) => (m[1] ?? m[2] ?? "").replace(/\\\\/g, "\\"),
+        );
+        if (col === "code_hash") return valores.some((v) => byteaIn(v).equals(l.code_hash));
+        return valores.includes(String(l[col as keyof Linha]));
+      }
       const v = f.replace(/^eq\./, "");
       if (col === "code_hash") return byteaIn(v).equals(l.code_hash);
       return String(l[col as keyof Linha]) === v;
@@ -125,6 +133,8 @@ async function emitir(): Promise<string[]> {
 
 beforeEach(() => {
   vi.stubEnv("INTERNAL_SECRET", "segredo-da-instalacao");
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-de-teste-com-mais-de-32-caracteres");
+  vi.stubEnv("LINK_SIGNING_SECRET", "");
   banco.linhas = [];
   vi.mocked(redirect).mockClear();
   vi.mocked(createClient).mockResolvedValue({
@@ -178,9 +188,26 @@ describe("código de recuperação: gerar e usar", () => {
     expect(banco.linhas[0]!.used_at).toBeNull();
   });
 
-  it("sem o segredo da instalação, regenerar recusa sem gravar nada", async () => {
-    vi.stubEnv("INTERNAL_SECRET", "");
-    await expect(regenerateRecoveryCodes()).rejects.toThrow(/INTERNAL_SECRET/);
+  it("sem a chave de assinatura, regenerar recusa sem gravar nada", async () => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "curta");
+    await expect(regenerateRecoveryCodes()).rejects.toThrow(/chave de assinatura/);
     expect(banco.linhas).toHaveLength(0);
+  });
+
+  // Auditoria de 14/12/2026: a chave deixou de ser o INTERNAL_SECRET (o Bearer do
+  // agendador). Quem gravou códigos antes não pode ficar trancado.
+  it("código gravado com a chave antiga (INTERNAL_SECRET) ainda entra, uma vez", async () => {
+    const codigo = "KQ7MXP3T";
+    const antiga = createHmac("sha256", "segredo-da-instalacao").update(`recovery-code:v2:${codigo}`).digest();
+    banco.linhas.push({ id: "antiga", user_id: "eu", code_hash: antiga, used_at: null });
+    expect(await usar(codigo)).toBeUndefined();
+    expect(entrou()).toBe(true);
+    expect(await usar(codigo)).toEqual({ ok: false, error: "invalid_or_used" });
+  });
+
+  it("código novo NÃO é gravado com o INTERNAL_SECRET", async () => {
+    const [codigo] = await emitir();
+    const comBearer = createHmac("sha256", "segredo-da-instalacao").update(`recovery-code:v2:${codigo!}`).digest();
+    expect(banco.linhas.some((l) => l.code_hash.equals(comBearer))).toBe(false);
   });
 });

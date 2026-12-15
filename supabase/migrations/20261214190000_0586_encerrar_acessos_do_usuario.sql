@@ -16,7 +16,11 @@
 --     não depende de senha nem de sessão, e um admin pode criá-lo direto pela
 --     REST com o próprio JWT;
 --   * os fatores de dois passos (`auth.mfa_factors`) — um TOTP cadastrado por
---     quem fez o checkout trancaria o dono do lado de fora.
+--     quem fez o checkout trancaria o dono do lado de fora;
+--   * os convites de equipe que ele mandou e ninguém aceitou ainda
+--     (`team_invites`). Quem JÁ aceitou não sai daqui: a mesma conta pode ser
+--     de um comprador de verdade com equipe de verdade — o dono recebe o aviso
+--     de conferir a equipe (`/app/team?aviso=conta-reivindicada`).
 --
 -- Sem seletor além do próprio usuário, e alcançável só pelo service_role:
 -- quem tem a service role já poderia fazer isso direto no banco.
@@ -34,9 +38,10 @@ declare
   v_sessoes integer := 0;
   v_tokens  integer := 0;
   v_fatores integer := 0;
+  v_convites integer := 0;
 begin
   if p_user_id is null then
-    return jsonb_build_object('sessoes', 0, 'tokens', 0, 'fatores', 0);
+    return jsonb_build_object('sessoes', 0, 'tokens', 0, 'fatores', 0, 'convites', 0);
   end if;
 
   delete from auth.sessions
@@ -53,7 +58,16 @@ begin
   delete from auth.mfa_factors where user_id = p_user_id;
   get diagnostics v_fatores = row_count;
 
-  return jsonb_build_object('sessoes', v_sessoes, 'tokens', v_tokens, 'fatores', v_fatores);
+  update public.team_invites
+     set revoked_at = now()
+   where invited_by = p_user_id
+     and accepted_at is null
+     and revoked_at is null;
+  get diagnostics v_convites = row_count;
+
+  return jsonb_build_object(
+    'sessoes', v_sessoes, 'tokens', v_tokens, 'fatores', v_fatores, 'convites', v_convites
+  );
 end
 $$;
 

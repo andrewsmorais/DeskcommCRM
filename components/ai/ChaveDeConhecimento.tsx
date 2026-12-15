@@ -54,9 +54,15 @@ interface Props {
   estado: EstadoDaChave;
   /** Chamado depois de cadastrar uma chave, para a tela recarregar o estado. */
   onChaveCadastrada: () => void;
+  /**
+   * Quem vê pode cadastrar chave? Só a plataforma (decisão do dono: o cliente
+   * nunca vê nem cadastra chave de IA; auditoria de 14/12/2026). Sem permissão,
+   * a falta de chave vira "fale com o suporte". Ausente = pode.
+   */
+  podeCadastrar?: boolean;
 }
 
-export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
+export function ChaveDeConhecimento({ estado, onChaveCadastrada, podeCadastrar = true }: Props) {
   const t = useT();
   const [abrindo, setAbrindo] = useState(false);
   const [provedor, setProvedor] = useState<"openai" | "openrouter">("openai");
@@ -138,6 +144,22 @@ export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
           </span>
         ))}
       </div>
+    );
+  }
+
+  if (!podeCadastrar) {
+    return (
+      <Card
+        data-testid="conhecimento-sem-chave-cliente"
+        className="flex items-start gap-2 border-warning-bg bg-warning-bg/20 p-4"
+      >
+        <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning-fg" aria-hidden />
+        <p className="text-sm">
+          {t(
+            "O agente ainda não consegue aprender o seu material nesta conta. Você pode cadastrar os documentos agora; para eles começarem a valer, fale com o suporte.",
+          )}
+        </p>
+      </Card>
     );
   }
 
