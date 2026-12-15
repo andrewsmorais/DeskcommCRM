@@ -55,6 +55,7 @@ export async function GET(req: NextRequest) {
     supabase,
     orgId: org.orgId,
     contarCanais: () => contarCanaisDaOrg(org.orgId),
+    credenciais: createAdminClient(),
   });
 
   const querProvar = req.nextUrl.searchParams.get("provar") === "1";

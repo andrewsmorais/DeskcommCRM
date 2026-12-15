@@ -24,7 +24,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { estadoDaChaveParaQuemVe } from "@/lib/ai/embeddings/estado-para-quem-ve";
 import type { EstadoDaChave } from "@/components/ai/ChaveDeConhecimento";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import {
   EXPLICACAO_DA_ORIGEM,
   resolverChaveDeEmbedding,
@@ -41,8 +41,9 @@ export async function GET(): Promise<Response> {
 
   const chave = await resolverChaveDeEmbedding(activeOrg.orgId);
 
-  const supabase = await createClient();
-  const { data: credenciais } = await supabase
+  // Só a plataforma lê credenciais pela RLS (migration 0588): o servidor lê com
+  // a service role e o filtro de organização, e devolve ao cliente só o que pode.
+  const { data: credenciais } = await createAdminClient()
     .from("ai_provider_credentials_safe")
     .select("id, provider, label, api_key_last4, validated_at, validation_error, is_active")
     .eq("organization_id", activeOrg.orgId)

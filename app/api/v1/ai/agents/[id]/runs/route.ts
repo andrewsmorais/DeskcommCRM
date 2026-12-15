@@ -46,7 +46,7 @@ import { type NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { runsListQuerySchema } from "@/lib/ai/agents/validation";
 import { traduzir } from "@/lib/i18n/dicionario";
 
@@ -172,7 +172,9 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
   const q = parsed.data;
 
-  const supabase = await createClient();
+  // Telemetria de IA: só a plataforma lê pela RLS (migration 0588). O servidor
+  // lê com a service role, com organização E agente no filtro.
+  const supabase = createAdminClient();
   let query = supabase
     .from("llm_calls")
     .select(CALL_COLUMNS)

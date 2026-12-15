@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { lerRetratoDaInstalacao } from "@/lib/instalacao/retrato";
 import { SetupAiForm } from "./_form";
 import { InteligenciaDele } from "./_inteligencia";
@@ -34,7 +35,11 @@ export default async function SetupAiPage() {
   const idioma = user.idioma;
 
   const supabase = await createClient();
-  const retrato = await lerRetratoDaInstalacao({ supabase, orgId: activeOrg.orgId });
+  const retrato = await lerRetratoDaInstalacao({
+    supabase,
+    orgId: activeOrg.orgId,
+    credenciais: createAdminClient(),
+  });
 
   const porNome = new Map(TOOL_CATALOG.map((c) => [c.name, c]));
   const capacidades = capacidadesPadraoDoOnboarding()

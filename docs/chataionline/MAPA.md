@@ -526,14 +526,16 @@ foram fechados na segunda rodada (mesmo PR).
   `/credentials` com 403, o passo do onboarding "o cérebro dele" só aparece para a plataforma
   (`salvarChaveDaIa` recusa o cliente), `PATCH /agents/:id` ignora `model` e as chaves técnicas do `config`
   vindas do cliente (e responde sem elas), e `PATCH /voz` ignora `model_id` do cliente.
-  **Ficou (próxima rodada — mexe em RLS e em telas que leem com o client do usuário):** a RLS de LEITURA
-  deixa qualquer membro ler direto pela REST, com a anon key e o próprio JWT, provedor/modelo/custo em
-  `llm_calls`, `ai_invocations`, `ai_agent_runs`, `ai_agent_versions`, `ai_budgets`, `ai_purpose_bindings`,
-  `jev_router_decisions`, `jev_observacoes` e as credenciais (provedor, rótulo, final da chave) em
-  `ai_provider_credentials_safe`. A tela não mostra; fechar pede trocar essas policies por "só a
-  plataforma" e passar as rotas que leem com o client do usuário (ex.: `agents/:id/runs`) para o admin
-  client com filtro de organização. O editor LEGADO de agente de voz (`components/ai/AgentEditor.tsx`)
-  ainda mostra o modelo.
+  **15/12 — leitura direta no banco fechada (migration 0588):** a RLS de `llm_calls`, `ai_agent_runs`,
+  `ai_invocations`, `ai_budgets`, `ai_purpose_bindings`, `jev_observacoes`, `jev_router_decisions` e
+  `ai_provider_credentials` (logo, `ai_provider_credentials_safe`) é só da plataforma; o bloco fica no FIM
+  do baseline porque blocos anteriores recriam políticas de organização. As leituras que servem o cliente
+  passaram para a service role com filtro de organização: `/runs`, `/agents/:id/runs`, `/knowledge/chave`,
+  as páginas do agente (credenciais para o "IA pronta?"), a de conhecimento e o retrato do onboarding
+  (`credenciais` em `lerRetratoDaInstalacao`). O tempo real da lista de execuções do agente não chega mais
+  ao cliente: a lista se renova a cada 20 s (`useAgentRuns`).
+  **Ficou:** `ai_agent_versions` (é o prompt do cliente; os campos técnicos dela seguem legíveis pela
+  REST) e o editor LEGADO de agente de voz (`components/ai/AgentEditor.tsx`), que ainda mostra o modelo.
 - **Links com chave própria.** Confirmação de e-mail (`confirmar-email`), convite de equipe
   (`convite-de-equipe`; `INVITE_TOKEN_SECRET` ≥32 caracteres ainda vale) e códigos de recuperação
   (`codigo-de-recuperacao`) usam `chaveDeAssinatura`; acabou o `INTERNAL_SECRET` e o `"dev-fallback"`.

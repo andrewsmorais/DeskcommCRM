@@ -18,12 +18,13 @@ import {
 import { PONTO_POR_ID } from "@/lib/ai/pontos/registro";
 import { EXPLICACAO_DA_ORIGEM } from "@/lib/ai/pontos/resolver";
 import { requireRole } from "@/lib/auth/require-role";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 import { GET } from "./route";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
+// A rota lê `llm_calls` pelo servidor: a RLS é só da plataforma (migration 0588).
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 
@@ -72,12 +73,12 @@ beforeEach(() => {
     },
     then: (resolve: (r: unknown) => unknown) => resolve({ data: linhas, error: null }),
   };
-  vi.mocked(createClient).mockResolvedValue({
+  vi.mocked(createAdminClient).mockReturnValue({
     from: (tabela: string) => {
       expect(tabela).toBe("llm_calls");
       return chain;
     },
-  } as unknown as Awaited<ReturnType<typeof createClient>>);
+  } as unknown as ReturnType<typeof createAdminClient>);
 });
 
 async function pedir(query = "") {

@@ -24,7 +24,7 @@ import {
 import { rotuloDoProvedor } from "@/lib/ai/pontos/provedores";
 import { PONTO_POR_ID } from "@/lib/ai/pontos/registro";
 import { EXPLICACAO_DA_ORIGEM, type OrigemDaEscolha } from "@/lib/ai/pontos/resolver";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -106,7 +106,9 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
   const { purpose, status, provider, limit: limite } = filtros.data;
 
-  const db = await createClient();
+  // Telemetria de IA: só a plataforma lê pela RLS (migration 0588). O servidor
+  // lê com a service role e o filtro de organização, e tira o técnico abaixo.
+  const db = createAdminClient();
   let q = db
     .from("llm_calls")
     .select(

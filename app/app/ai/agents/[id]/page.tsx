@@ -4,6 +4,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
@@ -135,7 +136,10 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         .eq("organization_id", activeOrg.orgId)
         .eq("agent_id", id)
         .order("version_number", { ascending: false }),
-      supabase
+      // Credenciais: a RLS é só da plataforma (migration 0588). O servidor lê
+      // com a service role e o filtro de organização; a tela do cliente recebe
+      // só o que pode ver.
+      createAdminClient()
         .from("ai_provider_credentials_safe")
         .select(CREDENTIAL_COLUMNS)
         .eq("organization_id", activeOrg.orgId),

@@ -16,6 +16,8 @@ códigos de recuperação já emitidos continuam valendo. Quando o dono do e-mai
 entra com o Google numa conta criada pelo checkout, a senha escolhida no
 checkout é trocada, e as outras sessões, os tokens de API, os fatores de dois
 passos e os convites pendentes criados antes caem; a primeira tela é a Equipe,
-com o aviso de conferir quem está lá. E uma sessão encerrada deixa de ler o banco
-na hora, em vez de seguir valendo por até uma hora. A atualização aplica as
+com o aviso de conferir quem está lá. Uma sessão encerrada deixa de ler o banco
+na hora, em vez de seguir valendo por até uma hora. E o banco deixa de entregar
+a telemetria, o teto e as chaves de IA a quem não é dono da plataforma, mesmo
+lido diretamente. A atualização aplica as
 mudanças no banco sozinha e não pede ação manual.

@@ -4,6 +4,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import {
   EXPLICACAO_DA_ORIGEM,
   resolverChaveDeEmbedding,
@@ -64,7 +65,8 @@ export default async function AcervoPage() {
         .eq("organization_id", activeOrg.orgId)
         .is("archived_at", null),
       resolverChaveDeEmbedding(activeOrg.orgId),
-      supabase
+      // Só a plataforma lê credenciais pela RLS (migration 0588).
+      createAdminClient()
         .from("ai_provider_credentials_safe")
         .select("id, provider, label, api_key_last4, validated_at, validation_error, is_active")
         .eq("organization_id", activeOrg.orgId)

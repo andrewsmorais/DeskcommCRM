@@ -77,6 +77,11 @@ export function useAgentRuns(
       return res;
     },
     enabled: !!agentId && enabled,
+    // O tempo real escuta `ai_agent_runs`, cuja leitura pela RLS é só da
+    // plataforma desde a migration 0588 (auditoria de 15/12/2026): para a
+    // empresa cliente o evento não chega. A lista se renova sozinha a cada
+    // 20 s enquanto a aba está aberta — o que a tela mostra vem da rota.
+    refetchInterval: enabled && realtime ? 20_000 : false,
   });
 
   const onChange = useCallback(

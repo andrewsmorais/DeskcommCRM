@@ -53832,3 +53832,39 @@ comment on table public.cartoes_que_usaram_teste is
 alter table public.cartoes_que_usaram_teste enable row level security;
 revoke all on public.cartoes_que_usaram_teste from public, anon, authenticated;
 grant select, insert, delete on public.cartoes_que_usaram_teste to service_role;
+
+-- ---- telemetria e chaves de IA: só a plataforma lê (migration 0588) ----
+-- Ver o cabeçalho da migration 0588. Fica no FIM do arquivo de propósito:
+-- blocos anteriores (o endurecimento de 04/11 para `llm_calls`, a 0499 para
+-- `ai_purpose_bindings`, o Jev) recriam políticas de organização nestas tabelas
+-- a cada `update.sh`; quem vale é o último.
+do $$
+declare
+  t text;
+  p record;
+begin
+  foreach t in array array[
+    'llm_calls', 'ai_agent_runs', 'ai_invocations', 'ai_budgets', 'ai_purpose_bindings',
+    'jev_observacoes', 'jev_router_decisions', 'ai_provider_credentials'
+  ] loop
+    if to_regclass('public.' || t) is null then continue; end if;
+    -- Toda política PERMISSIVA sai — inclusive as `_write` FOR ALL de admin da
+    -- organização, que também davam LEITURA. As RESTRITIVAS (travas de suporte)
+    -- ficam. No lugar, uma só: a plataforma lê e escreve; o resto, ninguém pelo
+    -- login (o servidor usa a service role, que passa por cima da RLS).
+    for p in select policyname from pg_policies
+              where schemaname = 'public' and tablename = t
+                and permissive = 'PERMISSIVE' loop
+      execute format('drop policy if exists %I on public.%I', p.policyname, t);
+    end loop;
+    execute format(
+      'create policy %I on public.%I for all to authenticated '
+      'using (public.fn_is_platform_admin()) with check (public.fn_is_platform_admin())',
+      t || '_so_plataforma', t);
+  end loop;
+end $$;
+
+revoke insert, update, delete, truncate on public.ai_agent_runs from anon, authenticated;
+revoke insert, update, delete, truncate on public.ai_invocations from anon, authenticated;
+
+notify pgrst, 'reload schema';

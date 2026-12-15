@@ -9,6 +9,7 @@ import {
 import { ROLE_RANK } from "@/lib/auth/types";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
 
 import { lerAmbiente } from "@/lib/instalacao/ambiente";
@@ -54,7 +55,9 @@ export default async function NewAgentPage() {
     // `anthropic` e o formulário pedia "Cadastrar credencial anthropic" para
     // quem só tem chave da OpenAI.
     supabase.from("organizations").select("settings").eq("id", activeOrg.orgId).maybeSingle(),
-    supabase
+    // Credenciais: só a plataforma lê pela RLS (migration 0588); o servidor lê
+    // com a service role e o filtro de organização.
+    createAdminClient()
       .from("ai_provider_credentials_safe")
       .select(CREDENTIAL_COLUMNS)
       .eq("organization_id", activeOrg.orgId),
