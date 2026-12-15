@@ -626,3 +626,11 @@ junto com a instalação do Hermes (assistente do dono no Telegram, na própria 
   do perfil (o painel do lead mostra "Ver no Instagram"). Prova por amostra:
   `lib/prospecting/provedor-instagram.test.ts`. **Não medido:** busca real na Apify (a rede daqui não
   alcança `api.apify.com`) — conferir com a chave do dono; os nomes de campo do actor podem mudar.
+- **Sobra da auditoria de 14/12 fechada (migration 0591):** `fn_member_role_in_org`,
+  `fn_minha_org_alcanca_plano` e `fn_eu_oculto_telefone` passam por `fn_sessao_do_jwt_viva()` (0587);
+  com a sessão apagada, as duas primeiras respondem nulo/falso e a máscara de telefone responde
+  "escondido". Prova: 2 casos novos em `tests/invariants/sessao-apagada-nao-le-o-banco.test.ts`.
+  **Seguem como dívida** (não mexidos sem prova pela tela): os campos técnicos de
+  `ai_agent_versions` legíveis pela REST (muitos leitores com `select *`; trocar por grant de coluna
+  pede passar por todos) e o editor legado do agente de VOZ mostrando o modelo (só aparece para quem
+  tem o extra de ligações — hoje só a empresa do dono).
