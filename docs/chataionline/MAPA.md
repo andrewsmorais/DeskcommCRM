@@ -705,3 +705,23 @@ aviso não é público; para fazer: pegar um aviso de exemplo no painel da Kirva
 **NÃO medido:** chamadas reais ao Mercado Pago e à InfinitePay (formatos tirados da documentação de
 15/12; o campo `url` do link da InfinitePay veio de relato de integração real, e se o aviso usa
 `webhook_url` ou `webhook.url` a documentação não deixa claro — mandamos `webhook_url`); tela no navegador.
+
+
+## 16/12 — Auditoria run-5 (skill security-audit, perfil quick)
+
+Saída completa em `~/security-audit-skill/ChatAI-Online/run-5/` (REPORT.md em português). 3 caçadores,
+1 revisor final, 3 verificadores independentes. **3 achados confirmados, todos corrigidos com teste
+que reprova sem a correção:**
+- **ALTA — migration 0593:** `authenticated` perdeu INSERT/UPDATE/DELETE/TRUNCATE em `ai_agents` e
+  `ai_agent_versions`. Pela REST um admin de organização gravava e publicava versão com modelo caro
+  que rodava na chave de IA da instalação. `tests/invariants/versao-do-agente-so-pelo-servidor.test.ts`;
+  o "controle positivo" de escrita do admin em `rbac-config-ia-canais.test.ts` virou recusa.
+- **Média:** Pagamentos (ações e tela) exigem admin da organização; `is_platform_admin` (que inclui
+  `support_readonly`) não conta mais como papel.
+- **Baixa:** conferência não passa à recuperação quem pagou cobrança mais nova da mesma conversa.
+
+**Pendente (7 áreas do revisor, `deferred`):** o atalho `is_platform_admin` sem escopo nas demais
+ações de configuração e em `podeEditarConfigTecnica` (mesma raiz do achado médio; não explorável hoje
+porque só o dono tem linha de plataforma), config técnica de IA pela REST em `ai_routers`/voz,
+reivindicação da conta do checkout, convites, códigos de recuperação, troca de chave do banco com
+cobranças abertas, troca de provedor na prospecção. Próxima: rodada 6, perfil standard.
