@@ -81,6 +81,29 @@ async function tocar(admin: SupabaseClient, c: LinhaDaCobranca, agora: number): 
     .eq("id", c.id);
 }
 
+/**
+ * Há, na MESMA conversa, uma cobrança paga (ou estornada depois de paga) criada
+ * no mesmo instante ou depois desta? Então o cliente pagou o link mais novo, e
+ * esta não é dívida a recuperar. Erro de leitura → `false` (segue a regra antiga:
+ * recuperar quem pode não ter pago é melhor do que esquecer quem não pagou).
+ */
+async function clienteJaPagouDepois(
+  admin: ReturnType<typeof createAdminClient>,
+  c: { id: string; organization_id: string; conversation_id: string | null; created_at: string },
+): Promise<boolean> {
+  if (!c.conversation_id) return false;
+  const { data, error } = await admin
+    .from("payment_charges")
+    .select("id")
+    .eq("organization_id", c.organization_id)
+    .eq("conversation_id", c.conversation_id)
+    .in("status", ["paid", "refunded"])
+    .gte("created_at", c.created_at)
+    .neq("id", c.id)
+    .limit(1);
+  return !error && Array.isArray(data) && data.length > 0;
+}
+
 export async function conferirPagamentos(
   admin: SupabaseClient,
   agora: number = Date.now(),
@@ -140,6 +163,17 @@ export async function conferirPagamentos(
       if (!horaDaRecuperacao({ ...c, status: estado }, conexao, agora)) {
         // Vencida que não vai a agente nenhum: anda na fila, para não prender o lote.
         if (estado === "expired" && c.status === "expired") await tocar(admin, c, agora);
+      } else if (await clienteJaPagouDepois(admin, c)) {
+        // Auditoria run-5 (16/12/2026): o cliente pagou OUTRA cobrança desta
+        // conversa, criada depois desta (link novo por vencimento ou troca de
+        // valor). Não vai para recuperação — e esta sai da fila de vez.
+        const marca = new Date(agora).toISOString();
+        await admin
+          .from("payment_charges")
+          .update({ recovery_started_at: marca, last_checked_at: marca })
+          .eq("organization_id", c.organization_id)
+          .eq("id", c.id)
+          .is("recovery_started_at", null);
       } else {
         // Marca antes de passar: duas rodadas sobrepostas não passam duas vezes.
         const { data: marcada } = await admin
