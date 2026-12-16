@@ -1,3 +1,4 @@
+// Medição: e2e da main como está (não mesclar).
 /**
  * Configurações → Pagamentos. Onde a empresa conecta o BANCO dela para o agente
  * de IA gerar o link de pagamento e saber quando o cliente pagou (0589).
