@@ -54397,3 +54397,8 @@ alter table public.payment_product_links enable row level security;
 revoke all on public.payment_product_links from anon, authenticated;
 grant select, insert, update, delete on public.payment_product_links to service_role;
 
+-- ---- agente e versão do agente: pela REST o cliente só lê (migration 0593) ----
+-- Ver o cabeçalho da migration 0593 (auditoria run-5). Sem função nova; idempotente.
+revoke insert, update, delete, truncate on public.ai_agent_versions from anon, authenticated;
+revoke insert, update, delete, truncate on public.ai_agents from anon, authenticated;
+notify pgrst, 'reload schema';
