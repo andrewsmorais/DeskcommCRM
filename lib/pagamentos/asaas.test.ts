@@ -81,9 +81,40 @@ describe("conferirCobranca", () => {
     const r = await conferirCobranca(
       cred,
       "abc123",
-      resposta(200, { data: [{ id: "pay_1", status: "PENDING" }, { id: "pay_2", status: "RECEIVED" }] }),
+      resposta(200, {
+        data: [
+          { id: "pay_1", status: "PENDING", checkoutSession: "abc123" },
+          { id: "pay_2", status: "RECEIVED", checkoutSession: "abc123" },
+        ],
+      }),
     );
     expect(r).toEqual({ estado: "paid", idDoPagamento: "pay_2" });
+  });
+
+  it("ignora pagamento pago de OUTRO checkout, mesmo que o Asaas devolva a conta inteira", async () => {
+    // Auditoria de 15/12/2026: se o filtro do lado do Asaas falhar, um pagamento
+    // qualquer da conta não pode marcar esta cobrança como paga.
+    const r = await conferirCobranca(
+      cred,
+      "abc123",
+      resposta(200, {
+        data: [
+          { id: "pay_9", status: "RECEIVED", checkoutSession: "outro-checkout" },
+          { id: "pay_8", status: "RECEIVED" },
+        ],
+      }),
+    );
+    expect(r).toEqual({ estado: "pending", idDoPagamento: null });
+  });
+
+  it("aceita o pagamento que traz a nossa referência externa", async () => {
+    const r = await conferirCobranca(
+      cred,
+      "abc123",
+      resposta(200, { data: [{ id: "pay_3", status: "CONFIRMED", externalReference: "ref-da-cobranca" }] }),
+      "ref-da-cobranca",
+    );
+    expect(r).toEqual({ estado: "paid", idDoPagamento: "pay_3" });
   });
 
   it("pendente quando ainda não há pagamento pago", async () => {

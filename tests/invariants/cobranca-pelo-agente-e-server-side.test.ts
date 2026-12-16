@@ -13,7 +13,8 @@ import { describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";
 
-const TABELAS = ["payment_connections", "payment_charges"] as const;
+// `payment_product_links` (0592): os links de checkout dos produtos da empresa.
+const TABELAS = ["payment_connections", "payment_charges", "payment_product_links"] as const;
 
 function erroSob(papel: string, comando: string): string | null {
   try {
@@ -62,5 +63,26 @@ describe("cobrança pelo agente: tabelas só de servidor", () => {
          and confrelid = 'public.contacts'::regclass;
     `).trim();
     expect(regra).toBe("n");
+  });
+
+  it("0592: o banco aceita Mercado Pago e InfinitePay, e recusa banco que o código não conhece", () => {
+    const org = sql(`insert into public.organizations (slug, legal_name, display_name) values ('org-0592-' || substr(md5(random()::text), 1, 8), 'Org 0592', 'Org 0592') returning id;`).trim().split("\n")[0]!.trim();
+    for (const banco of ["asaas", "mercadopago", "infinitepay"]) {
+      sql(`insert into public.payment_connections (organization_id, provider, api_key_encrypted) values ('${org}', '${banco}', '\\x00');`);
+    }
+    const erro = erroSob("postgres", `insert into public.payment_connections (organization_id, provider, api_key_encrypted) values ('${org}', 'pagseguro', '\\x00')`);
+    expect(erro).toContain("payment_connections_provider_conhecido");
+    expect(sql(`select count(*) from public.payment_connections where organization_id = '${org}' and selected_at is null;`).trim()).toBe("3");
+    sql(`delete from public.organizations where id = '${org}';`);
+  });
+
+  it("0592: link de produto só de plataforma conhecida, em https e com preço positivo", () => {
+    const checks = sql(`
+      select string_agg(conname, ',' order by conname) from pg_constraint
+       where conrelid = 'public.payment_product_links'::regclass and contype = 'c';
+    `);
+    expect(checks).toContain("payment_product_links_plataforma_conhecida");
+    expect(checks).toContain("payment_product_links_link_https");
+    expect(checks).toContain("payment_product_links_preco_positivo");
   });
 });

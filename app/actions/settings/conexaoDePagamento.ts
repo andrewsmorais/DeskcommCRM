@@ -2,7 +2,11 @@
 
 /**
  * Conectar o BANCO DO CLIENTE para o agente cobrar (0589) — pela tela
- * Configurações › Pagamentos. Asaas primeiro.
+ * Configurações › Pagamentos. Asaas, Mercado Pago e InfinitePay (0592).
+ *
+ * Salvar um banco é também ESCOLHÊ-LO para o agente (`selected_at`): a empresa
+ * pode ter mais de um conectado, e o link novo sai do escolhido por último. As
+ * cobranças já feitas seguem conferidas no banco delas.
  *
  * Mesmo desenho de `updateAdInsightsConnection.ts`:
  *  - `admin` da organização (é a conta bancária do negócio), MFA quando devido,
@@ -12,7 +16,7 @@
  *    sem cifra disponível, recusa — nunca grava em claro;
  *  - vazio no campo da chave = "mantenha a que está".
  *
- * Ao conectar (ou trocar a chave), o CRM cadastra sozinho na conta do cliente o
+ * Ao conectar o Asaas (ou trocar a chave), o CRM cadastra sozinho na conta do cliente o
  * aviso de pagamento, com um token aleatório que o banco devolve no cabeçalho
  * de todo aviso. Se o banco recusar o cadastro do aviso (endereço local, sem
  * permissão), a conexão é gravada assim mesmo: a conferência a cada 15 minutos
@@ -25,10 +29,14 @@ import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { env } from "@/lib/env";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import * as asaas from "@/lib/pagamentos/asaas";
+import { avisoNaConta, conferirChaveNoBanco, normalizarCredencial } from "@/lib/pagamentos/bancos";
+import { enderecoDoAviso } from "@/lib/pagamentos/conexao";
+import { ErroDoBanco } from "@/lib/pagamentos/erro";
+import { linkDaPlataforma, MAXIMO_DE_PRODUTOS, PLATAFORMAS_DE_PRODUTO } from "@/lib/pagamentos/links-de-produto";
+import { PROVEDORES_DE_PAGAMENTO, type ProvedorDePagamento } from "@/lib/pagamentos/tipos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret, decryptWebhookSecret } from "@/lib/webhooks/secrets";
 
@@ -52,9 +60,10 @@ export type ResultadoDaConexaoDePagamento =
     };
 
 const entradaSchema = z.object({
+  banco: z.enum(PROVEDORES_DE_PAGAMENTO).default("asaas"),
   ambiente: z.enum(["sandbox", "production"]),
-  /** Vazio = manter a guardada. Obrigatória na primeira conexão. */
-  chave: z.string().trim().min(20).max(400).optional(),
+  /** Vazio = manter a guardada. Obrigatória na primeira conexão. O formato é do banco. */
+  chave: z.string().trim().min(2).max(400).optional(),
   /** Teto por cobrança em reais; null = sem teto. */
   teto_reais: z.number().positive().max(1_000_000).nullable(),
   agente_de_recuperacao_id: z.string().uuid().nullable(),
@@ -62,7 +71,7 @@ const entradaSchema = z.object({
   espera_horas: z.number().min(0.5).max(168),
 });
 
-export type EntradaDaConexaoDePagamento = z.infer<typeof entradaSchema>;
+export type EntradaDaConexaoDePagamento = z.input<typeof entradaSchema>;
 
 async function autorizar() {
   const authUser = await loadAuthUser();
@@ -70,15 +79,14 @@ async function autorizar() {
   if (supportWriteError(authUser.support)) return { erro: "forbidden_role" as const };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { erro: "forbidden_tenant" as const };
-  if (!authUser.is_platform_admin && ROLE_RANK[activeOrg.role] < ROLE_RANK.admin) {
-    return { erro: "forbidden_role" as const };
-  }
+  // `is_platform_admin` vale para QUALQUER linha de platform_admins, inclusive
+  // `support_readonly`: não é papel na organização (auditoria run-5, 16/12/2026).
+  // A conta bancária é do admin DELA; o dono (escopo full) entra pelo suporte em
+  // modo full, que resolve como admin. Antes, um membro "viewer" com linha de
+  // suporte só-leitura trocava o banco que recebe as vendas do agente.
+  if (ROLE_RANK[activeOrg.role] < ROLE_RANK.admin) return { erro: "forbidden_role" as const };
   if (await mfaEmDivida()) return { erro: "mfa_required" as const };
   return { authUser, orgId: activeOrg.orgId };
-}
-
-function enderecoDoAviso(token: string): string {
-  return `${env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, "")}/api/v1/webhooks/pagamentos/${token}`;
 }
 
 export async function salvarConexaoDePagamento(
@@ -90,13 +98,18 @@ export async function salvarConexaoDePagamento(
   if ("erro" in a) return { ok: false, error: a.erro! };
   const { authUser, orgId } = a;
   const dados = parsed.data;
+  const banco: ProvedorDePagamento = dados.banco;
+  // Só o Asaas tem sandbox separado; os outros falam sempre com a conta real.
+  const ambiente = banco === "asaas" ? dados.ambiente : "production";
+  const chave = dados.chave ? normalizarCredencial(banco, dados.chave) : null;
+  if (dados.chave && !chave) return { ok: false, error: "validation_failed" };
   const admin = createAdminClient();
 
   const { data: existente, error: erroDeLeitura } = await admin
     .from("payment_connections")
     .select("id, environment, api_key_encrypted, webhook_path_token, provider_webhook_id")
     .eq("organization_id", orgId)
-    .eq("provider", "asaas")
+    .eq("provider", banco)
     .maybeSingle();
   if (erroDeLeitura) return { ok: false, error: "erro_ao_gravar" };
   const atual = existente as {
@@ -108,8 +121,8 @@ export async function salvarConexaoDePagamento(
   } | null;
 
   // Trocar o ambiente pede a chave do outro ambiente: a guardada não vale lá.
-  const precisaDeChave = !atual || atual.environment !== dados.ambiente;
-  if (precisaDeChave && !dados.chave) return { ok: false, error: "validation_failed" };
+  const precisaDeChave = !atual || atual.environment !== ambiente;
+  if (precisaDeChave && !chave) return { ok: false, error: "validation_failed" };
 
   if (dados.agente_de_recuperacao_id) {
     const { data: agente } = await admin
@@ -124,32 +137,34 @@ export async function salvarConexaoDePagamento(
 
   const valores: Record<string, unknown> = {
     organization_id: orgId,
-    provider: "asaas",
-    environment: dados.ambiente,
+    provider: banco,
+    environment: ambiente,
     max_amount_cents: dados.teto_reais === null ? null : Math.round(dados.teto_reais * 100),
     recovery_agent_id: dados.agente_de_recuperacao_id,
     recovery_after_minutes: Math.round(dados.espera_horas * 60),
     updated_by: authUser.id,
+    // Salvar é escolher este banco para o agente.
+    selected_at: new Date().toISOString(),
   };
 
   let avisoCadastrado = !!atual?.provider_webhook_id;
 
-  if (dados.chave) {
-    const cred = { chave: dados.chave, ambiente: dados.ambiente };
+  if (chave) {
+    const cred = { chave, ambiente };
     try {
-      await asaas.conferirChave(cred);
+      await conferirChaveNoBanco(banco, cred);
     } catch (err) {
-      if (err instanceof asaas.ErroDoAsaas) {
+      if (err instanceof ErroDoBanco) {
         if (err.codigo === "chave_recusada") return { ok: false, error: "chave_recusada" };
         if (err.codigo === "sem_permissao") return { ok: false, error: "sem_permissao", detalhe: err.detalhe };
       }
       return { ok: false, error: "banco_indisponivel" };
     }
-    const cifrada = await encryptWebhookSecret(admin, dados.chave);
+    const cifrada = await encryptWebhookSecret(admin, chave);
     if (!cifrada) return { ok: false, error: "cifra_indisponivel" };
 
-    // O aviso antigo sai da conta antiga, com a chave antiga.
-    if (atual?.provider_webhook_id) {
+    // O aviso antigo sai da conta antiga, com a chave antiga (só o Asaas o tem na conta).
+    if (avisoNaConta(banco) && atual?.provider_webhook_id) {
       const antiga = await decryptWebhookSecret(admin, atual.api_key_encrypted);
       if (antiga) {
         await asaas.removerAviso({ chave: antiga, ambiente: atual.environment }, atual.provider_webhook_id);
@@ -162,27 +177,30 @@ export async function salvarConexaoDePagamento(
     if (!tokenCifrado) return { ok: false, error: "cifra_indisponivel" };
 
     let idDoAviso: string | null = null;
-    try {
-      idDoAviso = await asaas.cadastrarAviso(cred, {
-        url: enderecoDoAviso(caminho),
-        tokenDoAviso,
-        email: authUser.email,
-        nome: "Cobrancas do agente (CRM)",
-      });
-    } catch (err) {
-      logger.warn("[pagamentos] aviso não cadastrado no banco", {
-        organizationId: orgId,
-        codigo: err instanceof asaas.ErroDoAsaas ? err.codigo : "erro",
-        detalhe: err instanceof asaas.ErroDoAsaas ? err.detalhe : null,
-      });
+    if (avisoNaConta(banco)) {
+      try {
+        idDoAviso = await asaas.cadastrarAviso(cred, {
+          url: enderecoDoAviso(caminho),
+          tokenDoAviso,
+          email: authUser.email,
+          nome: "Cobrancas do agente (CRM)",
+        });
+      } catch (err) {
+        logger.warn("[pagamentos] aviso não cadastrado no banco", {
+          organizationId: orgId,
+          codigo: err instanceof ErroDoBanco ? err.codigo : "erro",
+          detalhe: err instanceof ErroDoBanco ? err.detalhe : null,
+        });
+      }
     }
-    avisoCadastrado = !!idDoAviso;
+    // Mercado Pago e InfinitePay levam o aviso dentro de cada link: não há o que cadastrar.
+    avisoCadastrado = avisoNaConta(banco) ? !!idDoAviso : true;
     Object.assign(valores, {
       api_key_encrypted: cifrada,
-      api_key_last4: dados.chave.slice(-4),
+      api_key_last4: chave.slice(-4),
       webhook_path_token: caminho,
       webhook_auth_encrypted: tokenCifrado,
-      provider_webhook_id: idDoAviso,
+      provider_webhook_id: avisoNaConta(banco) ? idDoAviso : null,
       status: "active",
       status_reason: null,
     });
@@ -199,9 +217,9 @@ export async function salvarConexaoDePagamento(
     organizationId: orgId,
     actorUserId: authUser.id,
     metadata: {
-      provider: "asaas",
-      environment: dados.ambiente,
-      chave_trocada: !!dados.chave,
+      provider: banco,
+      environment: ambiente,
+      chave_trocada: !!chave,
       aviso_cadastrado: avisoCadastrado,
       teto_cents: valores.max_amount_cents,
       agente_de_recuperacao: dados.agente_de_recuperacao_id,
@@ -211,7 +229,12 @@ export async function salvarConexaoDePagamento(
   return { ok: true, avisoCadastrado };
 }
 
-export async function desconectarBancoDePagamento(): Promise<ResultadoDaConexaoDePagamento> {
+export async function desconectarBancoDePagamento(
+  bancoBruto: unknown = "asaas",
+): Promise<ResultadoDaConexaoDePagamento> {
+  const lido = z.enum(PROVEDORES_DE_PAGAMENTO).safeParse(bancoBruto);
+  if (!lido.success) return { ok: false, error: "validation_failed" };
+  const banco = lido.data;
   const a = await autorizar();
   if ("erro" in a) return { ok: false, error: a.erro! };
   const { authUser, orgId } = a;
@@ -221,7 +244,7 @@ export async function desconectarBancoDePagamento(): Promise<ResultadoDaConexaoD
     .from("payment_connections")
     .select("id, environment, api_key_encrypted, provider_webhook_id")
     .eq("organization_id", orgId)
-    .eq("provider", "asaas")
+    .eq("provider", banco)
     .maybeSingle();
   const atual = data as {
     id: string;
@@ -231,7 +254,7 @@ export async function desconectarBancoDePagamento(): Promise<ResultadoDaConexaoD
   } | null;
   if (!atual) return { ok: true, avisoCadastrado: false };
 
-  if (atual.provider_webhook_id) {
+  if (avisoNaConta(banco) && atual.provider_webhook_id) {
     const chave = await decryptWebhookSecret(admin, atual.api_key_encrypted);
     if (chave) await asaas.removerAviso({ chave, ambiente: atual.environment }, atual.provider_webhook_id);
   }
@@ -247,8 +270,114 @@ export async function desconectarBancoDePagamento(): Promise<ResultadoDaConexaoD
     action: "pagamento.conexao_removida",
     organizationId: orgId,
     actorUserId: authUser.id,
-    metadata: { provider: "asaas" },
+    metadata: { provider: banco },
   });
   revalidatePath("/app/settings/pagamentos");
   return { ok: true, avisoCadastrado: false };
+}
+
+// ---------------------------------------------------------------- links de produto (0592)
+
+export type ResultadoDoLinkDeProduto =
+  | { ok: true }
+  | {
+      ok: false;
+      error:
+        | "validation_failed"
+        | "link_de_outra_plataforma"
+        | "limite_de_produtos"
+        | "link_repetido"
+        | "unauthenticated"
+        | "forbidden_tenant"
+        | "forbidden_role"
+        | "mfa_required"
+        | "erro_ao_gravar";
+    };
+
+const linkDeProdutoSchema = z.object({
+  plataforma: z.enum(PLATAFORMAS_DE_PRODUTO),
+  nome: z.string().trim().min(2).max(120),
+  preco_reais: z.number().positive().max(1_000_000),
+  link: z.string().trim().min(10).max(500),
+});
+
+/** Cadastra o link de checkout de um produto (Kiwify, Cakto, Hotmart, Kirvano). */
+export async function salvarLinkDeProduto(
+  input: z.input<typeof linkDeProdutoSchema>,
+): Promise<ResultadoDoLinkDeProduto> {
+  const parsed = linkDeProdutoSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "validation_failed" };
+  const a = await autorizar();
+  if ("erro" in a) return { ok: false, error: a.erro! };
+  const { authUser, orgId } = a;
+  const dados = parsed.data;
+  // O link tem de ser do checkout da plataforma escolhida: o agente vai mandá-lo
+  // ao cliente, e um link de outro domínio seria a porta para um golpe.
+  const link = linkDaPlataforma(dados.plataforma, dados.link);
+  if (!link) return { ok: false, error: "link_de_outra_plataforma" };
+
+  const admin = createAdminClient();
+  const { count, error: erroDaContagem } = await admin
+    .from("payment_product_links")
+    .select("id", { count: "exact", head: true })
+    .eq("organization_id", orgId);
+  if (erroDaContagem) return { ok: false, error: "erro_ao_gravar" };
+  if ((count ?? 0) >= MAXIMO_DE_PRODUTOS) return { ok: false, error: "limite_de_produtos" };
+
+  const precoCents = Math.round(dados.preco_reais * 100);
+  const { data: criado, error } = await admin
+    .from("payment_product_links")
+    .insert({
+      organization_id: orgId,
+      platform: dados.plataforma,
+      name: dados.nome,
+      price_cents: precoCents,
+      checkout_url: link,
+      created_by: authUser.id,
+    })
+    .select("id")
+    .single();
+  if (error) return { ok: false, error: error.code === "23505" ? "link_repetido" : "erro_ao_gravar" };
+  const produtoId = (criado as { id: string }).id;
+
+  void audit({
+    action: "pagamento.link_de_produto_salvo",
+    organizationId: orgId,
+    actorUserId: authUser.id,
+    resourceType: "payment_product_link",
+    resourceId: produtoId,
+    metadata: { plataforma: dados.plataforma, price_cents: precoCents },
+  });
+  revalidatePath("/app/settings/pagamentos");
+  return { ok: true };
+}
+
+/** Remove um link de produto da organização. */
+export async function removerLinkDeProduto(idBruto: unknown): Promise<ResultadoDoLinkDeProduto> {
+  const lido = z.string().uuid().safeParse(idBruto);
+  if (!lido.success) return { ok: false, error: "validation_failed" };
+  const produtoId = lido.data;
+  const a = await autorizar();
+  if ("erro" in a) return { ok: false, error: a.erro! };
+  const { authUser, orgId } = a;
+
+  const { data, error } = await createAdminClient()
+    .from("payment_product_links")
+    .delete()
+    .eq("organization_id", orgId)
+    .eq("id", produtoId)
+    .select("id, platform");
+  if (error) return { ok: false, error: "erro_ao_gravar" };
+  if (!data || data.length === 0) return { ok: true };
+
+  void audit({
+    action: "pagamento.link_de_produto_removido",
+    organizationId: orgId,
+    actorUserId: authUser.id,
+    resourceType: "payment_product_link",
+    resourceId: produtoId,
+    metadata: { plataforma: (data[0] as { platform: string }).platform },
+  });
+  revalidatePath("/app/settings/pagamentos");
+  return { ok: true };
 }

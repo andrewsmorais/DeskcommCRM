@@ -8,8 +8,20 @@
  * em `cobrancas.ts`. Banco novo = adaptador novo + o valor no CHECK da 0589.
  */
 
-export const PROVEDORES_DE_PAGAMENTO = ["asaas"] as const;
+/** Espelha os CHECKs `payment_*_provider_conhecido` (0589, ampliados na 0592). */
+export const PROVEDORES_DE_PAGAMENTO = ["asaas", "mercadopago", "infinitepay"] as const;
 export type ProvedorDePagamento = (typeof PROVEDORES_DE_PAGAMENTO)[number];
+
+/** O nome de cada banco como a pessoa conhece. */
+export const NOME_DO_BANCO: Record<ProvedorDePagamento, string> = {
+  asaas: "Asaas",
+  mercadopago: "Mercado Pago",
+  infinitepay: "InfinitePay",
+};
+
+export function ehProvedorDePagamento(v: unknown): v is ProvedorDePagamento {
+  return typeof v === "string" && (PROVEDORES_DE_PAGAMENTO as readonly string[]).includes(v);
+}
 
 export const AMBIENTES_DE_PAGAMENTO = ["sandbox", "production"] as const;
 export type AmbienteDePagamento = (typeof AMBIENTES_DE_PAGAMENTO)[number];
@@ -49,6 +61,27 @@ export interface AvisoDePagamento {
   referencia: string | null;
   /** O pagamento gerado (quando o aviso é de pagamento). */
   idDoPagamento: string | null;
+}
+
+/**
+ * Um aviso JÁ CONFERIDO no banco (Mercado Pago, InfinitePay): o aviso desses
+ * bancos não traz assinatura, então o adaptador pergunta ao banco, com a chave
+ * da própria organização, o que de fato aconteceu — e só isso vale.
+ */
+export interface AvisoConfirmado {
+  novoEstado: EstadoDaCobranca | null;
+  /** A nossa referência (id da linha em `payment_charges`). */
+  referencia: string | null;
+  idDoPagamento: string | null;
+  /** Quanto foi pago, em centavos, quando o banco diz. Pago a menor não vale. */
+  valorPagoCents: number | null;
+}
+
+/** O que o adaptador precisa saber da cobrança para conferi-la no banco. */
+export interface CobrancaParaConferir {
+  idNoBanco: string;
+  referencia: string;
+  valorCents: number;
 }
 
 /** Resultado de conferir uma cobrança pela API do banco. */

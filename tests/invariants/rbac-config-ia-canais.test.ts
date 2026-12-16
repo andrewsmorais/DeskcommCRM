@@ -42,6 +42,22 @@ function seedConfig(): void {
   `);
 }
 
+/**
+ * Escrita no AGENTE como `authenticated`. Desde a 0593 o papel do navegador não
+ * tem mais INSERT/UPDATE em `ai_agents` (o servidor grava com service role depois
+ * de `travarConfigTecnica`), então a recusa chega como "permission denied" — que
+ * conta como zero linhas escritas, como a recusa da RLS.
+ */
+function escritaNoAgente(userId: string, dml: string): number {
+  try {
+    return writeCountAs(userId, dml);
+  } catch (err) {
+    const stderr = (err as { stderr?: string }).stderr ?? "";
+    if (stderr.includes("permission denied")) return 0;
+    throw err;
+  }
+}
+
 /** SELECT como `authenticated`, devolvendo se o comando foi PERMITIDO. */
 function podeLer(userId: string, select: string): boolean {
   try {
@@ -64,7 +80,7 @@ beforeAll(() => {
 describe("0150 — escrita de config de IA/canais exige admin", () => {
   it("viewer NÃO reescreve o system_prompt do agente", () => {
     expect(
-      writeCountAs(
+      escritaNoAgente(
         GOV_VIEWER,
         `update public.ai_agents set system_prompt = 'SEQUESTRADO' where id = '${AGENTE_CONFIG}'`,
       ),
@@ -73,20 +89,23 @@ describe("0150 — escrita de config de IA/canais exige admin", () => {
 
   it("manager NÃO reescreve o system_prompt (a rota pede admin — a policy espelha)", () => {
     expect(
-      writeCountAs(
+      escritaNoAgente(
         GOV_MANAGER,
         `update public.ai_agents set system_prompt = 'SEQUESTRADO' where id = '${AGENTE_CONFIG}'`,
       ),
     ).toBe(0);
   });
 
-  it("CONTROLE POSITIVO: admin reescreve o system_prompt", () => {
+  it("0593: nem o admin reescreve o agente pela REST — quem grava é o servidor, depois da trava", () => {
+    // Até a 0593 este era o "controle positivo" (admin escrevia direto). A auditoria
+    // run-5 mostrou que esse mesmo caminho deixava o cliente trocar o modelo que roda
+    // na chave da plataforma. A tela segue editando: pelas rotas do servidor.
     expect(
-      writeCountAs(
+      escritaNoAgente(
         GOV_ADMIN,
         `update public.ai_agents set system_prompt = 'TROCADO PELO ADMIN' where id = '${AGENTE_CONFIG}'`,
       ),
-    ).toBe(1);
+    ).toBe(0);
   });
 
   it("CONTROLE POSITIVO: viewer continua LENDO o agente (senão a tela quebra)", () => {

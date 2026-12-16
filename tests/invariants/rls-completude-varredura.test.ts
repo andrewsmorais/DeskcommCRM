@@ -281,6 +281,13 @@ const PROVA_PROPRIA: readonly Excecao[] = [
       "do aviso de pagamento; a tela lê pelo servidor filtrando organization_id.",
   },
   {
+    tabela: "payment_product_links",
+    razao:
+      "tests/invariants/cobranca-pelo-agente-e-server-side.test.ts — mesmo `it.each` " +
+      "(0592). Links de checkout dos produtos da empresa; escritos e lidos só pelo " +
+      "servidor, filtrando organization_id.",
+  },
+  {
     tabela: "payment_charges",
     razao:
       "tests/invariants/cobranca-pelo-agente-e-server-side.test.ts — mesmo `it.each` " +
