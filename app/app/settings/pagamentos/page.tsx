@@ -66,8 +66,10 @@ export default async function PagamentosPage() {
   const t = (texto: string) => traduzir(texto, idioma);
   const lista = (cobrancas.data ?? []) as unknown as Cobranca[];
   const rotuloDoEstado: Record<string, string> = {
-    pending: t("Aguardando pagamento"),
-    paid: t("Pago"),
+    // Rótulos do ESTADO DA COBRANÇA, distintos dos nomes de etapa do funil de loja
+    // ("Aguardando pagamento", "Pago"), que são dado do cliente e não se traduzem.
+    pending: t("Esperando o cliente pagar"),
+    paid: t("Paga"),
     expired: t("Link vencido"),
     canceled: t("Cancelado"),
     refunded: t("Estornado"),
