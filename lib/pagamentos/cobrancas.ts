@@ -38,6 +38,7 @@ export type RecusaDaCobranca =
   | "banco_com_problema"
   | "valor_baixo"
   | "valor_acima_do_teto"
+  | "valor_abaixo_do_negocio"
   | "conversa_nao_encontrada"
   | "banco_recusou"
   | "banco_indisponivel"
@@ -110,17 +111,24 @@ async function negocioDoContato(
   admin: SupabaseClient,
   organizationId: string,
   contactId: string,
-): Promise<{ id: string; pipeline_id: string; stage_id: string; status: string } | null> {
+): Promise<{ id: string; pipeline_id: string; stage_id: string; status: string; value_cents: number | null } | null> {
   const { data } = await admin
     .from("crm_leads")
-    .select("id, pipeline_id, stage_id, status")
+    .select("id, pipeline_id, stage_id, status, value_cents")
     .eq("organization_id", organizationId)
     .eq("contact_id", contactId)
     .eq("status", "open")
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  return (data as { id: string; pipeline_id: string; stage_id: string; status: string } | null) ?? null;
+  const n = data as {
+    id: string;
+    pipeline_id: string;
+    stage_id: string;
+    status: string;
+    value_cents: number | string | null;
+  } | null;
+  return n ? { ...n, value_cents: n.value_cents === null ? null : Number(n.value_cents) } : null;
 }
 
 /**
@@ -143,18 +151,27 @@ async function andarComONegocio(
   try {
     const { data } = await admin
       .from("crm_leads")
-      .select("pipeline_id, stage_id, status")
+      .select("pipeline_id, stage_id, status, value_cents")
       .eq("organization_id", p.organizationId)
       .eq("id", p.leadId)
       .maybeSingle();
-    const negocio = data as { pipeline_id: string; stage_id: string; status: string } | null;
+    const negocio = data as {
+      pipeline_id: string;
+      stage_id: string;
+      status: string;
+      value_cents: number | string | null;
+    } | null;
     if (!negocio) return;
+    // O valor que a EQUIPE pôs no negócio não é trocado pelo valor que o agente
+    // cobrou (auditoria de 15/12/2026): sobrescrever escondia a diferença quando
+    // o cliente convencia o agente a cobrar menos. Só preenche o que está vazio.
+    const semValor = negocio.value_cents === null || Number(negocio.value_cents) <= 0;
     // Mesma guarda da captação: negócio ganho só ouve o que é de pós-venda.
     if (negocio.status === "won" && !EVENTOS_DE_POS_VENDA.has(p.evento)) return;
     const ctx = { organization_id: p.organizationId, actor: p.actor, requestId: crypto.randomUUID() };
     await updateLeadHandler(admin, ctx, p.leadId, {
       custom_fields: { ...p.campos, evento_da_venda: p.evento },
-      ...(p.valorCents ? { value_cents: p.valorCents } : {}),
+      ...(p.valorCents && semValor ? { value_cents: p.valorCents } : {}),
     });
     const etapas = await etapasDoFunil(admin, p.organizationId, negocio.pipeline_id);
     const destino = etapaDoEvento(p.evento, etapas);
@@ -223,6 +240,11 @@ export async function criarCobrancaParaConversa(
   if (!cred) throw new CobrancaRecusada("banco_com_problema", "chave indisponível");
 
   const negocio = await negocioDoContato(admin, p.organizationId, contactId);
+  // Cobrar MENOS que o valor do negócio não é decisão do agente (auditoria de
+  // 15/12/2026): o cliente pode convencer o modelo a gerar um link barato, pagar,
+  // e o negócio iria sozinho para "Pago". Desconto passa por uma pessoa.
+  if (negocio?.value_cents && negocio.value_cents > 0 && p.valorCents < negocio.value_cents)
+    throw new CobrancaRecusada("valor_abaixo_do_negocio", emReais(negocio.value_cents));
   const descricao = p.descricao.trim().slice(0, 200) || "Pagamento";
 
   const { data: criada, error: erroAoCriar } = await admin
@@ -443,7 +465,7 @@ export async function conferirAgora(
   if (cobranca.status !== "pending" || !cobranca.provider_checkout_id) return cobranca.status;
   const cred = await credencialDaConexao(admin, conexao);
   if (!cred) return cobranca.status;
-  const r = await asaas.conferirCobranca(cred, cobranca.provider_checkout_id, buscar);
+  const r = await asaas.conferirCobranca(cred, cobranca.provider_checkout_id, buscar, cobranca.id);
   const agora = new Date();
   if (r.estado === "paid" || r.estado === "refunded") {
     const mudou = await aplicarEstado(admin, cobranca, r.estado, {

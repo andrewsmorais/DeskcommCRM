@@ -44,6 +44,8 @@ const O_QUE_FAZER: Record<CobrancaRecusada["codigo"], string> = {
   valor_baixo: `O valor é baixo demais para cobrança (mínimo ${emReais(VALOR_MINIMO_CENTS)}). Confira o valor.`,
   valor_acima_do_teto:
     "O valor passa do limite que a empresa definiu para cobrança pelo agente. Não gere link; passe para uma pessoa da equipe.",
+  valor_abaixo_do_negocio:
+    "O valor é menor que o valor do negócio registrado pela empresa. Não gere link com desconto; passe para uma pessoa da equipe decidir.",
   conversa_nao_encontrada: "Não achei esta conversa. Siga atendendo sem link.",
   banco_recusou: "O banco recusou a cobrança. Não invente link; diga que vai verificar e peça ajuda humana.",
   banco_indisponivel: "O banco não respondeu agora. Tente de novo daqui a pouco, sem inventar link.",

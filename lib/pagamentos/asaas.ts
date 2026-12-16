@@ -241,6 +241,7 @@ export async function conferirCobranca(
   cred: CredencialDoBanco,
   idNoBanco: string,
   buscar?: Buscar,
+  referencia?: string,
 ): Promise<Conferencia> {
   if (!ID_DO_CHECKOUT.test(idNoBanco)) return { estado: null, idDoPagamento: null };
   let r: Resposta;
@@ -257,7 +258,15 @@ export async function conferirCobranca(
   }
   const lista = r.dados?.data;
   if (!r.ok || !Array.isArray(lista)) return { estado: null, idDoPagamento: null };
-  const pagamentos = lista.map((x) => x as Record<string, unknown>);
+  // Só conta pagamento que é DESTE checkout (auditoria de 15/12/2026). O filtro
+  // `checkoutSession` é do lado do Asaas: se um dia ele o ignorar e devolver a
+  // conta inteira, qualquer pagamento pago da conta do cliente marcaria esta
+  // cobrança como paga — e o negócio iria para "Pago" sem dinheiro nenhum dela.
+  const pagamentos = lista
+    .map((x) => x as Record<string, unknown>)
+    .filter(
+      (p) => p.checkoutSession === idNoBanco || (referencia !== undefined && p.externalReference === referencia),
+    );
   const pago = pagamentos.find((p) => typeof p.status === "string" && PAGO.has(p.status));
   if (pago) return { estado: "paid", idDoPagamento: idDePagamento(pago.id) };
   const estornado = pagamentos.find((p) => typeof p.status === "string" && ESTORNADO.has(p.status));

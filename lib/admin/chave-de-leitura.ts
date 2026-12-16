@@ -76,6 +76,10 @@ export async function validarChaveDeLeitura(
       .select("user_id")
       .eq("user_id", l.created_by)
       .is("revoked_at", null)
+      // Só dono com escopo `full` emite a chave (`criarChaveDeLeitura`), e só ele a
+      // mantém viva: rebaixado a `support_readonly`, a chave para na hora
+      // (auditoria de 15/12/2026) — antes ela seguia lendo todas as empresas.
+      .eq("scope", "full")
       .maybeSingle();
     if (erroDoDono) return { ok: false, motivo: "indisponivel" };
     if (!dono) return { ok: false, motivo: "dono_removido" };
