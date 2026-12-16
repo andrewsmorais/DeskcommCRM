@@ -30,7 +30,7 @@ import {
 import { PAPEIS, PONTOS_DE_IA, PONTO_POR_ID } from "@/lib/ai/pontos/registro";
 import { PROVEDORES, ehProvedorSuportado } from "@/lib/ai/pontos/provedores";
 import { validarBinding } from "@/lib/ai/pontos/validar-binding";
-import { podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
+import { MENSAGEM_SO_PLATAFORMA, podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { motivoDaRecusaDeDestino } from "@/lib/automation/destinos-internos-autorizados";
 import { lerAmbiente } from "@/lib/instalacao/ambiente";
 import { modeloDeTranscricaoEmVigor } from "@/lib/messaging/media/transcription";
@@ -55,6 +55,10 @@ export async function GET(): Promise<Response> {
   const authz = await requireRole("manager", { resource: "ai_providers" });
   if (!authz.ok) return authz.response;
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  // Provedor, modelo e catálogo com preços são da plataforma (auditoria de 14/12/2026).
+  if (!podeEditarConfigTecnica(authz.user)) {
+    return fail("forbidden", t(MENSAGEM_SO_PLATAFORMA), 403);
+  }
   const { org } = authz;
 
   const db = await createClient();

@@ -262,6 +262,10 @@ const DECISOES: Record<string, Decisao> = {
     decidida: "manter",
     razao: "Reserva de 'uma vez por contato' (0524): só ids (organização, regra, contato, evento) e a data. Nenhum texto da pessoa; e manter a reserva é o que impede a automação de rodar de novo para o contato anonimizado.",
   },
+  payment_charges: {
+    decidida: "manter",
+    razao: "Cobrança pelo agente (0589): valor, estado, datas e ids no banco — registro financeiro do que foi cobrado e recebido, que a empresa precisa guardar. A descrição é o PRODUTO cobrado (a ferramenta do agente pede o que está sendo pago, sem o nome do cliente); o contato fica ligado à linha já anonimizada.",
+  },
   automation_rule_runs: {
     decidida: "manter",
     razao: "Execução da automação: status e resultado de cada ação (vocabulário e ids), mais o contact_id (0524) que só diz de QUEM foi a execução. O corpo de mensagem mora em messages, que a cascata redige.",

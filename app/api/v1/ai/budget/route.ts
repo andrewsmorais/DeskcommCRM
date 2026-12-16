@@ -34,6 +34,7 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
+import { MENSAGEM_SO_PLATAFORMA, podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { getBudgetStatus, type BudgetStatus } from "@/lib/ai/budget/check";
 import {
   PISO_DE_TETO_CENTS,
@@ -90,6 +91,10 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "ai_budget" });
   if (!authz.ok) return authz.response;
+  // Teto e gasto de IA são da plataforma (auditoria de 14/12/2026).
+  if (!podeEditarConfigTecnica(authz.user)) {
+    return fail("forbidden", traduzir(MENSAGEM_SO_PLATAFORMA, authz.user.idioma), 403, { requestId });
+  }
   const { org: activeOrg } = authz;
 
   const status = await getBudgetStatus(activeOrg.orgId);

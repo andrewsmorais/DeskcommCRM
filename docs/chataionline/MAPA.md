@@ -532,3 +532,136 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
 - **Descartado:** clientes antigos do Asaas — em produção só os 4 das empresas HOMOLOGACAO.
 - 5 unidades adiadas pelo crítico e a lista de pendências gerais estão na planilha "Plano ChatAI por
   modelo" (abas Auditorias e "Pendências 14/12").
+
+## 14/12 — Correções da auditoria run-4 (Opus 5.5 alto)
+
+Branch `fix/auditoria-4` (CRM, PR #35) e `fix/auditoria-4-cartao` (página de vendas, PR #2 no Qwen, base
+`chataionline/escala-no-checkout`). Relatório em `~/security-audit-skill/ChatAI-Online/run-4/`. Um
+revisor independente conferiu a primeira versão; os furos que ele achou e as pendências que ficaram
+foram fechados na segunda rodada (mesmo PR).
+
+- **Configuração de IA fora do alcance do cliente.** Regra: `podeEditarConfigTecnica` (só o super-admin,
+  fora de suporte). Rotas com 403 para o cliente: `GET /api/v1/ai/providers`, `/budget`, `/usage`,
+  `/providers/:p/models`, `/credentials`, `/jev`. Rotas que devolvem sem os campos técnicos:
+  `/agents`, `/agents/:id`, `/agents/:id/versions(/:vid)`, `/agents/:id/runs` (sem tokens, custo, mensagem
+  crua), `/runs` (Execuções), `/routing-results` (sem modelo/custo do Jev; filtro por modelo ignorado),
+  `/evolution` (sem custo), `/voz` (sem `modelId`), `/knowledge/chave` (só `pode_indexar`), `/routers` e
+  `/routers/:id` (sem `classifier_model`/`classifier_provider`; o PATCH e o POST do cliente não mudam o
+  classificador). Telas: a lista e o EDITOR do agente (`[id]/page.tsx`, `new/page.tsx`) tiram tudo no
+  servidor — versões, credenciais, provedores da instalação, padrão da plataforma, `ai_agents.model` e as
+  chaves técnicas do `config` legado; o formulário manda a versão sem campos técnicos
+  (`versionSemConfigTecnicaSchema`) e o servidor preenche (`preencherConfigTecnica`) antes de validar;
+  "a IA está pronta?" vem decidido (`iaProntaParaOCliente`). Execuções, teste, histórico, diff, publicar,
+  Evolução, roteador e "O que o agente sabe" (sem chave; sem chave cadastrada → "fale com o suporte").
+  Chave de IA também deixou de ser escrita pelo cliente: POST/PATCH/DELETE/revalidar/testar de
+  `/credentials` com 403, o passo do onboarding "o cérebro dele" só aparece para a plataforma
+  (`salvarChaveDaIa` recusa o cliente), `PATCH /agents/:id` ignora `model` e as chaves técnicas do `config`
+  vindas do cliente (e responde sem elas), e `PATCH /voz` ignora `model_id` do cliente.
+  **15/12 — leitura direta no banco fechada (migration 0588):** a RLS de `llm_calls`, `ai_agent_runs`,
+  `ai_invocations`, `ai_budgets`, `ai_purpose_bindings`, `jev_observacoes`, `jev_router_decisions` e
+  `ai_provider_credentials` (logo, `ai_provider_credentials_safe`) é só da plataforma; o bloco fica no FIM
+  do baseline porque blocos anteriores recriam políticas de organização. As leituras que servem o cliente
+  passaram para a service role com filtro de organização: `/runs`, `/agents/:id/runs`, `/knowledge/chave`,
+  as páginas do agente (credenciais para o "IA pronta?"), a de conhecimento e o retrato do onboarding
+  (`credenciais` em `lerRetratoDaInstalacao`). O tempo real da lista de execuções do agente não chega mais
+  ao cliente: a lista se renova a cada 20 s (`useAgentRuns`).
+  **Ficou:** `ai_agent_versions` (é o prompt do cliente; os campos técnicos dela seguem legíveis pela
+  REST) e o editor LEGADO de agente de voz (`components/ai/AgentEditor.tsx`), que ainda mostra o modelo.
+- **Links com chave própria.** Confirmação de e-mail (`confirmar-email`), convite de equipe
+  (`convite-de-equipe`; `INVITE_TOKEN_SECRET` ≥32 caracteres ainda vale) e códigos de recuperação
+  (`codigo-de-recuperacao`) usam `chaveDeAssinatura`; acabou o `INTERNAL_SECRET` e o `"dev-fallback"`.
+  O convite também passou a conferir a linha de `team_invites` (organização, papel e e-mail iguais aos do
+  token). Códigos de recuperação antigos seguem valendo (`hashesParaConferir`). **Atenção:** girar a
+  service role (ou definir `LINK_SIGNING_SECRET` depois) invalida os códigos de recuperação emitidos
+  depois de 14/12 — avise os usuários para gerar códigos novos (nota em `chave-de-assinatura.ts`).
+- **Conta criada pelo checkout com e-mail alheio.** `reivindicarContaDoCheckout` (no `/auth/callback`
+  antes do TOTP, nas duas ordens, e no link se o Google já estava ligado): senha aleatória e
+  `fn_encerrar_acessos_do_usuario` (migration **0586**) derruba sessões (menos a atual), tokens de API,
+  fatores de dois passos e convites pendentes; primeira tela é `/app/team?aviso=conta-reivindicada`.
+  Migration **0587**: `fn_user_org_ids`/`fn_user_role_in_org` não enxergam nada quando o `session_id` do
+  JWT não existe mais em `auth.sessions` — a hora em que o JWT encerrado seguia na REST/Realtime acabou.
+  A 0587 também fecha `fn_is_platform_admin()` para sessão apagada.
+  **Ficou:** membros que quem fez o checkout já tinha posto na equipe (e que aceitaram) continuam; a tela
+  avisa para conferir (só no caminho do Google; o caminho do link não mostra o aviso). Automações com
+  webhook de saída, integrações de loja e números conectados por ele também ficam. Se a ligação manual de
+  identidades estiver ligada no Supabase, uma identidade ligada por ele não é desligada. Algumas funções
+  `security definer` que usam `auth.uid()` direto (`fn_member_role_in_org`, `fn_minha_org_alcanca_plano`,
+  `fn_eu_oculto_telefone`) ainda respondem ao JWT encerrado até expirar — vazamento pequeno.
+- **Página de vendas:** cartão com zero à esquerda recusado e impressão do cartão canônica.
+- Fragmento `.changes/auditoria-4-ia-e-confirmacao.md`. Migrations 0586 e 0587 (a 0585 é do PR #34).
+
+## 15/12 — Cobrança pelo agente + recuperação de quem não pagou (Opus 5.5 alto)
+
+Branch `feat/cobranca-pelo-agente` (sai de `fix/auditoria-4`; subir junto, depois do PR #35).
+Desenho e decisões do dono: `docs/superpowers/specs/2026-12-15-cobranca-pelo-agente-design.md`.
+
+- **Tela** Configurações › Pagamentos (admin): conectar o Asaas (chave da API, ambiente
+  teste/produção), valor máximo por cobrança, quem cuida de quem não pagou (só o follow-up, ou
+  passar a conversa para um agente de recuperação depois de X horas) e as últimas cobranças.
+- **Agente**: ferramentas `gerar_link_de_pagamento` e `consultar_pagamento`, só quando há banco
+  ativo (`lib/agent-engine/agent/ferramentas-de-pagamento.ts`). O link é um Checkout do Asaas
+  (Pix e cartão, 24 h; o pagador preenche os dados, sem pedir CPF no chat).
+- **Aviso**: `POST /api/v1/webhooks/pagamentos/[token]`, cadastrado sozinho na conta do Asaas ao
+  conectar, conferido pelo cabeçalho `asaas-access-token`.
+- **Conferência**: cron `conferir-pagamentos` (15 min) pergunta ao Asaas o que o aviso não resolveu
+  e faz a passagem ao agente de recuperação.
+- **Funil**: link enviado → etapa "Aguardando pagamento" (arma o follow-up de recuperação, todos os
+  planos); pago → "Pago" (o follow-up para sozinho).
+- **Banco**: migration 0589 (`payment_connections`, `payment_charges`, só servidor).
+- **Falta**: Mercado Pago, InfinitePay, Kiwify e Cakto (um adaptador por banco, em
+  `lib/pagamentos/`); teste de ponta a ponta na caixa de testes do Asaas com aviso real (precisa
+  de endereço público — só na VPS).
+
+## 15/12 — Painel do dono: gráficos, busca de pessoa e a porta de leitura do assistente (Opus 5.5 alto)
+
+Branch `feat/painel-do-dono` (sai de `feat/cobranca-pelo-agente`). Pedido do dono no mesmo dia,
+junto com a instalação do Hermes (assistente do dono no Telegram, na própria VPS).
+
+- **Visão geral** (aba nova, primeira, de `/admin/metricas`): cartões grandes (usando agora,
+  assinaturas ativas, MRR, gasto de IA 30 dias, em teste, atrasados, teste vencido, cancelados,
+  reembolsados — cada um abre a lista filtrada na aba Clientes), pizza de empresas por situação,
+  pizza de assinaturas ativas por plano, barras de **pagamentos recebidos por mês** (API do Asaas ao
+  vivo, `paymentDate[ge]`, status RECEIVED/CONFIRMED/RECEIVED_IN_CASH, até 20 páginas por status —
+  passou disso, a tela avisa que o total está por baixo) e linha de crescimento por mês. Leitura em
+  `lib/admin/painel-do-dono.ts` (`lerVisaoGeral`), gráficos em `metricas/_graficos-visao-geral.tsx`.
+- **Buscar pessoa** (`/admin/pessoas`, porta no menu do admin): nome da pessoa ou da empresa,
+  e-mail, telefone, CPF/CNPJ (com ou sem pontuação — o documento é `organizations.cnpj`) e pagador do
+  Asaas. Histórico em `/admin/pessoas/[id]`: quem é, assinatura (situação, plano, valor, datas de
+  assinatura, cancelamento e reembolso, troca pendente), cobranças no Asaas, linha do tempo de
+  cobrança, uso (contatos, agentes, números, conversas 30 dias, IA 6 meses) e as pessoas da empresa.
+  **Sem conteúdo de conversa** (decisão do dono). Auditoria: `platform_admin.pessoa_buscada` (o TIPO
+  do termo e quantos resultados, nunca o termo) e `platform_admin.pessoa_consultada`.
+- **Assistente do dono** (`/admin/assistente`): cria/revoga a chave `dskp_…` da porta SÓ DE LEITURA
+  `POST /api/plataforma/mcp` (MCP, 3 ferramentas: `resumo_da_plataforma`, `buscar_pessoa`,
+  `historico_da_pessoa`). Hash SHA-256 no banco, texto mostrado uma vez; a chave cai sozinha se quem
+  a criou sair de `platform_admins`; só escopo `full` cria/revoga; teto 60/min por chave; CPF/CNPJ
+  sai mascarado; toda chamada vira `platform_admin.leitura_pelo_assistente`. A tela traz o comando
+  que grava a chave no `~/.hermes/config.yaml` lendo-a escondida (`lib/admin/comando-do-hermes.ts`).
+- Migration **0590**: `fn_admin_situacao` (a régua da situação; o invariante confere que bate com
+  `fn_admin_metricas_clientes`), `fn_admin_buscar_pessoa`, `fn_admin_historico_da_empresa`,
+  tabela `platform_read_tokens`.
+- Provas: `tests/invariants/painel-do-dono-busca-e-leitura.test.ts` (11 casos, baseline install +
+  update num Postgres 16 local, pelo dublê do `docker` — o Docker Hub segue bloqueado aqui),
+  `lib/admin/painel-do-dono.test.ts`, `lib/admin/mcp-do-dono.test.ts` (a lista de ferramentas é
+  fechada e só de leitura; o termo não vai para a auditoria) e `lib/admin/comando-do-hermes.test.ts`
+  (o comando roda de verdade em bash + python3, com o lixo de colar do terminal do navegador).
+  **Não medido:** prova pela tela (sem Supabase local nesta máquina) e a leitura real do Asaas —
+  conferir na VPS depois da atualização.
+- **Prospecção pela Apify**: já existia (motor padrão, `lib/prospecting/provedor.ts`, Google Maps) e
+  é só da empresa do dono (extra `prospeccao`).
+- **Prospecção pelo Instagram** (pedido do dono, 15/12): motor novo `apify-instagram` em
+  "Onde buscar as empresas", com a MESMA chave da Apify (`lib/prospecting/provedor-instagram.ts`,
+  actor `apify~instagram-scraper` em busca de perfis, termo = nicho + cidade). O telefone sai, nesta
+  ordem, do contato comercial, do link do WhatsApp (site ou bio) ou de um número com DDD na bio;
+  perfil sem número entra sem telefone e não é abordado. Candidato com chave `ig:<usuário>` e o link
+  do perfil (o painel do lead mostra "Ver no Instagram"). Prova por amostra:
+  `lib/prospecting/provedor-instagram.test.ts`. **Não medido:** busca real na Apify (a rede daqui não
+  alcança `api.apify.com`) — conferir com a chave do dono; os nomes de campo do actor podem mudar.
+- **Sobra da auditoria de 14/12 fechada (migration 0591):** `fn_member_role_in_org`,
+  `fn_minha_org_alcanca_plano` e `fn_eu_oculto_telefone` passam por `fn_sessao_do_jwt_viva()` (0587);
+  com a sessão apagada, as duas primeiras respondem nulo/falso e a máscara de telefone responde
+  "escondido". Prova: 2 casos novos em `tests/invariants/sessao-apagada-nao-le-o-banco.test.ts`.
+  **Seguem como dívida** (não mexidos sem prova pela tela): os campos técnicos de
+  `ai_agent_versions` legíveis pela REST (muitos leitores com `select *`; trocar por grant de coluna
+  pede passar por todos) e o editor legado do agente de VOZ mostrando o modelo (só aparece para quem
+  tem o extra de ligações — hoje só a empresa do dono).

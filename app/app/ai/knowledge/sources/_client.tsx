@@ -35,9 +35,16 @@ interface Props {
   initialSources: SourceRow[];
   initialChave: EstadoDaChave;
   agentes: AgenteQueUsa[];
+  /** Só a plataforma vê e cadastra chave de IA (auditoria de 14/12/2026). */
+  mostrarConfigTecnica?: boolean;
 }
 
-export function AcervoClient({ initialSources, initialChave, agentes }: Props) {
+export function AcervoClient({
+  initialSources,
+  initialChave,
+  agentes,
+  mostrarConfigTecnica = true,
+}: Props) {
   const t = useT();
   const qc = useQueryClient();
   const [novoAberto, setNovoAberto] = useState(false);
@@ -73,7 +80,11 @@ export function AcervoClient({ initialSources, initialChave, agentes }: Props) {
 
   return (
     <div className="space-y-5">
-      <ChaveDeConhecimento estado={estado} onChaveCadastrada={recarregar} />
+      <ChaveDeConhecimento
+        estado={estado}
+        onChaveCadastrada={recarregar}
+        podeCadastrar={mostrarConfigTecnica}
+      />
       <StatusDaBase materiais={lista} podeIndexar={estado.pode_indexar} />
 
       <div className="flex items-center justify-between gap-3">

@@ -8,6 +8,8 @@
  */
 import { createHmac, randomBytes } from "node:crypto";
 
+import { ROTULOS_DE_ASSINATURA, chaveDeAssinatura } from "@/lib/auth/chave-de-assinatura";
+
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // 31 chars, ambiguity-free
 const CODE_LEN = 8;
 const CODE_COUNT = 10;
@@ -44,15 +46,41 @@ export function normalizeRecoveryCode(input: string): string {
  * bytes nos dois casos. (Um Buffer não: no JSON ele vira o texto
  * `{"type":"Buffer",...}`, e na URL vira o digest decodificado como UTF-8.)
  *
- * HMAC com o `INTERNAL_SECRET` da instalação: só o servidor produz um valor que
- * casa, e nenhuma linha gravada antes desta forma casa com ela — códigos
- * antigos precisam ser gerados de novo. Trocar o `INTERNAL_SECRET` invalida os
- * códigos emitidos (a pessoa gera outros em Segurança). Sem o segredo, lança:
- * melhor recusar o fluxo que gravar um valor que qualquer um calcula.
+ * HMAC com a chave derivada de `lib/auth/chave-de-assinatura.ts` (rótulo
+ * `codigo-de-recuperacao`): só o servidor produz um valor que casa. Até a
+ * auditoria de 14/12/2026 a chave era o `INTERNAL_SECRET` — o Bearer do
+ * agendador, distribuído fora da instalação. Quem já tem códigos gravados com
+ * ela não pode ficar trancado: a busca do login confere as duas formas
+ * (`hashesParaConferir`), e todo código NOVO sai com a chave nova. Sem chave,
+ * lança: melhor recusar o fluxo que gravar um valor que qualquer um calcula.
  */
 export function hashRecoveryCode(code: string): string {
-  const segredo = process.env.INTERNAL_SECRET?.trim();
-  if (!segredo) throw new Error("INTERNAL_SECRET ausente: códigos de recuperação indisponíveis");
-  const mac = createHmac("sha256", segredo).update(`recovery-code:v2:${normalizeRecoveryCode(code)}`).digest("hex");
+  const segredo = chaveDeAssinatura(ROTULOS_DE_ASSINATURA.codigoDeRecuperacao);
+  if (segredo.length < 64) throw new Error("chave de assinatura ausente: códigos de recuperação indisponíveis");
+  return hmacDoCodigo(segredo, code);
+}
+
+/**
+ * As formas que um código digitado pode ter no banco: a de hoje e, se a
+ * instalação tem `INTERNAL_SECRET`, a de antes da auditoria de 14/12/2026.
+ * Só para a BUSCA do login — nunca para gravar.
+ */
+export function hashesParaConferir(code: string): string[] {
+  const formas: string[] = [];
+  try {
+    formas.push(hashRecoveryCode(code));
+  } catch {
+    // Sem a chave nova, ainda dá para conferir a forma antiga; sem nenhuma, a
+    // lista vazia faz o login recusar o código em vez de quebrar com 500.
+  }
+  const legado = process.env.INTERNAL_SECRET?.trim();
+  if (legado) formas.push(hmacDoCodigo(legado, code));
+  return formas;
+}
+
+function hmacDoCodigo(segredo: string, code: string): string {
+  const mac = createHmac("sha256", segredo)
+    .update(`recovery-code:v2:${normalizeRecoveryCode(code)}`)
+    .digest("hex");
   return `\\x${mac}`;
 }

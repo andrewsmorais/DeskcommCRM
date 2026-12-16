@@ -102,7 +102,11 @@ describe("o verificador de PKCE da entrada com Google viaja de volta", () => {
     // O sucesso entra pela ponte — e a ponte NÃO pode ter vindo acompanhada de
     // cookie mais permissivo: o que fica frouxo nesta volta é só o verificador de
     // PKCE da IDA (caso acima), nunca o cookie de sessão.
-    expect(FONTE_DO_CALLBACK).toMatch(/paraTelaAutenticada\(safeNext\(next, "\/app"\)\)/);
+    // (Desde a auditoria de 14/12/2026 a conta do checkout recém-reivindicada
+    // sai para a Equipe; as duas saídas continuam pela ponte.)
+    expect(FONTE_DO_CALLBACK).toMatch(
+      /paraTelaAutenticada\(\s*reivindicou \? "\/app\/team\?aviso=conta-reivindicada" : safeNext\(next, "\/app"\),?\s*\)/,
+    );
     expect(FONTE_DO_CALLBACK).toMatch(/respostaDePonte\(/);
     expect(
       FONTE_DO_CALLBACK,

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { NextRequest } from 'next/server';
 import { fail, ok } from '@/lib/api/wrappers';
 import { requireRole } from '@/lib/auth/require-role';
+import { podeEditarConfigTecnica } from '@/lib/ai/agents/config-tecnica';
 import { roleAtLeast } from '@/lib/auth/types';
 import { createAdminClient } from '@/lib/supabase/admin';
 
@@ -90,13 +91,20 @@ export async function GET(req: NextRequest): Promise<Response> {
       custo_tradicional_cents: custoTradicional,
       custo_incompleto: custoJev === null || custoTradicional === null,
     };
-  }).filter((l) => !filtro.modelo || l.modelo_jev === filtro.modelo);
+  // O filtro por modelo só vale para quem vê o modelo — senão viraria uma sonda.
+  }).filter((l) => !filtro.modelo || !podeEditarConfigTecnica(authz.user) || l.modelo_jev === filtro.modelo);
   const tempos = casos.map((l) => l.tempo_total_ms).sort((a, b) => a - b);
   const pares = casos.filter((l) => l.modo !== 'jev_sob_demanda' && l.concordou_destino !== null);
   const paresIntencao = pares.filter((l) => l.intent_jev !== null && l.intent_tradicional !== null);
   const custosConhecidos = casos.filter((l) => !l.custo_incompleto);
+  // Modelo e custo do Jev são da plataforma (auditoria de 14/12/2026).
+  const mostraConfigTecnica = podeEditarConfigTecnica(authz.user);
+  const casosVisiveis = mostraConfigTecnica
+    ? casos
+    : casos.map((l) => ({ ...l, modelo_jev: null, custo_jev_cents: null, custo_tradicional_cents: null }));
   return ok({
-    casos,
+    mostra_config_tecnica: mostraConfigTecnica,
+    casos: casosVisiveis,
     membros: membros.data ?? [],
     roteadores: roteadores.data ?? [],
     pode_revisar: roleAtLeast(authz.org.role, 'admin'),
@@ -105,7 +113,9 @@ export async function GET(req: NextRequest): Promise<Response> {
       sem_reserva: casos.filter((l) => l.modo === 'jev_sob_demanda' && l.origem === 'jev').length,
       reservas: casos.filter((l) => l.origem === 'reserva').length,
       motivos_reserva: Object.fromEntries(['falha_jev','baixa_confianca','sem_intencao','intencao_invalida'].map((m) => [m, casos.filter((l) => l.motivo_reserva === m).length])),
-      custo_total_cents: custosConhecidos.reduce((s, l) => s + Number(l.custo_jev_cents ?? 0) + Number(l.custo_tradicional_cents ?? 0), 0),
+      custo_total_cents: mostraConfigTecnica
+        ? custosConhecidos.reduce((s, l) => s + Number(l.custo_jev_cents ?? 0) + Number(l.custo_tradicional_cents ?? 0), 0)
+        : null,
       custos_incompletos: casos.length - custosConhecidos.length,
       mediana_ms: quantil(tempos, .5), p95_ms: quantil(tempos, .95),
       comparacoes_destino: pares.length,

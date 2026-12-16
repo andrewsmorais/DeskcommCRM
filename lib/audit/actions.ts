@@ -232,6 +232,13 @@ export const AUDIT_ACTIONS = [
   "platform_admin.tenants_listed",
   // Planilha de clientes (nome, e-mail, telefone) baixada das Métricas — dado pessoal.
   "platform_admin.clientes_exportados",
+  // Painel do dono (migration 0590): busca e histórico de cliente, e a porta
+  // só de leitura do assistente do dono. A busca guarda o TIPO do termo, nunca o termo.
+  "platform_admin.pessoa_buscada",
+  "platform_admin.pessoa_consultada",
+  "platform_admin.chave_de_leitura_criada",
+  "platform_admin.chave_de_leitura_revogada",
+  "platform_admin.leitura_pelo_assistente",
   "platform_admin.tenant_viewed",
   "tenant.created_by_platform_admin",
   "platform_admin.tenant_health_viewed",
@@ -1204,6 +1211,19 @@ export const AUDIT_ACTIONS = [
   // pedido de outro link (`lib/auth/email-a-confirmar.ts`).
   "auth.email_confirmado",
   "auth.email_confirmacao_enviada",
+  // O dono do e-mail entrou com o Google numa conta criada pelo checkout: senha,
+  // sessões, tokens de API e fatores de dois passos deixados por quem fez o
+  // checkout caíram (auditoria de 14/12/2026, `reivindicarContaDoCheckout`).
+  "auth.conta_do_checkout_reivindicada",
+  /** Cobrança pelo agente (0589): banco do cliente conectado, ajustado ou desconectado. */
+  "pagamento.conexao_salva",
+  "pagamento.conexao_removida",
+  /** O agente criou um link de pagamento no banco do cliente. */
+  "pagamento.cobranca_criada",
+  /** A cobrança mudou de estado (paga, vencida, estornada) — pelo aviso ou pela conferência. */
+  "pagamento.cobranca_atualizada",
+  /** Rodada do cron conferir-pagamentos que mudou alguma cobrança ou passou conversa adiante. */
+  "pagamento.conferencia_run",
 ] as const;
 
 /** Um código de auditoria. Derivado de `AUDIT_ACTIONS` — não redigite a lista. */

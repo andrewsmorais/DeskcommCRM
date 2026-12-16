@@ -6,16 +6,34 @@
  *   - body = base64url(JSON({invite_id, email, organization_id, role, exp}))
  *   - sig  = base64url(HMAC_SHA256(secret, body))
  *
- * Secret resolution: INVITE_TOKEN_SECRET → INTERNAL_SECRET → "dev-fallback".
- * Production deployments MUST set one of the first two. Verification uses
- * `timingSafeEqual` to avoid timing oracles.
+ * A CHAVE (auditoria de 14/12/2026). Era `INVITE_TOKEN_SECRET` →
+ * `INTERNAL_SECRET` → `"dev-fallback"`. Na prática quase nenhuma instalação
+ * define a primeira, então a chave era o `INTERNAL_SECRET` — o Bearer do
+ * agendador, que o runbook do relógio manda colar fora da instalação — e, sem
+ * ele, um texto fixo que está no código aberto. Com ela qualquer um assinava um
+ * convite para QUALQUER organização, com papel `admin`: o aceite tira
+ * organização e papel do token. Agora é `INVITE_TOKEN_SECRET`, se o operador
+ * definiu uma com tamanho de segredo, ou a chave derivada de
+ * `lib/auth/chave-de-assinatura.ts` (rótulo `convite-de-equipe`). Sem nenhuma
+ * das duas, lança: melhor não emitir convite que emitir um que qualquer um
+ * fabrica. Convites enviados antes da atualização deixam de valer; o botão de
+ * copiar o link na aba Equipe re-assina com a chave nova.
+ *
+ * Verification uses `timingSafeEqual` to avoid timing oracles.
  */
 import { z } from "zod";
 import { interfaceSettingsSchema, type InterfaceSettings } from "@/lib/navigation/interface";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-const SECRET = (): string =>
-  process.env.INVITE_TOKEN_SECRET ?? process.env.INTERNAL_SECRET ?? "dev-fallback";
+import { ROTULOS_DE_ASSINATURA, chaveDeAssinatura } from "@/lib/auth/chave-de-assinatura";
+
+const SECRET = (): string => {
+  const explicita = process.env.INVITE_TOKEN_SECRET?.trim() ?? "";
+  if (explicita.length >= 32) return explicita;
+  const derivada = chaveDeAssinatura(ROTULOS_DE_ASSINATURA.conviteDeEquipe);
+  if (derivada.length < 64) throw new Error("chave de assinatura do convite ausente");
+  return derivada;
+};
 
 export interface InvitePayload {
   interface_settings?: InterfaceSettings;
@@ -45,7 +63,13 @@ export function verifyInviteToken(token: string): InvitePayload | null {
   const [body, sig] = parts;
   if (!body || !sig) return null;
 
-  const expected = b64url(createHmac("sha256", SECRET()).update(body).digest());
+  let segredo: string;
+  try {
+    segredo = SECRET();
+  } catch {
+    return null;
+  }
+  const expected = b64url(createHmac("sha256", segredo).update(body).digest());
   if (sig.length !== expected.length) return null;
 
   try {

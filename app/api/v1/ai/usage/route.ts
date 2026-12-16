@@ -16,6 +16,7 @@ import { type NextRequest } from "next/server";
 import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
+import { MENSAGEM_SO_PLATAFORMA, podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { createClient } from "@/lib/supabase/server";
 import { aggregateUsage, type InvocationRow } from "@/lib/ai/usage/aggregate";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -66,6 +67,10 @@ export async function GET(req: NextRequest): Promise<Response> {
   const authz = await requireRole("manager", { requestId, resource: "ai_usage" });
   if (!authz.ok) return authz.response;
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  // Custo por dia e por modelo é da plataforma (auditoria de 14/12/2026).
+  if (!podeEditarConfigTecnica(authz.user)) {
+    return fail("forbidden", t(MENSAGEM_SO_PLATAFORMA), 403, { requestId });
+  }
   const { org: activeOrg } = authz;
 
   const parsed = querySchema.safeParse(

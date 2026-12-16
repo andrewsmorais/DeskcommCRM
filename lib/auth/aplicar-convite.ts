@@ -63,13 +63,26 @@ export async function aplicarConvite(params: {
       { userId, email: payload.email },
       async () => {
         // Convite REVOGADO na tela de Equipe. Sem linha, segue — ver o cabeçalho.
+        // A linha é procurada só pelo id — e, se existe, tem de dizer o MESMO que o
+        // token: organização, papel e e-mail (auditoria de 14/12/2026). Antes a
+        // busca filtrava pela organização do próprio token, e um token assinado com
+        // o id de um convite de OUTRA organização simplesmente "não achava linha" e
+        // seguia como convite antigo.
         const { data: linhaDoConvite } = await admin
           .from("team_invites")
-          .select("revoked_at")
+          .select("revoked_at, organization_id, role, email")
           .eq("id", payload.invite_id)
-          .eq("organization_id", payload.organization_id)
           .maybeSingle();
-        if (linhaDoConvite?.revoked_at) return { ok: false, motivo: "invalid_or_expired" };
+        if (linhaDoConvite) {
+          const confere =
+            linhaDoConvite.organization_id === payload.organization_id &&
+            linhaDoConvite.role === payload.role &&
+            String(linhaDoConvite.email).trim().toLowerCase() ===
+              payload.email.trim().toLowerCase();
+          if (!confere || linhaDoConvite.revoked_at) {
+            return { ok: false, motivo: "invalid_or_expired" };
+          }
+        }
 
         // Org, papel e convidador vêm EXCLUSIVAMENTE do token assinado; o usuário,
         // de quem chamou. Nada aqui vem de body de requisição.

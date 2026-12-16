@@ -80,7 +80,7 @@ function admin(linha: Record<string, unknown>) {
 async function patch(corpo: Record<string, unknown>, linha: Record<string, unknown>) {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: { id: "11111111-1111-4111-8111-111111111111" },
+    user: { id: "11111111-1111-4111-8111-111111111111", is_platform_admin: true },
     org: { orgId: ORG, name: "Org", role: "admin" as const },
   } as never);
   vi.mocked(createAdminClient).mockReturnValue(admin(linha) as never);

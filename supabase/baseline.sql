@@ -50281,6 +50281,451 @@ comment on function public.fn_janela_de_campanhas(uuid[], integer) is
 revoke execute on function public.fn_janela_de_campanhas(uuid[], integer) from public, anon, authenticated;
 grant execute on function public.fn_janela_de_campanhas(uuid[], integer) to service_role;
 
+-- ---- encerrar os acessos de um usuário (migration 0586) ----
+-- Ver o cabeçalho da migration 0586: sessões, tokens de API, fatores de dois
+-- passos e convites pendentes da conta criada pelo checkout caem quando o dono
+-- do e-mail a reivindica.
+create or replace function public.fn_encerrar_acessos_do_usuario(
+  p_user_id uuid,
+  p_manter_sessao uuid default null
+)
+  returns jsonb
+  language plpgsql
+  volatile
+  security definer
+  set search_path to ''
+as $$
+declare
+  v_sessoes integer := 0;
+  v_tokens  integer := 0;
+  v_fatores integer := 0;
+  v_convites integer := 0;
+begin
+  if p_user_id is null then
+    return jsonb_build_object('sessoes', 0, 'tokens', 0, 'fatores', 0, 'convites', 0);
+  end if;
+
+  delete from auth.sessions
+   where user_id = p_user_id
+     and (p_manter_sessao is null or id <> p_manter_sessao);
+  get diagnostics v_sessoes = row_count;
+
+  update public.api_tokens
+     set revoked_at = now()
+   where created_by = p_user_id
+     and revoked_at is null;
+  get diagnostics v_tokens = row_count;
+
+  delete from auth.mfa_factors where user_id = p_user_id;
+  get diagnostics v_fatores = row_count;
+
+  update public.team_invites
+     set revoked_at = now()
+   where invited_by = p_user_id
+     and accepted_at is null
+     and revoked_at is null;
+  get diagnostics v_convites = row_count;
+
+  return jsonb_build_object(
+    'sessoes', v_sessoes, 'tokens', v_tokens, 'fatores', v_fatores, 'convites', v_convites
+  );
+end
+$$;
+
+revoke execute on function public.fn_encerrar_acessos_do_usuario(uuid, uuid) from public, anon, authenticated;
+grant  execute on function public.fn_encerrar_acessos_do_usuario(uuid, uuid) to service_role;
+
+notify pgrst, 'reload schema';
+
+-- ---- sessão apagada não lê mais o banco (migration 0587) ----
+-- Ver o cabeçalho da migration 0587: fn_user_org_ids/fn_user_role_in_org não
+-- devolvem nada para JWT cuja sessão foi apagada em auth.sessions.
+-- plpgsql, não sql: numa função sql o planejador pode montar a subconsulta
+-- (e o cast para uuid) antes de o `case` descartar um `session_id` inválido.
+create or replace function public.fn_sessao_do_jwt_viva()
+  returns boolean
+  language plpgsql
+  stable
+  security definer
+  set search_path to ''
+as $$
+declare
+  v_sessao text := coalesce(auth.jwt() ->> 'session_id', '');
+begin
+  if v_sessao = '' then
+    return true;
+  end if;
+  if v_sessao !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    return false;
+  end if;
+  return exists (select 1 from auth.sessions s where s.id = v_sessao::uuid);
+end
+$$;
+
+revoke execute on function public.fn_sessao_do_jwt_viva() from public, anon, authenticated;
+grant  execute on function public.fn_sessao_do_jwt_viva() to service_role;
+
+create or replace function public.fn_user_org_ids()
+returns setof uuid language sql stable security definer set search_path = public as $f$
+ select organization_id from public.user_organizations
+  where user_id=auth.uid() and revoked_at is null and public.fn_sessao_do_jwt_viva()
+ union select (s->>'organization_id')::uuid from (select public.fn_support_context() s) c
+  where s->>'status'='active' and public.fn_sessao_do_jwt_viva();
+$f$;
+
+create or replace function public.fn_user_role_in_org(p_org uuid)
+returns text language sql stable security definer set search_path = public as $f$
+ select case when not public.fn_sessao_do_jwt_viva() then null
+ when s->>'status'='active' and (s->>'organization_id')::uuid=p_org
+ then case when s->>'access_mode'='full' then 'admin' else 'viewer' end
+ else (select role from public.user_organizations where user_id=auth.uid() and organization_id=p_org and revoked_at is null limit 1) end
+ from (select public.fn_support_context() s) c;
+$f$;
+
+revoke execute on function public.fn_user_org_ids() from public, anon;
+revoke execute on function public.fn_user_role_in_org(uuid) from public, anon;
+grant execute on function public.fn_user_org_ids() to authenticated, service_role;
+grant execute on function public.fn_user_role_in_org(uuid) to authenticated, service_role;
+
+-- O mesmo para o super-admin: `fn_is_platform_admin()` abre um ramo `or` em
+-- várias policies (inclusive tokens de API e chamadas de IA). Achado do revisor
+-- da 2ª rodada: o JWT de uma sessão de super-admin apagada seguia nesse ramo.
+create or replace function public.fn_is_platform_admin()
+returns boolean language sql stable security definer set search_path = public as $f$
+  select public.fn_sessao_do_jwt_viva() and exists (
+    select 1 from public.platform_admins
+    where user_id = auth.uid() and revoked_at is null
+  );
+$f$;
+
+revoke execute on function public.fn_is_platform_admin() from public, anon;
+grant execute on function public.fn_is_platform_admin() to authenticated, service_role;
+
+notify pgrst, 'reload schema';
+
+-- ---- painel do dono: busca de pessoa, histórico e porta só de leitura (migration 0590) ----
+
+-- ---- 1 · a situação de uma assinatura ----
+create or replace function public.fn_admin_situacao(
+  p_tem_assinatura boolean,
+  p_status text,
+  p_fim timestamptz,
+  p_reembolsado boolean
+)
+returns text
+language sql stable set search_path = ''
+as $$
+  select case
+    when p_reembolsado then 'reembolsado'
+    when not p_tem_assinatura then 'sem_assinatura'
+    when p_status = 'trialing' and p_fim > now() then 'teste'
+    when p_status = 'trialing' then 'teste_vencido'
+    when p_status = 'active' and p_fim > now() then 'pagando'
+    when p_status in ('active', 'past_due') then 'atrasado'
+    when p_status = 'pending' then 'pendente'
+    when p_status = 'suspended' then 'suspenso'
+    when p_status = 'canceled' then 'cancelado'
+    else 'pendente'
+  end;
+$$;
+
+revoke execute on function public.fn_admin_situacao(boolean, text, timestamptz, boolean) from public, anon, authenticated;
+grant execute on function public.fn_admin_situacao(boolean, text, timestamptz, boolean) to service_role;
+
+-- ---- 2a · busca de pessoa ----
+-- Termo com menos de 3 caracteres não busca nada (devolve lista vazia): evita
+-- que uma letra solta liste a base inteira. Os curingas do LIKE (% e _) que
+-- vierem no termo são escapados — o termo é texto, nunca padrão.
+create or replace function public.fn_admin_buscar_pessoa(p_termo text, p_limite integer default 20)
+returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  with pad as (
+    select '%' || replace(replace(replace(lower(btrim(p_termo)), '\', '\\'), '%', '\%'), '_', '\_') || '%' as como,
+           regexp_replace(coalesce(p_termo, ''), '\D', '', 'g') as digitos
+     where length(btrim(coalesce(p_termo, ''))) >= 3
+  ),
+  membros as (
+    select uo.organization_id, uo.role, uo.created_at,
+           lower(u.email) as email,
+           coalesce(u.raw_user_meta_data ->> 'full_name', u.raw_user_meta_data ->> 'name') as nome,
+           nullif(regexp_replace(coalesce(u.raw_user_meta_data ->> 'phone', ''), '\D', '', 'g'), '') as telefone
+      from public.user_organizations uo
+      join auth.users u on u.id = uo.user_id
+     where uo.revoked_at is null
+  ),
+  achados as (
+    select o.id as organization_id, 'empresa'::text as onde
+      from public.organizations o, pad
+     where lower(o.display_name) like pad.como escape '\'
+        or lower(o.legal_name) like pad.como escape '\'
+    union
+    select o.id, 'documento'
+      from public.organizations o, pad
+     where length(pad.digitos) >= 5
+       and regexp_replace(coalesce(o.cnpj, ''), '\D', '', 'g') like '%' || pad.digitos || '%'
+    union
+    select m.organization_id, case when m.email like pad.como escape '\' then 'email'
+                                   when lower(coalesce(m.nome, '')) like pad.como escape '\' then 'nome'
+                                   else 'telefone' end
+      from membros m, pad
+     where m.email like pad.como escape '\'
+        or lower(coalesce(m.nome, '')) like pad.como escape '\'
+        or (length(pad.digitos) >= 8 and coalesce(m.telefone, '') like '%' || pad.digitos || '%')
+    union
+    select c.organization_id, 'pagador_asaas'
+      from public.asaas_customers c, pad
+     where lower(coalesce(c.name, '')) like pad.como escape '\'
+        or lower(coalesce(c.email, '')) like pad.como escape '\'
+  ),
+  dono as (
+    select distinct on (m.organization_id) m.organization_id, m.nome, m.email, m.telefone
+      from membros m
+     where m.role = 'admin'
+     order by m.organization_id, m.created_at
+  ),
+  reembolso as (
+    select distinct e.organization_id
+      from public.event_log e
+     where e.event_type = 'reembolso.confirmado'
+       and e.organization_id in (select organization_id from achados)
+  ),
+  linhas as (
+    select o.id as organization_id,
+           o.display_name as empresa,
+           o.legal_name as razao_social,
+           o.cnpj as documento,
+           o.created_at as entrou_em,
+           coalesce(pl.slug, s.plan_type, 'sem_plano') as plano,
+           public.fn_admin_situacao(s.id is not null, s.status, s.current_period_end, r.organization_id is not null) as situacao,
+           d.nome, d.email, d.telefone,
+           (select array_agg(distinct a2.onde order by a2.onde) from achados a2 where a2.organization_id = o.id) as onde
+      from public.organizations o
+      left join public.subscriptions s on s.organization_id = o.id
+      left join public.plans pl on pl.id = s.plan_id
+      left join reembolso r on r.organization_id = o.id
+      left join dono d on d.organization_id = o.id
+     where o.id in (select organization_id from achados)
+  )
+  select jsonb_build_object(
+    'total', (select count(*) from linhas),
+    'resultados', coalesce((
+      select jsonb_agg(to_jsonb(l) order by l.entrou_em desc)
+        from (select * from linhas order by entrou_em desc
+               limit least(greatest(coalesce(p_limite, 20), 1), 100)) l), '[]'::jsonb)
+  );
+$$;
+
+revoke execute on function public.fn_admin_buscar_pessoa(text, integer) from public, anon, authenticated;
+grant execute on function public.fn_admin_buscar_pessoa(text, integer) to service_role;
+
+-- ---- 2b · o histórico de uma empresa ----
+-- Não leva texto de conversa nem de mensagem: só contagens. O dono decidiu
+-- (15/12/2026) que o conteúdo das conversas dos clientes fica fora.
+create or replace function public.fn_admin_historico_da_empresa(p_org uuid)
+returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  with o as (
+    select * from public.organizations where id = p_org
+  ),
+  s as (
+    select s.*, pl.slug as plano_slug, pl.name as plano_nome
+      from public.subscriptions s
+      left join public.plans pl on pl.id = s.plan_id
+     where s.organization_id = p_org
+     limit 1
+  ),
+  reemb as (
+    select max(created_at) as em from public.event_log
+     where organization_id = p_org and event_type = 'reembolso.confirmado'
+  )
+  select case when not exists (select 1 from o) then null else jsonb_build_object(
+    'empresa', (select jsonb_build_object(
+        'organization_id', o.id,
+        'empresa', o.display_name,
+        'razao_social', o.legal_name,
+        'documento', o.cnpj,
+        'status', o.status,
+        'entrou_em', o.created_at,
+        'configurou_em', o.onboarded_at,
+        'suspensa_em', o.suspended_at,
+        'empresa_de_teste', coalesce((o.settings ->> 'excluir_das_metricas')::boolean, false))
+      from o),
+    'assinatura', (select jsonb_build_object(
+        'situacao', public.fn_admin_situacao(true, s.status, s.current_period_end, (select em from reemb) is not null),
+        'status', s.status,
+        'plano', coalesce(s.plano_slug, s.plan_type, 'sem_plano'),
+        'plano_nome', s.plano_nome,
+        'ciclo', s.billing_cycle,
+        'atendentes', s.seats,
+        'valor_contratado_cents', s.contracted_amount_cents,
+        'periodo_inicio', s.current_period_start,
+        'periodo_fim', s.current_period_end,
+        'assinou_em', s.created_at,
+        'cancelou_em', s.canceled_at,
+        'reembolsado_em', (select em from reemb),
+        'troca_para', s.troca_plano,
+        'troca_tipo', s.troca_tipo,
+        'troca_efetiva_em', s.troca_efetiva_em,
+        'asaas_assinatura', s.asaas_subscription_id)
+      from s),
+    'situacao_sem_assinatura', case when exists (select 1 from s) then null
+      else public.fn_admin_situacao(false, null, null, (select em from reemb) is not null) end,
+    'pessoas', coalesce((
+      select jsonb_agg(jsonb_build_object(
+          'nome', coalesce(u.raw_user_meta_data ->> 'full_name', u.raw_user_meta_data ->> 'name'),
+          'email', u.email,
+          'telefone', nullif(regexp_replace(coalesce(u.raw_user_meta_data ->> 'phone', ''), '\D', '', 'g'), ''),
+          'papel', uo.role,
+          'entrou_em', uo.created_at,
+          -- via to_jsonb: o Auth de teste (e versões antigas) pode não ter a coluna
+          'ultimo_acesso', to_jsonb(u) ->> 'last_sign_in_at',
+          'removido_em', uo.revoked_at)
+        order by uo.created_at)
+        from (select * from public.user_organizations where organization_id = p_org
+               order by created_at limit 50) uo
+        join auth.users u on u.id = uo.user_id), '[]'::jsonb),
+    'linha_do_tempo', coalesce((
+      select jsonb_agg(jsonb_build_object('quando', t.quando, 'tipo', t.tipo, 'origem', t.origem)
+                       order by t.quando desc)
+        from (
+          select * from (
+            select e.created_at as quando, e.event_type as tipo, 'evento'::text as origem
+              from public.event_log e
+             where e.organization_id = p_org
+               and (e.event_type like 'assinatura.%' or e.event_type like 'reembolso.%'
+                    or e.event_type like 'plano.%' or e.event_type like 'pagamento.%')
+            union all
+            select a.created_at, a.action, 'auditoria'
+              from public.api_audit_log a
+             where a.organization_id = p_org and a.action like 'billing.%'
+          ) u
+          order by u.quando desc
+          limit 100) t), '[]'::jsonb),
+    'uso', jsonb_build_object(
+      'contatos', (select count(*) from public.contacts where organization_id = p_org),
+      'agentes_de_ia', (select count(*) from public.ai_agents where organization_id = p_org),
+      'numeros_de_whatsapp', (select count(*) from public.channel_sessions where organization_id = p_org),
+      'conversas_ultimos_30_dias', (select count(*) from public.conversations
+                                     where organization_id = p_org and created_at > now() - interval '30 days'),
+      'ia_por_mes', coalesce((
+        select jsonb_agg(jsonb_build_object('mes', mes, 'usd_cents', usd) order by mes)
+          from (select to_char(date_trunc('month', l.created_at), 'YYYY-MM') as mes,
+                       coalesce(sum(l.cost_cents), 0)::bigint as usd
+                  from public.llm_calls l
+                 where l.organization_id = p_org
+                   and l.created_at >= date_trunc('month', now()) - interval '5 months'
+                 group by 1) m), '[]'::jsonb)),
+    'clientes_no_asaas', coalesce((
+      select jsonb_agg(distinct x) from (
+        select asaas_customer_id as x from public.asaas_customers where organization_id = p_org
+        union
+        select asaas_customer_id from s where asaas_customer_id is not null) c), '[]'::jsonb)
+  ) end;
+$$;
+
+revoke execute on function public.fn_admin_historico_da_empresa(uuid) from public, anon, authenticated;
+grant execute on function public.fn_admin_historico_da_empresa(uuid) to service_role;
+
+-- ---- 3 · a chave da porta de leitura ----
+create table if not exists public.platform_read_tokens (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 1 and 80),
+  token_hash text not null unique check (token_hash ~ '^[0-9a-f]{64}$'),
+  token_prefix text not null check (char_length(token_prefix) between 4 and 20),
+  created_by uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  last_used_at timestamptz,
+  revoked_at timestamptz,
+  revoked_by uuid references auth.users(id) on delete set null
+);
+
+comment on table public.platform_read_tokens is
+  'Chave da porta SÓ DE LEITURA do painel do dono (assistente do dono, 0590). Guarda só o hash SHA-256. Da instalação, não de organização: só o servidor lê.';
+
+alter table public.platform_read_tokens enable row level security;
+revoke all on table public.platform_read_tokens from anon, authenticated;
+
+
+-- ---- sessão apagada nas três funções que sobravam da 0587 (migration 0591) ----
+-- Ver o cabeçalho da migration. Antes da VARREDURA anon: recria funções.
+create or replace function public.fn_member_role_in_org(p_user uuid, p_org uuid)
+returns text
+language sql stable security definer
+set search_path = public
+as $$
+  select uo.role
+    from public.user_organizations uo
+   where uo.user_id = p_user
+     and uo.organization_id = p_org
+     and uo.revoked_at is null
+     and public.fn_sessao_do_jwt_viva()
+     and (
+       auth.uid() is null
+       or exists (
+         select 1 from public.user_organizations me
+          where me.user_id = auth.uid()
+            and me.organization_id = p_org
+            and me.revoked_at is null
+       )
+     )
+   limit 1;
+$$;
+
+revoke all on function public.fn_member_role_in_org(uuid, uuid) from public;
+revoke execute on function public.fn_member_role_in_org(uuid, uuid) from anon;
+grant execute on function public.fn_member_role_in_org(uuid, uuid) to authenticated, service_role;
+
+create or replace function public.fn_minha_org_alcanca_plano(p_org uuid, p_minimo text)
+returns boolean language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.fn_sessao_do_jwt_viva() then
+    return false;
+  end if;
+  if not exists (
+    select 1 from public.user_organizations m
+     where m.organization_id = p_org and m.user_id = auth.uid() and m.revoked_at is null
+  ) then
+    return false;
+  end if;
+  return public.fn_plano_alcanca(p_org, p_minimo);
+end;
+$$;
+
+revoke execute on function public.fn_minha_org_alcanca_plano(uuid, text) from public, anon;
+grant execute on function public.fn_minha_org_alcanca_plano(uuid, text) to authenticated, service_role;
+
+create or replace function public.fn_eu_oculto_telefone(p_org uuid default null)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $f$
+  select case when not public.fn_sessao_do_jwt_viva() then true else (
+    select coalesce(bool_or(uo.ocultar_telefone), false)
+      from public.user_organizations uo
+     where uo.user_id = auth.uid()
+       and uo.revoked_at is null
+       and (
+         p_org is null
+         or uo.organization_id = p_org
+         -- (migration 0519) p_org que não é uma organização MINHA não filtra
+         -- nada: um cookie trocado no navegador não desliga a máscara.
+         or not exists (
+           select 1 from public.user_organizations m
+            where m.user_id = auth.uid()
+              and m.revoked_at is null
+              and m.organization_id = p_org
+         )
+       )
+  ) end;
+$f$;
+
+revoke execute on function public.fn_eu_oculto_telefone(uuid) from public, anon;
+grant execute on function public.fn_eu_oculto_telefone(uuid) to authenticated, service_role;
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ DE PROPÓSITO, NENHUMA FUNÇÃO É CRIADA DEPOIS DESTE BLOCO. Apêndice que cria
@@ -53739,3 +54184,163 @@ comment on table public.cartoes_que_usaram_teste is
 alter table public.cartoes_que_usaram_teste enable row level security;
 revoke all on public.cartoes_que_usaram_teste from public, anon, authenticated;
 grant select, insert, delete on public.cartoes_que_usaram_teste to service_role;
+
+-- ---- telemetria e chaves de IA: só a plataforma lê (migration 0588) ----
+-- Ver o cabeçalho da migration 0588. Fica no FIM do arquivo de propósito:
+-- blocos anteriores (o endurecimento de 04/11 para `llm_calls`, a 0499 para
+-- `ai_purpose_bindings`, o Jev) recriam políticas de organização nestas tabelas
+-- a cada `update.sh`; quem vale é o último.
+do $$
+declare
+  t text;
+  p record;
+  c text;
+begin
+  foreach t in array array[
+    'llm_calls', 'ai_agent_runs', 'ai_invocations', 'ai_budgets', 'ai_purpose_bindings',
+    'jev_observacoes', 'jev_router_decisions', 'ai_provider_credentials'
+  ] loop
+    if to_regclass('public.' || t) is null then continue; end if;
+    -- Toda política PERMISSIVA sai — inclusive as `_write` FOR ALL de admin da
+    -- organização, que também davam LEITURA. As RESTRITIVAS (travas de suporte)
+    -- ficam. No lugar, uma por comando, todas só da plataforma (a tela de
+    -- Provedores grava `ai_purpose_bindings` com o login do dono). Por comando,
+    -- e não FOR ALL: `rbac-config-ia-canais` reprova FOR ALL sem papel.
+    for p in select policyname from pg_policies
+              where schemaname = 'public' and tablename = t
+                and permissive = 'PERMISSIVE' loop
+      execute format('drop policy if exists %I on public.%I', p.policyname, t);
+    end loop;
+    foreach c in array array['select', 'insert', 'update', 'delete'] loop
+      execute format('drop policy if exists %I on public.%I', t || '_plataforma_' || c, t);
+      if c = 'insert' then
+        execute format(
+          'create policy %I on public.%I for insert to authenticated with check (public.fn_is_platform_admin())',
+          t || '_plataforma_' || c, t);
+      elsif c = 'update' then
+        execute format(
+          'create policy %I on public.%I for update to authenticated '
+          'using (public.fn_is_platform_admin()) with check (public.fn_is_platform_admin())',
+          t || '_plataforma_' || c, t);
+      else
+        execute format(
+          'create policy %I on public.%I for %s to authenticated using (public.fn_is_platform_admin())',
+          t || '_plataforma_' || c, t, c);
+      end if;
+    end loop;
+  end loop;
+end $$;
+
+revoke insert, update, delete, truncate on public.ai_agent_runs from anon, authenticated;
+revoke insert, update, delete, truncate on public.ai_invocations from anon, authenticated;
+
+-- `ai_agent_runs` e `ai_invocations` viraram tabelas só do servidor (sem escrita
+-- pelo login): as travas de suporte de escrita delas ficam sem objeto e saem,
+-- como em toda tabela desse escopo.
+do $f$ begin perform public.fn_aplicar_travas_de_suporte(); end $f$;
+
+notify pgrst, 'reload schema';
+
+-- ---- cobrança pelo agente: payment_connections e payment_charges (migration 0589) ----
+-- Tabelas só de servidor (RLS sem policy, grants revogados), como ad_insights_connections (0214).
+
+create table if not exists public.payment_connections (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null references public.organizations(id) on delete cascade,
+  provider text not null,
+  environment text not null default 'production',
+  api_key_encrypted bytea not null,
+  api_key_last4 text,
+  webhook_path_token text not null default encode(extensions.gen_random_bytes(24), 'hex'),
+  webhook_auth_encrypted bytea,
+  provider_webhook_id text,
+  status text not null default 'active',
+  status_reason text,
+  max_amount_cents bigint,
+  recovery_agent_id uuid references public.ai_agents(id) on delete set null,
+  recovery_after_minutes integer not null default 300,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  updated_by uuid,
+  constraint payment_connections_provider_conhecido check (provider in ('asaas')),
+  constraint payment_connections_environment_conhecido check (environment in ('sandbox', 'production')),
+  constraint payment_connections_status_conhecido check (status in ('active', 'error')),
+  constraint payment_connections_teto_positivo check (max_amount_cents is null or max_amount_cents > 0),
+  constraint payment_connections_espera_valida check (recovery_after_minutes between 30 and 10080)
+);
+
+comment on table public.payment_connections is
+  'Banco do cliente conectado para o agente cobrar (Asaas primeiro). Server-side only: RLS ligada sem policies e grants revogados de anon/authenticated. A chave nunca volta ao browser.';
+
+delete from public.payment_connections a
+  using public.payment_connections b
+ where a.organization_id = b.organization_id
+   and a.provider = b.provider
+   and a.updated_at < b.updated_at;
+
+create unique index if not exists payment_connections_org_provider_uk
+  on public.payment_connections (organization_id, provider);
+create unique index if not exists payment_connections_path_token_uk
+  on public.payment_connections (webhook_path_token);
+
+create table if not exists public.payment_charges (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null references public.organizations(id) on delete cascade,
+  connection_id uuid references public.payment_connections(id) on delete set null,
+  provider text not null,
+  provider_checkout_id text,
+  provider_payment_id text,
+  link text,
+  amount_cents bigint not null,
+  currency text not null default 'BRL',
+  description text not null,
+  contact_id uuid references public.contacts(id) on delete set null,
+  lead_id uuid references public.crm_leads(id) on delete set null,
+  conversation_id uuid references public.conversations(id) on delete set null,
+  agent_id uuid references public.ai_agents(id) on delete set null,
+  status text not null default 'pending',
+  paid_at timestamptz,
+  expires_at timestamptz,
+  last_checked_at timestamptz,
+  recovery_started_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint payment_charges_provider_conhecido check (provider in ('asaas')),
+  constraint payment_charges_status_conhecido
+    check (status in ('pending', 'paid', 'expired', 'canceled', 'refunded')),
+  constraint payment_charges_valor_positivo check (amount_cents > 0),
+  constraint payment_charges_moeda_iso check (currency ~ '^[A-Z]{3}$'),
+  constraint payment_charges_paga_tem_data check (status <> 'paid' or paid_at is not null)
+);
+
+comment on table public.payment_charges is
+  'Cobranças criadas pelo agente de IA no banco do cliente. Server-side only, como payment_connections.';
+
+create unique index if not exists payment_charges_checkout_uk
+  on public.payment_charges (organization_id, provider, provider_checkout_id)
+  where provider_checkout_id is not null;
+create index if not exists payment_charges_pendentes_idx
+  on public.payment_charges (created_at)
+  where status = 'pending';
+create index if not exists payment_charges_org_recentes_idx
+  on public.payment_charges (organization_id, created_at desc);
+create index if not exists payment_charges_contato_idx
+  on public.payment_charges (organization_id, contact_id);
+
+alter table public.payment_connections enable row level security;
+alter table public.payment_charges enable row level security;
+revoke all on public.payment_connections from anon, authenticated;
+revoke all on public.payment_charges from anon, authenticated;
+grant select, insert, update, delete on public.payment_connections to service_role;
+grant select, insert, update, delete on public.payment_charges to service_role;
+
+drop trigger if exists trg_payment_connections_updated_at on public.payment_connections;
+create trigger trg_payment_connections_updated_at
+  before update on public.payment_connections
+  for each row execute function public.fn_set_updated_at();
+drop trigger if exists trg_payment_charges_updated_at on public.payment_charges;
+create trigger trg_payment_charges_updated_at
+  before update on public.payment_charges
+  for each row execute function public.fn_set_updated_at();
+
+notify pgrst, 'reload schema';

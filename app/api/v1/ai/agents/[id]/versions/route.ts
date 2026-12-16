@@ -17,7 +17,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { mensagemDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
-import { CAMPOS_TECNICOS, podeEditarConfigTecnica, travarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
+import { CAMPOS_TECNICOS, ocultarConfigTecnica, podeEditarConfigTecnica, preencherConfigTecnica, travarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { lerAmbiente } from "@/lib/instalacao/ambiente";
 import { traduzir } from "@/lib/i18n/dicionario";
 
@@ -63,7 +63,11 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .order("version_number", { ascending: false });
 
   if (error) return fail("internal_error", "Erro ao listar versions.", 500, { requestId });
-  return ok(data ?? [], { requestId });
+  const pode = podeEditarConfigTecnica(authz.user);
+  return ok(
+    (data ?? []).map((linha) => ocultarConfigTecnica(linha as Record<string, unknown>, pode)),
+    { requestId },
+  );
 }
 
 export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
@@ -86,13 +90,6 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
   }
 
-  const parsed = versionCreateSchema.safeParse(raw);
-  if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
-      requestId,
-      details: parsed.error.flatten(),
-    });
-  }
   const agentCheck = await assertAgentInOrg(id, activeOrg.orgId);
   if (!agentCheck.ok) {
     return fail("not_found", t("Agente não encontrado."), 404, { requestId });
@@ -102,6 +99,8 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   // Cliente não escolhe provedor, modelo, chave nem freios: a versão nova herda
   // os da última versão do agente, ou o padrão da plataforma (config-tecnica.ts).
+  // Preenchidos ANTES da validação: o cliente não os vê, então não os manda
+  // (auditoria de 14/12/2026).
   const podeConfigTecnica = podeEditarConfigTecnica(authUser);
   let baseTecnica: Record<string, unknown> | null = null;
   if (!podeConfigTecnica) {
@@ -114,6 +113,15 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       .limit(1)
       .maybeSingle();
     baseTecnica = (ultima as Record<string, unknown> | null) ?? null;
+  }
+  const parsed = versionCreateSchema.safeParse(
+    preencherConfigTecnica(raw, { pode: podeConfigTecnica, base: baseTecnica }),
+  );
+  if (!parsed.success) {
+    return fail("validation_failed", t("Campos inválidos."), 422, {
+      requestId,
+      details: parsed.error.flatten(),
+    });
   }
   const v = travarConfigTecnica(parsed.data, { pode: podeConfigTecnica, modo: "insert", base: baseTecnica });
 
@@ -208,7 +216,10 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
         requestId,
         metadata: { agent_id: id, version_number: nextNumber },
       });
-      return ok(data, { status: 201, requestId });
+      return ok(ocultarConfigTecnica(data as Record<string, unknown>, podeConfigTecnica), {
+        status: 201,
+        requestId,
+      });
     }
     if (error?.code !== "23505") {
       return fail("internal_error", "Erro ao criar version.", 500, { requestId });

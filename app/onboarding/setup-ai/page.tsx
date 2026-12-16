@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
+import { podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { lerRetratoDaInstalacao } from "@/lib/instalacao/retrato";
 import { SetupAiForm } from "./_form";
 import { InteligenciaDele } from "./_inteligencia";
@@ -33,7 +35,11 @@ export default async function SetupAiPage() {
   const idioma = user.idioma;
 
   const supabase = await createClient();
-  const retrato = await lerRetratoDaInstalacao({ supabase, orgId: activeOrg.orgId });
+  const retrato = await lerRetratoDaInstalacao({
+    supabase,
+    orgId: activeOrg.orgId,
+    credenciais: createAdminClient(),
+  });
 
   const porNome = new Map(TOOL_CATALOG.map((c) => [c.name, c]));
   const capacidades = capacidadesPadraoDoOnboarding()
@@ -56,14 +62,18 @@ export default async function SetupAiPage() {
         pessoa preencher abaixo produz um funcionário que responde. E é aqui que
         a chave passa a importar — um clique antes de ele ser criado com ela.
       */}
-      <InteligenciaDele
-        inicial={{
-          origem: retrato.inteligencia.origemDaChave,
-          provedor: retrato.inteligencia.provedor,
-          rotulo: retrato.inteligencia.rotulo,
-          final: retrato.inteligencia.chaveDaOrg?.final ?? null,
-        }}
-      />
+      {/* Chave e provedor de IA são da plataforma (auditoria de 14/12/2026): a
+          empresa cliente não vê nem cadastra chave — usa a da instalação. */}
+      {podeEditarConfigTecnica(user) ? (
+        <InteligenciaDele
+          inicial={{
+            origem: retrato.inteligencia.origemDaChave,
+            provedor: retrato.inteligencia.provedor,
+            rotulo: retrato.inteligencia.rotulo,
+            final: retrato.inteligencia.chaveDaOrg?.final ?? null,
+          }}
+        />
+      ) : null}
 
       <SetupAiForm capacidades={capacidades} conferencias={conferencias} />
     </div>

@@ -13,6 +13,7 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
+import { podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { PROVEDOR_DO_JEV } from "@/lib/ai/decisao/credencial";
 import {
   JEV_FALHOU_AO_LADO,
@@ -23,7 +24,7 @@ import {
 import { rotuloDoProvedor } from "@/lib/ai/pontos/provedores";
 import { PONTO_POR_ID } from "@/lib/ai/pontos/registro";
 import { EXPLICACAO_DA_ORIGEM, type OrigemDaEscolha } from "@/lib/ai/pontos/resolver";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -105,7 +106,9 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
   const { purpose, status, provider, limit: limite } = filtros.data;
 
-  const db = await createClient();
+  // Telemetria de IA: só a plataforma lê pela RLS (migration 0588). O servidor
+  // lê com a service role e o filtro de organização, e tira o técnico abaixo.
+  const db = createAdminClient();
   let q = db
     .from("llm_calls")
     .select(
@@ -177,8 +180,26 @@ export async function GET(req: NextRequest): Promise<Response> {
   const porCodigo = new Map<string, number>();
   for (const e of erros) porCodigo.set(e.error_code ?? "?", (porCodigo.get(e.error_code ?? "?") ?? 0) + 1);
 
+  // Provedor, modelo, tokens, custo e a mensagem crua do provedor são da
+  // plataforma (auditoria de 14/12/2026). O cliente segue vendo o que
+  // aconteceu e o que fazer — a parte que a tela existe para responder.
+  const pode = podeEditarConfigTecnica(authz.user);
+  const visiveis = pode
+    ? execucoes
+    : execucoes.map((e) => ({
+        ...e,
+        provider: null,
+        provedorRotulo: null,
+        model: null,
+        input_tokens: null,
+        output_tokens: null,
+        cost_cents: null,
+        error_message: null,
+        http_status: null,
+      }));
+
   return ok({
-    execucoes,
+    execucoes: visiveis,
     resumo: {
       total: execucoes.length,
       erros: erros.length,

@@ -25,6 +25,8 @@ import {
   PuzzlePiece,
   Stack,
   Question,
+  MagnifyingGlass,
+  Robot,
 } from "@/lib/ui/icons";
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
@@ -45,7 +47,12 @@ const NAV_ITEMS: NavItem[] = [
   // pagamentos do Asaas ficam logo acima do Inbox, como pedido. O Dashboard de
   // cima é de OPERAÇÃO (alertas, fila); estes dois são de NEGÓCIO.
   { href: "/admin/metricas", label: "Métricas", icon: ChartLineUp },
+  // Achar um cliente por nome, e-mail, telefone ou CPF/CNPJ e ver o histórico
+  // dele (pedido do dono, 15/12/2026) — junto das outras telas de NEGÓCIO.
+  { href: "/admin/pessoas", label: "Buscar pessoa", icon: MagnifyingGlass },
   { href: "/admin/asaas", label: "Asaas", icon: CreditCard },
+  // A chave da porta só de leitura do assistente do dono (Telegram).
+  { href: "/admin/assistente", label: "Assistente do dono", icon: Robot },
   // O que os clientes perguntam ao chat do botão Ajuda — o laço de volta dele.
   { href: "/admin/ajuda", label: "Perguntas da ajuda", icon: Question },
   { href: "/admin/inbox", label: "Inbox", icon: ChatsCircle },

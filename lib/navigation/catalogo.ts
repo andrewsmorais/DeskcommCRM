@@ -1091,6 +1091,18 @@ export const NAV_CATALOG = [
     minRole: "admin",
   },
   {
+    // Cobrança pelo agente (0589): o banco da empresa conectado para o agente de
+    // IA gerar o link de pagamento e saber quando o cliente pagou. `admin`, como
+    // Meta Ads: é a conta bancária do negócio.
+    href: "/app/settings/pagamentos",
+    label: "Pagamentos",
+    description: "Conectar o banco para o agente gerar link de pagamento e saber quem pagou.",
+    icon: "Receipt",
+    group: "organizacao",
+    section: "Sua empresa",
+    minRole: "admin",
+  },
+  {
     // Vizinha de Conversões, e SEPARADA dela de propósito. As duas conectam "a
     // Meta" e a tentação de fundi-las é real — mas são credenciais de escopos
     // diferentes, em tabelas diferentes (0214), com consequências opostas

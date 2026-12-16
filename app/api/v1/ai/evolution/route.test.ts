@@ -74,7 +74,7 @@ function fakeDb(
 beforeEach(() => {
   requireRole.mockReset();
   from.mockReset();
-  requireRole.mockResolvedValue({ ok: true, org: { orgId: 'org-1' }, user: { idioma: 'pt-BR' } });
+  requireRole.mockResolvedValue({ ok: true, org: { orgId: 'org-1' }, user: { idioma: 'pt-BR', is_platform_admin: true } });
   fakeDb();
 });
 
@@ -186,6 +186,14 @@ describe('GET /api/v1/ai/evolution', () => {
     const r = await GET(req('?from=2026-07-01&to=2026-07-03'));
     const body = await r.json();
     expect(body.data.outcome.cost_cents).toBe(42.75);
+  });
+
+  it('para o gerente do cliente, o custo da IA não sai (auditoria de 14/12/2026)', async () => {
+    requireRole.mockResolvedValueOnce({ ok: true, org: { orgId: 'org-1' }, user: { idioma: 'pt-BR' } });
+    fakeDb({ llm_calls: [{ cost_cents: '12.5' }] });
+    const r = await GET(req('?from=2026-07-01&to=2026-07-03'));
+    const body = await r.json();
+    expect(body.data.outcome.cost_cents).toBeNull();
   });
 
   it('deriva a taxa de handoff da contagem, não do tamanho da página lida', async () => {

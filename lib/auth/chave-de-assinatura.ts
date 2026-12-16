@@ -50,6 +50,13 @@
  * de exportação em circulação e os fluxos de OAuth abertos (dez minutos). É o
  * comportamento certo: o botão gera outro link, a conexão se refaz com um
  * clique. O mesmo vale para a atualização que trouxe este arquivo.
+ *
+ * Desde a auditoria de 14/12/2026 também usam esta raiz: o link de confirmação
+ * de e-mail e o convite de equipe (o "reenviar" e o "copiar link" geram outro)
+ * e os CÓDIGOS DE RECUPERAÇÃO do segundo fator — e estes não se refazem com um
+ * clique. Girar a raiz invalida os códigos emitidos depois de 14/12/2026: quem
+ * perdeu o celular do autenticador fica sem a saída. Antes de girar, avise os
+ * usuários para gerarem códigos novos em Segurança logo depois.
  */
 import { createHmac } from "node:crypto";
 
@@ -68,6 +75,9 @@ export const ROTULOS_DE_ASSINATURA = {
   vinculoDaLoja: "nuvemshop:vinculo",
   estadoDeAnuncios: "google-ads:estado",
   vinculoDeAnuncios: "google-ads:vinculo",
+  confirmarEmail: "confirmar-email",
+  conviteDeEquipe: "convite-de-equipe",
+  codigoDeRecuperacao: "codigo-de-recuperacao",
 } as const;
 
 function raiz(): string {

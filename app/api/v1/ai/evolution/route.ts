@@ -21,6 +21,7 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
+import { podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { createClient } from "@/lib/supabase/server";
 import { aggregateEvolution, type EvolutionInput } from "@/lib/ai/evolution/aggregate";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -240,5 +241,8 @@ export async function GET(req: NextRequest): Promise<Response> {
     pipelines: [...porPipeline.entries()].map(([name, hints]) => ({ name, hints })),
   };
 
-  return ok(aggregateEvolution(input), { requestId });
+  const payload = aggregateEvolution(input);
+  // Custo de IA é da plataforma, não do cliente (auditoria de 14/12/2026).
+  if (!podeEditarConfigTecnica(authz.user)) payload.outcome.cost_cents = null;
+  return ok(payload, { requestId });
 }

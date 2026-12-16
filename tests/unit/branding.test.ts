@@ -763,12 +763,22 @@ const HOSTS_DECLARADOS: Record<string, EntradaDeHost> = {
     motivo:
       "endpoint oficial de testes do Asaas, selecionado pela configuração do ambiente. É o destino da API do fornecedor no modo de testes, sem relação com a identidade visual do CRM.",
   },
+  "sandbox.asaas.com": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "página de checkout do Asaas no ambiente de testes (cobrança pelo agente, 0589): `lib/pagamentos/asaas.ts` monta o link do checkout a partir do id quando a resposta não traz o link pronto. É o endereço do fornecedor, só usado quando a empresa conecta a conta de testes.",
+  },
   "datamanager.googleapis.com": {
     categoria: "FORNECEDOR",
     motivo:
       "endpoint oficial da Google Data Manager API: recebe conversões e consulta o processamento na conta autorizada pela própria organização. O destino pertence ao fornecedor e não à instalação do CRM.",
   },
   // ── localização compartilhada: o link que abre o pino do cliente ──
+  "www.instagram.com": {
+    categoria: "PLATAFORMA",
+    motivo:
+      "link do PERFIL que a prospecção pelo Instagram (`lib/prospecting/provedor-instagram.ts`, pedido do dono de 15/12/2026) monta com o usuário encontrado: é o que o painel do lead mostra em \"Ver no Instagram\". O código não chama o host (quem busca é o actor na Apify); trocar pelo domínio do revendedor não abriria perfil nenhum.",
+  },
   "maps.google.com": {
     categoria: "PLATAFORMA",
     motivo:
@@ -1286,6 +1296,10 @@ describe("catraca de host de terceiro no código que embarca", () => {
       // Decisão escrita (spec 24, auditoria de site): assinatura de construtor
       // (WordPress.com gratuito) — nunca chamada, nunca exibida.
       "wordpress.com",
+      // Decisão escrita (pedido do dono, 15/12/2026): o link do PERFIL que a
+      // prospecção pelo Instagram monta e o painel do lead mostra. O produto não
+      // fala com esse host — quem busca é o actor na Apify; quem abre é o atendente.
+      "www.instagram.com",
       "youtube.com",
     ]);
   });

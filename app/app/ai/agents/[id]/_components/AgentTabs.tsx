@@ -41,6 +41,8 @@ interface Props {
   organizationTimezone?: string;
   /** Ver `AgentForm`: só o super-admin vê empresa de IA, modelo, chave e freios. */
   mostrarConfigTecnica?: boolean;
+  /** Ver `AgentForm`: para o cliente, a IA tem chave? (decidido no servidor) */
+  iaPronta?: boolean;
 }
 
 export function AgentTabs(props: Props) {
@@ -78,6 +80,7 @@ export function AgentTabs(props: Props) {
           credentials={props.credentials}
           provedoresDaInstalacao={props.provedoresDaInstalacao}
           mostrarConfigTecnica={props.mostrarConfigTecnica}
+          iaPronta={props.iaPronta}
           channelSessions={props.channelSessions}
           funis={props.funis}
           cobertura={props.cobertura}
@@ -94,6 +97,7 @@ export function AgentTabs(props: Props) {
           draft={props.draft}
           published={props.published}
           readOnly={props.readOnly}
+          mostrarConfigTecnica={props.mostrarConfigTecnica}
         />
       </TabsContent>
 
@@ -102,7 +106,11 @@ export function AgentTabs(props: Props) {
       </TabsContent>
 
       <TabsContent value="runs" className="m-0">
-        <RunsTable agentId={props.agent.id} active={tab === "runs"} />
+        <RunsTable
+          agentId={props.agent.id}
+          active={tab === "runs"}
+          mostrarConfigTecnica={props.mostrarConfigTecnica}
+        />
       </TabsContent>
 
       <TabsContent value="proposals" className="m-0">
@@ -118,6 +126,7 @@ export function AgentTabs(props: Props) {
           agentId={props.agent.id}
           versions={props.versions}
           readOnly={props.readOnly}
+          mostrarConfigTecnica={props.mostrarConfigTecnica}
         />
       </TabsContent>
     </Tabs>

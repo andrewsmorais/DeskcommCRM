@@ -18,12 +18,13 @@ import {
 import { PONTO_POR_ID } from "@/lib/ai/pontos/registro";
 import { EXPLICACAO_DA_ORIGEM } from "@/lib/ai/pontos/resolver";
 import { requireRole } from "@/lib/auth/require-role";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 import { GET } from "./route";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
+// A rota lê `llm_calls` pelo servidor: a RLS é só da plataforma (migration 0588).
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 
@@ -72,17 +73,25 @@ beforeEach(() => {
     },
     then: (resolve: (r: unknown) => unknown) => resolve({ data: linhas, error: null }),
   };
-  vi.mocked(createClient).mockResolvedValue({
+  vi.mocked(createAdminClient).mockReturnValue({
     from: (tabela: string) => {
       expect(tabela).toBe("llm_calls");
       return chain;
     },
-  } as unknown as Awaited<ReturnType<typeof createClient>>);
+  } as unknown as ReturnType<typeof createAdminClient>);
 });
 
 async function pedir(query = "") {
   const res = await GET(new NextRequest(`http://localhost/api/v1/ai/runs${query}`));
   return { status: res.status, corpo: await res.json() };
+}
+
+function comoPlataforma() {
+  vi.mocked(requireRole).mockResolvedValue({
+    ok: true,
+    user: { id: "u", idioma: "pt-BR", is_platform_admin: true },
+    org: { orgId: ORG, role: "manager" },
+  } as unknown as Awaited<ReturnType<typeof requireRole>>);
 }
 
 describe("GET /api/v1/ai/runs", () => {
@@ -107,6 +116,7 @@ describe("GET /api/v1/ai/runs", () => {
   });
 
   it("o provedor chega com nome de gente; desconhecido sai como está", async () => {
+    comoPlataforma();
     linhas = [
       linha({ provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev" }),
       linha({ provider: "anthropic" }),
@@ -118,6 +128,20 @@ describe("GET /api/v1/ai/runs", () => {
       "Anthropic (Claude)",
       "fornecedor-que-saiu",
     ]);
+  });
+
+  it("para o gerente do cliente: sem provedor, modelo, tokens, custo nem mensagem crua (auditoria de 14/12/2026)", async () => {
+    linhas = [
+      linha({ provider: "anthropic", model: "claude-sonnet-5", status: "erro", error_message: "model x", error_code: "credencial_recusada" }),
+    ];
+    const { corpo } = await pedir();
+    const e = corpo.data.execucoes[0] as Record<string, unknown>;
+    for (const campo of ["provider", "provedorRotulo", "model", "input_tokens", "output_tokens", "cost_cents", "error_message", "http_status"]) {
+      expect(e[campo], campo).toBeNull();
+    }
+    expect(JSON.stringify(corpo)).not.toContain("claude-sonnet-5");
+    // O que aconteceu e o que fazer continuam lá.
+    expect(e.oQueFazer).toBeTruthy();
   });
 
   it("a reserva que cobriu o Jev não carrega consequência; a falha sem reserva carrega", async () => {

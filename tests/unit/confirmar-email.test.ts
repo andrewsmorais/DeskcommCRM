@@ -7,6 +7,8 @@
  *   - o `proxy.ts` fecha tela e API para a conta marcada, e deixa a tela de
  *     confirmação, o link e o login abertos.
  */
+import { createHmac } from "node:crypto";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { livreSemConfirmar, precisaConfirmarEmail } from "@/lib/auth/email-a-confirmar";
@@ -38,8 +40,15 @@ describe("a marca", () => {
   });
 });
 
+const SERVICE = "service-role-de-teste-com-mais-de-32-caracteres-xx";
+const BEARER = "bearer-do-agendador-com-mais-de-32-caracteres-xxxx";
+
 describe("o link assinado", () => {
-  beforeEach(() => vi.stubEnv("INTERNAL_SECRET", "segredo-de-teste-sem-valor"));
+  beforeEach(() => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", SERVICE);
+    vi.stubEnv("LINK_SIGNING_SECRET", "");
+    vi.stubEnv("INTERNAL_SECRET", BEARER);
+  });
   afterEach(() => vi.unstubAllEnvs());
 
   it("confere com o e-mail da conta e vence em 48 horas", async () => {
@@ -61,8 +70,8 @@ describe("o link assinado", () => {
     // Alongar a validade quebra a assinatura.
     const maisTempo = lerToken(`${id}.${Number(expira) + 86_400_000}.${sig}`);
     expect(maisTempo && tokenConfere(maisTempo, "cliente@exemplo.com", agora)).toBe(false);
-    // Outro segredo, outra assinatura.
-    vi.stubEnv("INTERNAL_SECRET", "outro-segredo");
+    // Outra raiz, outra assinatura.
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "outra-service-role-com-mais-de-32-caracteres");
     expect(tokenConfere(lerToken(token)!, "cliente@exemplo.com", agora)).toBe(false);
     for (const lixo of [
       null,
@@ -74,6 +83,152 @@ describe("o link assinado", () => {
     ]) {
       expect(lerToken(lixo)).toBeNull();
     }
+  });
+});
+
+describe("a chave do link não é a do agendador (auditoria de 14/12/2026)", () => {
+  beforeEach(() => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", SERVICE);
+    vi.stubEnv("LINK_SIGNING_SECRET", "");
+    vi.stubEnv("INTERNAL_SECRET", BEARER);
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  // O mesmo formato do produto, calculado só com o Bearer que o agendador
+  // recebe. Antes do conserto, este token destravava a conta.
+  const forjarComBearer = (userId: string, email: string, expira: number) =>
+    `${userId}.${expira}.${createHmac("sha256", BEARER)
+      .update(`confirmar-email|${userId}|${email}|${expira}`)
+      .digest()
+      .toString("base64url")}`;
+
+  it("token feito com o INTERNAL_SECRET não confere", async () => {
+    const { lerToken, tokenConfere } = await import("@/lib/auth/confirmacao-de-email");
+    const agora = Date.UTC(2026, 11, 14, 12);
+    const lido = lerToken(forjarComBearer(ID, "cliente@exemplo.com", agora + 3_600_000));
+    expect(lido).not.toBeNull();
+    expect(tokenConfere(lido!, "cliente@exemplo.com", agora)).toBe(false);
+  });
+
+  it("token feito com a chave derivada do rótulo confere", async () => {
+    const { lerToken, tokenConfere } = await import("@/lib/auth/confirmacao-de-email");
+    const { chaveDeAssinatura, ROTULOS_DE_ASSINATURA } = await import(
+      "@/lib/auth/chave-de-assinatura"
+    );
+    const agora = Date.UTC(2026, 11, 14, 12);
+    const expira = agora + 3_600_000;
+    const sig = createHmac("sha256", chaveDeAssinatura(ROTULOS_DE_ASSINATURA.confirmarEmail))
+      .update(`confirmar-email|${ID}|cliente@exemplo.com|${expira}`)
+      .digest()
+      .toString("base64url");
+    expect(tokenConfere(lerToken(`${ID}.${expira}.${sig}`)!, "cliente@exemplo.com", agora)).toBe(
+      true,
+    );
+  });
+
+  it("sem raiz utilizável, não assina nem confere (falha fechada)", async () => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "curta");
+    const { gerarToken } = await import("@/lib/auth/confirmacao-de-email");
+    expect(() => gerarToken(ID, "cliente@exemplo.com")).toThrow();
+  });
+});
+
+describe("conta do checkout reivindicada pelo dono do e-mail (auditoria de 14/12/2026)", () => {
+  const chamadas: Array<{ tipo: string; args: unknown }> = [];
+  let usuario: Record<string, unknown>;
+  let rpcFalha = false;
+
+  beforeEach(() => {
+    chamadas.length = 0;
+    rpcFalha = false;
+    vi.resetModules();
+    vi.doMock("@/lib/supabase/admin", () => ({
+      createAdminClient: () => ({
+        auth: {
+          admin: {
+            getUserById: async () => ({ data: { user: usuario }, error: null }),
+            updateUserById: async (_id: string, patch: unknown) => {
+              chamadas.push({ tipo: "update", args: patch });
+              return { data: {}, error: null };
+            },
+          },
+        },
+        rpc: async (nome: string, args: unknown) => {
+          chamadas.push({ tipo: `rpc:${nome}`, args });
+          return { data: {}, error: rpcFalha ? { message: "falhou" } : null };
+        },
+      }),
+    }));
+  });
+  afterEach(() => {
+    vi.doUnmock("@/lib/supabase/admin");
+    vi.resetModules();
+  });
+
+  it("quem precisa: conta do checkout, com Google, ainda não reivindicada — nas duas ordens", async () => {
+    const { contaDoCheckoutAReivindicar } = await import("@/lib/auth/confirmacao-de-email");
+    const google = [{ provider: "email" }, { provider: "google" }];
+    // Google ligado antes de abrir o link.
+    expect(contaDoCheckoutAReivindicar({ app_metadata: { email_a_confirmar: true }, identities: google })).toBe(true);
+    // Link aberto antes (até por leitor automático de e-mail), Google depois.
+    expect(contaDoCheckoutAReivindicar({ app_metadata: { email_a_confirmar: false }, identities: google })).toBe(true);
+    // `identities` ausente: vale a lista do próprio Auth.
+    expect(
+      contaDoCheckoutAReivindicar({ app_metadata: { email_a_confirmar: false, providers: ["email", "google"] } }),
+    ).toBe(true);
+    // Controles.
+    expect(contaDoCheckoutAReivindicar({ app_metadata: { email_a_confirmar: true }, identities: [{ provider: "email" }] })).toBe(false);
+    expect(contaDoCheckoutAReivindicar({ app_metadata: {}, identities: google })).toBe(false);
+    expect(
+      contaDoCheckoutAReivindicar({
+        app_metadata: { email_a_confirmar: false, conta_reivindicada_em: "2026-12-14T00:00:00Z" },
+        identities: google,
+      }),
+    ).toBe(false);
+  });
+
+  it("conta só com e-mail e senha: confirmar só tira a marca", async () => {
+    usuario = { id: ID, app_metadata: { email_a_confirmar: true }, identities: [{ provider: "email" }] };
+    const { marcarEmailConfirmado } = await import("@/lib/auth/confirmacao-de-email");
+    expect(await marcarEmailConfirmado(ID)).toBe(true);
+    expect(chamadas.map((c) => c.tipo)).toEqual(["update"]);
+    expect(JSON.stringify(chamadas[0]!.args)).not.toContain("password");
+  });
+
+  it("conta com Google ligado: troca a senha, derruba acessos e só então tira a marca", async () => {
+    usuario = {
+      id: ID,
+      app_metadata: { email_a_confirmar: true },
+      identities: [{ provider: "email" }, { provider: "google" }],
+    };
+    const { marcarEmailConfirmado } = await import("@/lib/auth/confirmacao-de-email");
+    expect(await marcarEmailConfirmado(ID)).toBe(true);
+    expect(chamadas.map((c) => c.tipo)).toEqual(["update", "rpc:fn_encerrar_acessos_do_usuario", "update"]);
+    const senha = (chamadas[0]!.args as { password?: string }).password;
+    expect(senha!.length).toBeGreaterThanOrEqual(48);
+    expect(chamadas[1]!.args).toEqual({ p_user_id: ID, p_manter_sessao: null });
+    expect((chamadas[2]!.args as { app_metadata: Record<string, unknown> }).app_metadata).toMatchObject({
+      email_a_confirmar: false,
+    });
+    expect(
+      (chamadas[2]!.args as { app_metadata: Record<string, unknown> }).app_metadata.conta_reivindicada_em,
+    ).toBeTruthy();
+  });
+
+  it("pelo Google, preserva só a sessão de quem acabou de provar o e-mail", async () => {
+    usuario = { id: ID, app_metadata: { email_a_confirmar: false }, identities: [{ provider: "google" }] };
+    const { reivindicarContaDoCheckout } = await import("@/lib/auth/confirmacao-de-email");
+    const sessao = "99999999-8888-4777-8666-555555555555";
+    expect(await reivindicarContaDoCheckout(ID, { manterSessao: sessao })).toBe(true);
+    expect(chamadas[1]!.args).toEqual({ p_user_id: ID, p_manter_sessao: sessao });
+  });
+
+  it("se não conseguir derrubar os acessos, a conta não é dada como reivindicada (falha fechada)", async () => {
+    usuario = { id: ID, app_metadata: { email_a_confirmar: true }, identities: [{ provider: "google" }] };
+    rpcFalha = true;
+    const { marcarEmailConfirmado } = await import("@/lib/auth/confirmacao-de-email");
+    expect(await marcarEmailConfirmado(ID)).toBe(false);
+    expect(chamadas.map((c) => c.tipo)).toEqual(["update", "rpc:fn_encerrar_acessos_do_usuario"]);
   });
 });
 

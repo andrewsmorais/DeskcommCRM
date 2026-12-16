@@ -80,9 +80,13 @@ describe("ai_purpose_bindings — isolamento entre organizações", () => {
     expect(total).toBe("2");
   });
 
-  it("cada organização enxerga apenas o próprio binding", () => {
-    expect(modelosVistosPor(USER_A)).toBe("SEGREDO-DA-ORG-A");
-    expect(modelosVistosPor(USER_B)).toBe("SEGREDO-DA-ORG-B");
+  // Até a migration 0588 cada organização lia o próprio binding. Desde a
+  // auditoria de 15/12/2026 o modelo por ponto é da plataforma (decisão do dono:
+  // o cliente nunca vê modelo de IA): o membro não lê nem o próprio — e,
+  // portanto, nem o do vizinho.
+  it("nenhum membro de organização lê binding — nem o próprio (0588)", () => {
+    expect(modelosVistosPor(USER_A)).toBe("(nada)");
+    expect(modelosVistosPor(USER_B)).toBe("(nada)");
   });
 
   it("escrever na organização alheia é barrado pela RLS", () => {

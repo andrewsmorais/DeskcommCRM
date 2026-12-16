@@ -21,7 +21,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { mcpAgentDraftRecords } from "@/lib/ai/agents/create-draft";
-import { podeEditarConfigTecnica, travarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
+import { ocultarConfigTecnica, podeEditarConfigTecnica, preencherConfigTecnica, travarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { criarDentroDaCotaDeAgentes } from "@/lib/billing/cota-de-agentes";
 import { mensagemDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
 import { agentCreateSchema } from "@/lib/ai/guardrails-schema";
@@ -78,7 +78,12 @@ export async function GET(req: NextRequest): Promise<Response> {
   const { data, error } = await query.order("created_at", { ascending: false });
   if (error) return fail("internal_error", "Erro ao listar agentes.", 500, { requestId });
 
-  return ok(data ?? [], { requestId });
+  // Provedor, modelo e limites só para a plataforma (auditoria de 14/12/2026).
+  const pode = podeEditarConfigTecnica(authz.user);
+  return ok(
+    (data ?? []).map((linha) => ocultarConfigTecnica(linha as unknown as Record<string, unknown>, pode)),
+    { requestId },
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -123,7 +128,19 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   async function criarAgente(): Promise<Response> {
     if (wantsMcp) {
-      const parsed = agentMcpCreateSchema.safeParse(rawBody);
+      // O cliente não vê nem manda campos técnicos (auditoria de 14/12/2026):
+      // o padrão da plataforma entra antes da validação.
+      const podeCriar = podeEditarConfigTecnica(authUser);
+      const corpo =
+        rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)
+          ? {
+              ...(rawBody as Record<string, unknown>),
+              version: preencherConfigTecnica((rawBody as Record<string, unknown>).version, {
+                pode: podeCriar,
+              }),
+            }
+          : rawBody;
+      const parsed = agentMcpCreateSchema.safeParse(corpo);
       if (!parsed.success) {
         return fail("validation_failed", t("Campos inválidos."), 422, {
           requestId,
@@ -174,7 +191,14 @@ export async function POST(req: NextRequest): Promise<Response> {
         metadata: { kind: "mcp_agent", first_version_id: versionRow.id, priority: input.priority },
       });
 
-      return ok({ agent: agentRow, version: versionRow }, { status: 201, requestId });
+      const pode = podeEditarConfigTecnica(authUser);
+      return ok(
+        {
+          agent: ocultarConfigTecnica(agentRow as Record<string, unknown>, pode),
+          version: ocultarConfigTecnica(versionRow as Record<string, unknown>, pode),
+        },
+        { status: 201, requestId },
+      );
     }
 
     // Legacy path — kind='rag_bot' (default DB constraint).
@@ -205,6 +229,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (error || !data) {
       return fail("internal_error", "Erro ao criar agente.", 500, { requestId });
     }
-    return ok(data, { status: 201, requestId });
+    return ok(ocultarConfigTecnica(data as Record<string, unknown>, podeEditarConfigTecnica(authUser)), {
+      status: 201,
+      requestId,
+    });
   }
 }

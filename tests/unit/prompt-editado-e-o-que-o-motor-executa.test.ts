@@ -250,18 +250,24 @@ function recoveryGuard(fonte: string): ts.Expression {
   return parent.expression;
 }
 /** Evaluate only the Boolean UI guard, not arbitrary source or component code. */
-function mostraRecuperacao(node: ts.Expression, agent: { kind: string | null; published_version_id: string | null }): unknown {
-  if (ts.isParenthesizedExpression(node)) return mostraRecuperacao(node.expression, agent);
+function mostraRecuperacao(
+  node: ts.Expression,
+  agent: { kind: string | null; published_version_id: string | null },
+  /** Quem vê a tela é a plataforma? A recuperação escolhe modelo e chave (auditoria de 14/12/2026). */
+  mostrarConfigTecnica = true,
+): unknown {
+  if (ts.isIdentifier(node) && node.text === "mostrarConfigTecnica") return mostrarConfigTecnica;
+  if (ts.isParenthesizedExpression(node)) return mostraRecuperacao(node.expression, agent, mostrarConfigTecnica);
   if (ts.isJsxSelfClosingElement(node)) return true;
   if (ts.isStringLiteral(node)) return node.text;
   if (ts.isPropertyAccessExpression(node) && node.expression.getText() === "agent") return agent[node.name.text as keyof typeof agent];
-  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken) return !mostraRecuperacao(node.operand, agent);
+  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken) return !mostraRecuperacao(node.operand, agent, mostrarConfigTecnica);
   if (ts.isBinaryExpression(node)) {
-    const left = mostraRecuperacao(node.left, agent);
+    const left = mostraRecuperacao(node.left, agent, mostrarConfigTecnica);
     switch (node.operatorToken.kind) {
-      case ts.SyntaxKind.QuestionQuestionToken: return left ?? mostraRecuperacao(node.right, agent);
-      case ts.SyntaxKind.AmpersandAmpersandToken: return left && mostraRecuperacao(node.right, agent);
-      case ts.SyntaxKind.ExclamationEqualsEqualsToken: return left !== mostraRecuperacao(node.right, agent);
+      case ts.SyntaxKind.QuestionQuestionToken: return left ?? mostraRecuperacao(node.right, agent, mostrarConfigTecnica);
+      case ts.SyntaxKind.AmpersandAmpersandToken: return left && mostraRecuperacao(node.right, agent, mostrarConfigTecnica);
+      case ts.SyntaxKind.ExclamationEqualsEqualsToken: return left !== mostraRecuperacao(node.right, agent, mostrarConfigTecnica);
     }
   }
   throw new Error(`Condição não reconhecida pelo instrumento: ${node.getText()}`);
@@ -318,6 +324,8 @@ describe("a TELA usa o editor de versões e limita recuperação ao legado não 
       expect(mostraRecuperacao(guard, { kind, published_version_id: VERSAO })).toBe(false);
     expect(mostraRecuperacao(guard, { kind: "rag_bot", published_version_id: null })).toBe(true);
     expect(mostraRecuperacao(guard, { kind: "mcp_agent", published_version_id: null })).toBe(false);
+    // Para o cliente, a recuperação (que escolhe modelo e chave) não aparece.
+    expect(mostraRecuperacao(guard, { kind: "rag_bot", published_version_id: null }, false)).toBe(false);
   });
 
   it("controle negativo: ignorar o pointer volta a oferecer recuperação a um agente publicado", () => {

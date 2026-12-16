@@ -65,35 +65,37 @@ beforeAll(() => {
   seedCredencial();
 });
 
-describe("0207 — a lista de credenciais de IA é legível por quem não é admin", () => {
-  it("⭐ manager LÊ a view segura — a tela dele deixa de vir vazia", () => {
+/**
+ * ─── 0588 (auditoria de 15/12/2026): a leitura voltou a fechar, de propósito ───
+ *
+ * O defeito que a 0207 corrigiu era a tela de credenciais vir VAZIA para quem
+ * podia abri-la. No fork ChatAI Online a decisão do dono é outra: o cliente
+ * nunca vê chave de IA (`docs/chataionline/DECISOES-DO-DONO.md`), a tela de
+ * Credenciais só abre para a plataforma, e a chave usada é a da instalação. A
+ * 0588 tirou a leitura por organização: nenhum papel da empresa cliente lê a
+ * view segura, nem o admin. A plataforma lê (ver
+ * `telemetria-e-chaves-de-ia-so-da-plataforma.test.ts`). O "vazio sem aviso"
+ * que a 0207 temia não volta: quem não é plataforma recebe 403 da rota.
+ */
+describe("0588 — nenhum papel da empresa cliente lê as credenciais de IA", () => {
+  it.each([
+    ["manager", GOV_MANAGER],
+    ["viewer", GOV_VIEWER],
+    ["admin da organização", GOV_ADMIN],
+  ])("%s lê zero linhas da view segura", (_papel, usuario) => {
     const saida = leComo(
-      GOV_MANAGER,
+      usuario,
       `select label from public.ai_provider_credentials_safe where id = '${CRED_LEITURA}';`,
     );
+    // Sem erro (o GRANT por coluna segue) e sem linha (a RLS filtra).
+    expect(saida).not.toBeNull();
+    expect(String(saida)).not.toContain("Chave da leitura");
+  });
 
+  it("CONTROLE: a credencial existe (a fixture não está vazia)", () => {
     expect(
-      saida,
-      "o manager foi barrado ou filtrado para zero linhas — a tela /app/ai/credentials responde 200 com [] e ele conclui que não há credencial cadastrada",
-    ).not.toBeNull();
-    expect(String(saida)).toContain("Chave da leitura");
-  });
-
-  it("viewer também LÊ no banco — a policy é por organização, sem gate de papel; quem barra o viewer é a tela", () => {
-    const saida = leComo(
-      GOV_VIEWER,
-      `select label from public.ai_provider_credentials_safe where id = '${CRED_LEITURA}';`,
-    );
-    expect(saida).not.toBeNull();
-    expect(String(saida)).toContain("Chave da leitura");
-  });
-
-  it("CONTROLE POSITIVO: admin continua lendo (a policy não quebrou quem já lia)", () => {
-    const saida = leComo(
-      GOV_ADMIN,
-      `select label from public.ai_provider_credentials_safe where id = '${CRED_LEITURA}';`,
-    );
-    expect(saida).not.toBeNull();
+      sql(`select count(*) from public.ai_provider_credentials where id = '${CRED_LEITURA}';`).trim(),
+    ).toBe("1");
   });
 });
 

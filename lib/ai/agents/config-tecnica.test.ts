@@ -70,3 +70,34 @@ describe("trava no servidor", () => {
     expect(p.system_prompt).toBe(pedidoDoCliente.system_prompt);
   });
 });
+
+describe("ocultarConfigTecnica — a LEITURA também é travada (auditoria de 14/12/2026)", () => {
+  const linha = {
+    id: "v1",
+    system_prompt: "Atenda com educação.",
+    provider: "openai",
+    model: "gpt-5.4-nano",
+    credential_id: null,
+    operator_model: null,
+    max_steps: 10,
+    token_budget: 50_000,
+    cost_budget_cents: 50,
+    history_message_window: 20,
+    history_token_window: 8_000,
+    versao_publicada: { provider: "openai", model: "gpt-5.4-nano" },
+  };
+
+  it("para quem não é dono, tira provedor, modelo, limites e a versão publicada embutida", async () => {
+    const { ocultarConfigTecnica } = await import("./config-tecnica");
+    const saida = ocultarConfigTecnica(linha, false) as Record<string, unknown>;
+    for (const campo of CAMPOS_TECNICOS) expect(saida, campo).not.toHaveProperty(campo);
+    expect(saida).not.toHaveProperty("versao_publicada");
+    expect(saida.system_prompt).toBe("Atenda com educação.");
+    expect(JSON.stringify(saida)).not.toContain("gpt-5.4-nano");
+  });
+
+  it("para o dono, devolve a linha como veio", async () => {
+    const { ocultarConfigTecnica } = await import("./config-tecnica");
+    expect(ocultarConfigTecnica(linha, true)).toEqual(linha);
+  });
+});

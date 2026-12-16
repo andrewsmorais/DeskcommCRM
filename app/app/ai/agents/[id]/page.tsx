@@ -4,6 +4,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
@@ -19,7 +20,12 @@ import type { CoberturaPorFunil } from "./_components/FunisDoAgente";
 import { lerAmbiente } from "@/lib/instalacao/ambiente";
 import { escolherVersoesDaTela } from "@/lib/ai/agents/versoes-da-tela";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
-import { configTecnicaDaPlataforma, podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
+import {
+  configTecnicaDaPlataforma,
+  iaProntaParaOCliente,
+  ocultarConfigTecnica,
+  podeEditarConfigTecnica,
+} from "@/lib/ai/agents/config-tecnica";
 
 export const dynamic = "force-dynamic";
 
@@ -67,8 +73,26 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
 
   if (!agentRow) notFound();
 
-  const agent = agentRow as unknown as AgentRow;
+  const agentCompleto = agentRow as unknown as AgentRow;
   const readOnly = ROLE_RANK[activeOrg.role] < ROLE_RANK.admin;
+  // Provedor, modelo, chave e freios só para a plataforma (auditoria de
+  // 14/12/2026): tirados AQUI, antes de virar prop — a prop de um componente de
+  // cliente viaja inteira para o navegador, e esconder só o cartão não basta.
+  const mostrarConfigTecnica = podeEditarConfigTecnica(user);
+  // O cadastro do agente também carrega `model` e o `config` legado (temperatura,
+  // modelo de voz). `config` guarda escolhas do CLIENTE também (voz, comandos do
+  // celular), então só as chaves técnicas saem.
+  const agent = mostrarConfigTecnica
+    ? agentCompleto
+    : ({
+        ...agentCompleto,
+        model: null,
+        config: Object.fromEntries(
+          Object.entries(agentCompleto.config ?? {}).filter(
+            ([chave]) => !["temperature", "max_tokens", "voice_model", "model", "provider"].includes(chave),
+          ),
+        ),
+      } as unknown as AgentRow);
 
   // Agente de voz não passa pelo fluxo de versão/publicação (esse é todo
   // desenhado em torno de `channel_session_id`, um número de WhatsApp
@@ -96,7 +120,9 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
   if (agent.channel === "voice") {
     return (
       <div className="flex h-full flex-col gap-6 p-6">
-        <AgentEditorClient agentId={id} initialData={agent} readOnly={readOnly} />
+        {/* O editor de voz é legado e ainda mostra modelo e config (dívida
+            registrada no MAPA, auditoria de 14/12/2026). */}
+        <AgentEditorClient agentId={id} initialData={agentCompleto} readOnly={readOnly} />
       </div>
     );
   }
@@ -110,7 +136,10 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         .eq("organization_id", activeOrg.orgId)
         .eq("agent_id", id)
         .order("version_number", { ascending: false }),
-      supabase
+      // Credenciais: a RLS é só da plataforma (migration 0588). O servidor lê
+      // com a service role e o filtro de organização; a tela do cliente recebe
+      // só o que pode ver.
+      createAdminClient()
         .from("ai_provider_credentials_safe")
         .select(CREDENTIAL_COLUMNS)
         .eq("organization_id", activeOrg.orgId),
@@ -142,7 +171,12 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         .order("created_at", { ascending: true }),
     ]);
 
-  const versions = (versionsRes.data ?? []) as unknown as AgentVersionRow[];
+  const versionsCompletas = (versionsRes.data ?? []) as unknown as AgentVersionRow[];
+  const versions = mostrarConfigTecnica
+    ? versionsCompletas
+    : (versionsCompletas.map((v) =>
+        ocultarConfigTecnica(v as unknown as Record<string, unknown>, false),
+      ) as unknown as AgentVersionRow[]);
   const funis = (funisRes.data ?? []) as unknown as FunilDaResposta[];
   const materiaisVivos = (acervoRes.data ?? []) as unknown as MaterialDoAcervo[];
 
@@ -164,7 +198,9 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
     const c = coberturaDoFunil(etapasPorFunil.get(f.id) ?? []);
     cobertura[f.id] = { traduzidos: c.traduzidos, total: c.total, mudo: c.mudo };
   }
-  const credentials = (credentialsRes.data ?? []) as CredentialRow[];
+  const credenciaisDaOrg = (credentialsRes.data ?? []) as CredentialRow[];
+  // As credenciais (provedor, final da chave, modelos) também são técnicas.
+  const credentials = mostrarConfigTecnica ? credenciaisDaOrg : [];
   const routerMemberRow = routerMemberRes.data as {
     router_id: string;
     ai_routers: { name: string } | null;
@@ -185,6 +221,16 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
     versions,
     agent.published_version_id ?? null,
   );
+  // A resposta "a IA deste agente tem chave?" é decidida aqui, com os dados
+  // completos, e só o sim/não vai para a tela do cliente.
+  const baseCompleta = base ? versionsCompletas.find((v) => v.id === base.id) ?? null : null;
+  const iaPronta = mostrarConfigTecnica
+    ? undefined
+    : iaProntaParaOCliente({
+        base: baseCompleta,
+        credenciais: credenciaisDaOrg,
+        provedoresDaInstalacao: provedoresDaInstalacao(),
+      });
 
   // Material ARQUIVADO que ficou MARCADO (issue #774). O acervo vem filtrado por
   // `is_active = true`, então o id marcado e arquivado não voltava para a tela: o
@@ -212,7 +258,8 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <AgentOperation agent={agent} readOnly={readOnly} />
-      {(agent.kind ?? "rag_bot") !== "mcp_agent" && !agent.published_version_id && (
+      {/* A recuperação do agente legado escolhe modelo e chave: é da plataforma. */}
+      {mostrarConfigTecnica && (agent.kind ?? "rag_bot") !== "mcp_agent" && !agent.published_version_id && (
         <LegacyRecovery
           agent={agent}
           channels={channelSessions}
@@ -229,7 +276,8 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         draftObsoleto={draftObsoleto}
         versions={versions}
         credentials={credentials}
-        provedoresDaInstalacao={provedoresDaInstalacao()}
+        provedoresDaInstalacao={mostrarConfigTecnica ? provedoresDaInstalacao() : []}
+        iaPronta={iaPronta}
         channelSessions={channelSessions}
         funis={funis}
         cobertura={cobertura}
@@ -237,7 +285,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         routerMembership={routerMembership}
         readOnly={readOnly}
         organizationTimezone={fusoUtilizavel(activeOrg.timezone)}
-        mostrarConfigTecnica={podeEditarConfigTecnica(user)}
+        mostrarConfigTecnica={mostrarConfigTecnica}
       />
     </div>
   );

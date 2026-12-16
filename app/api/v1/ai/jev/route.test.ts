@@ -220,7 +220,7 @@ beforeEach(() => {
     roleAtLeast(papel, min)
       ? ({
           ok: true,
-          user: { id: USUARIO, idioma: "pt-BR" },
+          user: { id: USUARIO, idioma: "pt-BR", is_platform_admin: true },
           org: { orgId: ORG, role: papel },
         } as unknown as Awaited<ReturnType<typeof requireRole>>)
       : { ok: false, response: fail("forbidden_role", "sem permissão", 403) },
@@ -613,7 +613,7 @@ describe("PATCH /api/v1/ai/jev", () => {
   it("admin em espanhol recebe as duas recusas em espanhol", async () => {
     const emEspanhol = {
       ok: true,
-      user: { id: USUARIO, idioma: "es" },
+      user: { id: USUARIO, idioma: "es", is_platform_admin: true },
       org: { orgId: ORG, role: "admin" },
     } as unknown as Awaited<ReturnType<typeof requireRole>>;
 
@@ -1191,7 +1191,7 @@ describe("o Jev por tarefa na rota", () => {
     estado.settings = { jev: { ligado: true, modo: "observacao", aceite: ACEITE_ANTIGO } };
     vi.mocked(requireRole).mockResolvedValueOnce({
       ok: true,
-      user: { id: USUARIO, idioma: "es" },
+      user: { id: USUARIO, idioma: "es", is_platform_admin: true },
       org: { orgId: ORG, role: "admin" },
     } as unknown as Awaited<ReturnType<typeof requireRole>>);
     const recusado = await mudar({ tarefa: "followup", estado: "decidindo" });

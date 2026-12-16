@@ -663,13 +663,12 @@ export const TABLES = [
   // aceitou o risco do segundo aparelho vinculado: vazar entre organizacoes
   // diria a uma empresa quem, na outra, ligou a feature e quando.
   "org_voice_calls",
-  // migration 0207 — as credenciais de IA da organização. A 0150 apagou a policy
-  // de leitura por organização sem que nada acusasse, e a 0207 a restaurou; esta
-  // linha é o que passa a acusar se ela sumir de novo (issue #545). A leitura é
-  // org-scoped sem gate de papel, então o `agent` semeado serve de controle
-  // positivo. O SELECT de `authenticated` é por COLUNA, sem as colunas cifradas:
-  // a contagem abaixo usa só `organization_id` e mede o que um membro enxerga.
-  "ai_provider_credentials",
+  // `ai_provider_credentials` saiu desta lista na migration 0588 (auditoria de
+  // 15/12/2026): a leitura deixou de ser da organização e passou a ser só da
+  // plataforma, então o membro semeado não tem mais controle positivo a dar. A
+  // prova (membro lê zero, plataforma lê) está em
+  // `telemetria-e-chaves-de-ia-so-da-plataforma.test.ts`, e a tabela entrou em
+  // PROVA_PROPRIA na varredura de completude.
   // migration 0281 — a conversa interna da equipe com a IA sobre um caso. `body`
   // é texto livre que descreve uma pessoa identificável do OUTRO tenant, e a
   // leitura é o único comando que a tabela concede a `authenticated` (a escrita

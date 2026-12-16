@@ -21,7 +21,10 @@
 import { randomUUID } from "node:crypto";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { createClient } from "@/lib/supabase/server";
+import { podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
+import { estadoDaChaveParaQuemVe } from "@/lib/ai/embeddings/estado-para-quem-ve";
+import type { EstadoDaChave } from "@/components/ai/ChaveDeConhecimento";
+import { createAdminClient } from "@/lib/supabase/admin";
 import {
   EXPLICACAO_DA_ORIGEM,
   resolverChaveDeEmbedding,
@@ -38,24 +41,32 @@ export async function GET(): Promise<Response> {
 
   const chave = await resolverChaveDeEmbedding(activeOrg.orgId);
 
-  const supabase = await createClient();
-  const { data: credenciais } = await supabase
+  // Só a plataforma lê credenciais pela RLS (migration 0588): o servidor lê com
+  // a service role e o filtro de organização, e devolve ao cliente só o que pode.
+  const { data: credenciais } = await createAdminClient()
     .from("ai_provider_credentials_safe")
     .select("id, provider, label, api_key_last4, validated_at, validation_error, is_active")
     .eq("organization_id", activeOrg.orgId)
     .in("provider", ["openai", "openrouter"])
     .order("created_at", { ascending: true });
 
-  return ok(
+  const estado = estadoDaChaveParaQuemVe(
     {
       pode_indexar: chave !== null,
       origem: chave?.origem ?? null,
       explicacao: chave ? EXPLICACAO_DA_ORIGEM[chave.origem] : null,
       chave_em_uso: chave?.rotulo ?? null,
       avisos: chave?.avisos ?? [],
-      credenciais_embedding: credenciais ?? [],
+      credenciais_embedding: (credenciais ?? []) as EstadoDaChave["credenciais_embedding"],
+    },
+    // Chave de IA só para a plataforma (auditoria de 14/12/2026).
+    podeEditarConfigTecnica(authz.user),
+  );
+  return ok(
+    {
+      ...estado,
       // Compatibilidade com clientes da rota anterior.
-      credenciais_openai: (credenciais ?? []).filter((c) => c.provider === "openai"),
+      credenciais_openai: estado.credenciais_embedding.filter((c) => c.provider === "openai"),
     },
     { requestId },
   );

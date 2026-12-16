@@ -102,8 +102,17 @@ export function ModelPicker({ provider, value, onChange, disabled, id, placehold
   );
 }
 
-export function useModelMeta(provider: Provider, modelId: string): ModelOption | null {
+/**
+ * `enabled = false` para quem não é a plataforma: a rota do catálogo responde
+ * 403 a essa pessoa (auditoria de 14/12/2026), e perguntar só gera erro.
+ */
+export function useModelMeta(
+  provider: Provider,
+  modelId: string,
+  enabled = true,
+): ModelOption | null {
   const query = useQuery({
+    enabled,
     queryKey: ["ai", "providers", provider, "models"],
     queryFn: async () => {
       const res = await apiClient.get<ApiResponse>(`/api/v1/ai/providers/${provider}/models`);

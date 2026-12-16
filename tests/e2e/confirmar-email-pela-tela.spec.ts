@@ -10,8 +10,9 @@
  *   2. abrir o link assinado libera a entrada.
  *
  * O envio do e-mail em si depende da Resend/SMTP da instalação, que o CI não
- * tem: a tela mostra o aviso de envio desligado, e o link é montado aqui com o
- * mesmo `INTERNAL_SECRET` do servidor.
+ * tem: a tela mostra o aviso de envio desligado, e o link é montado aqui com a
+ * mesma chave derivada do servidor (`lib/auth/chave-de-assinatura.ts`, rótulo
+ * `confirmar-email`; raiz `LINK_SIGNING_SECRET` ou a service role).
  *
  * Fotos em `evidence/confirmar-email-pela-tela/` (sobem como artefato da parte 6).
  */
@@ -35,8 +36,10 @@ let userId = "";
 
 /** O mesmo formato de `gerarToken` em `lib/auth/confirmacao-de-email.ts`. */
 function linkDeConfirmacao(id: string, email: string): string {
-  const segredo = (process.env.INTERNAL_SECRET ?? "").trim();
-  expect(segredo, "INTERNAL_SECRET ausente no ambiente da suíte").toBeTruthy();
+  const dedicada = (process.env.LINK_SIGNING_SECRET ?? "").trim();
+  const raiz = dedicada.length >= 32 ? dedicada : serviceRole.trim();
+  expect(raiz.length, "raiz da chave de assinatura ausente no ambiente da suíte").toBeGreaterThanOrEqual(32);
+  const segredo = createHmac("sha256", raiz).update("crm:assinatura:confirmar-email", "utf8").digest("hex");
   const expira = Date.now() + 60 * 60 * 1000;
   const sig = createHmac("sha256", segredo)
     .update(`confirmar-email|${id}|${email.toLowerCase()}|${expira}`)

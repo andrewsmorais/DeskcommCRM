@@ -12,6 +12,11 @@ import { AgentRowMenu } from "./AgentRowMenu";
 interface Props {
   agent: AgentRow;
   canWrite: boolean;
+  /**
+   * Só a plataforma vê provedor e modelo (decisão do dono: o cliente nunca vê
+   * modelo de IA). Vem do servidor; ausente = não mostra.
+   */
+  mostrarConfigTecnica?: boolean;
 }
 
 /**
@@ -52,7 +57,7 @@ export function modeloEmVigor(agent: AgentRow): string {
   return `${provedor} · ${resto.join("/")}`;
 }
 
-export function AgentCard({ agent, canWrite }: Props) {
+export function AgentCard({ agent, canWrite, mostrarConfigTecnica = false }: Props) {
   const t = useT();
   const status = deriveAgentStatus(agent);
 
@@ -63,16 +68,18 @@ export function AgentCard({ agent, canWrite }: Props) {
           <h3 className="truncate font-medium" title={agent.name}>
             {agent.name}
           </h3>
-          <p
-            className="truncate text-xs text-muted-foreground"
-            title={
-              origemDoModelo(agent) === "versao_publicada"
-                ? t("Modelo da versão publicada — é o que atende o cliente.")
-                : t("Modelo do cadastro; nenhuma versão publicada ainda.")
-            }
-          >
-            {modeloEmVigor(agent)}
-          </p>
+          {mostrarConfigTecnica && (
+            <p
+              className="truncate text-xs text-muted-foreground"
+              title={
+                origemDoModelo(agent) === "versao_publicada"
+                  ? t("Modelo da versão publicada — é o que atende o cliente.")
+                  : t("Modelo do cadastro; nenhuma versão publicada ainda.")
+              }
+            >
+              {modeloEmVigor(agent)}
+            </p>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {agent.is_default && (

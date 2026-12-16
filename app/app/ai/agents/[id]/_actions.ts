@@ -36,6 +36,7 @@ import { escolherVersoesDaTela } from "@/lib/ai/agents/versoes-da-tela";
 import {
   CAMPOS_TECNICOS,
   podeEditarConfigTecnica,
+  preencherConfigTecnica,
   travarConfigTecnica,
 } from "@/lib/ai/agents/config-tecnica";
 import { criarDentroDaCotaDeAgentes } from "@/lib/billing/cota-de-agentes";
@@ -129,8 +130,29 @@ export async function saveAgentDraftAction(
   const guard = await ensureAdmin();
   if (!guard.ok) return guard;
   const { authUser, activeOrg } = guard;
+  const admin = createAdminClient();
 
-  const parsed = versionCreateSchema.safeParse(payload);
+  // Cliente não escolhe provedor, modelo, chave nem freios: a versão nova herda
+  // os da última versão do agente (ou o padrão da plataforma). Ver config-tecnica.ts.
+  // Desde a auditoria de 14/12/2026 a tela do cliente nem recebe nem manda esses
+  // campos — por isso eles são preenchidos ANTES da validação.
+  const podeConfigTecnica = podeEditarConfigTecnica(authUser);
+  let baseTecnica: Record<string, unknown> | null = null;
+  if (!podeConfigTecnica) {
+    const { data: ultima } = await admin
+      .from("ai_agent_versions")
+      .select(CAMPOS_TECNICOS.join(", "))
+      .eq("organization_id", activeOrg.orgId)
+      .eq("agent_id", agentId)
+      .order("version_number", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    baseTecnica = (ultima as Record<string, unknown> | null) ?? null;
+  }
+
+  const parsed = versionCreateSchema.safeParse(
+    preencherConfigTecnica(payload, { pode: podeConfigTecnica, base: baseTecnica }),
+  );
   if (!parsed.success) {
     return {
       ok: false,
@@ -154,23 +176,7 @@ export async function saveAgentDraftAction(
   }
 
   const requestId = randomUUID();
-  const admin = createAdminClient();
 
-  // Cliente não escolhe provedor, modelo, chave nem freios: a versão nova herda
-  // os da última versão do agente (ou o padrão da plataforma). Ver config-tecnica.ts.
-  const podeConfigTecnica = podeEditarConfigTecnica(authUser);
-  let baseTecnica: Record<string, unknown> | null = null;
-  if (!podeConfigTecnica) {
-    const { data: ultima } = await admin
-      .from("ai_agent_versions")
-      .select(CAMPOS_TECNICOS.join(", "))
-      .eq("organization_id", activeOrg.orgId)
-      .eq("agent_id", agentId)
-      .order("version_number", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    baseTecnica = (ultima as Record<string, unknown> | null) ?? null;
-  }
   const v = travarConfigTecnica(parsed.data, {
     pode: podeConfigTecnica,
     modo: "insert",
@@ -723,7 +729,19 @@ export async function createMcpAgentAction(
   if (!guard.ok) return guard;
   const { authUser, activeOrg } = guard;
 
-  const parsed = agentMcpCreateSchema.safeParse(payload);
+  // Sem campos técnicos da tela do cliente (auditoria de 14/12/2026): o padrão
+  // da plataforma entra antes da validação.
+  const podeCriarComConfigTecnica = podeEditarConfigTecnica(authUser);
+  const comVersaoPreenchida =
+    payload && typeof payload === "object" && !Array.isArray(payload)
+      ? {
+          ...(payload as Record<string, unknown>),
+          version: preencherConfigTecnica((payload as Record<string, unknown>).version, {
+            pode: podeCriarComConfigTecnica,
+          }),
+        }
+      : payload;
+  const parsed = agentMcpCreateSchema.safeParse(comVersaoPreenchida);
   if (!parsed.success) {
     return { ok: false, error: "validation_failed", details: parsed.error.flatten() };
   }

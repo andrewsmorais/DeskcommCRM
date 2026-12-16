@@ -221,7 +221,7 @@ export const prospectingInputSchema = z.discriminatedUnion("action", [
     .object({
       action: z.literal("configure"),
       // O motor de busca desta empresa. Ausente = mantém a escolha de antes.
-      provider: z.enum(["apify", "scavio", "local-http"]).optional(),
+      provider: z.enum(["apify", "apify-instagram", "scavio", "local-http"]).optional(),
       // Vazio só faz sentido para o `local-http`, que não tem chave por empresa.
       api_key: z.string().trim().max(500).default(""),
     })

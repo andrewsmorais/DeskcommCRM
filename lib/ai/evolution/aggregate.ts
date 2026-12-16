@@ -65,7 +65,8 @@ export interface EvolutionPayload {
     won: number;
     lost: number;
     handoff_rate: number;
-    cost_cents: number;
+    /** `null` para quem não é dono da plataforma (auditoria de 14/12/2026). */
+    cost_cents: number | null;
     /**
      * Mensagens recebidas de clientes na janela — o denominador de `handoff_rate`,
      * e o único campo do payload que responde "houve atendimento?".

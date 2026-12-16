@@ -162,6 +162,7 @@ import { garantirPerguntaDoRoteiro, prepararRoteiroDoTurno } from './roteiro-no-
 import { validarRespostaDoFluxo } from './flow-validate';
 import { moduloLigadoComMemo } from '@/lib/instalacao/modulos';
 import { ferramentaDePassagemEntreAgentes } from './transferir-agente';
+import { ferramentasDePagamento } from './ferramentas-de-pagamento';
 import {
   ehFeriadoNacionalNoFuso,
   msAteAJanelaAbrir,
@@ -3992,6 +3993,24 @@ async function executarTurnoDoAgente(
       if (passagem !== null) rawTools.transfer_to_agent = passagem;
     } catch (err) {
       runLog.warn('ferramenta de passagem entre agentes não montada — turno segue sem ela', {
+        error: (err instanceof Error ? err.message : String(err)).slice(0, 120),
+      });
+    }
+  }
+
+  // Cobrança pelo agente (0589): só com banco conectado e ativo na organização.
+  // Fora do preview — no teste da tela um link de verdade seria criado no banco.
+  if (!preview && agentConfig !== null) {
+    try {
+      const pagamento = await ferramentasDePagamento({
+        organizationId: tenantId,
+        conversationId: input.conversationId,
+        agentId: agentConfig.agentId,
+        noteRunError,
+      });
+      if (pagamento !== null) Object.assign(rawTools, pagamento);
+    } catch (err) {
+      runLog.warn('ferramentas de pagamento não montadas — turno segue sem elas', {
         error: (err instanceof Error ? err.message : String(err)).slice(0, 120),
       });
     }

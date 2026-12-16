@@ -117,7 +117,7 @@ beforeEach(() => {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     org: { orgId: ORG, role: "admin", name: "Org de teste" },
-    user: { id: "actor", idioma: "pt-BR" },
+    user: { id: "actor", idioma: "pt-BR", is_platform_admin: true },
   } as Awaited<ReturnType<typeof requireRole>>);
   vi.mocked(guardarCredencial).mockResolvedValue({ ok: true, id: CRED, last4: "1234" });
   const banco = bancoSeguro();

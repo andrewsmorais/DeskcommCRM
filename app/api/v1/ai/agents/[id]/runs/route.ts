@@ -45,7 +45,8 @@ import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { createClient } from "@/lib/supabase/server";
+import { podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { runsListQuerySchema } from "@/lib/ai/agents/validation";
 import { traduzir } from "@/lib/i18n/dicionario";
 
@@ -171,7 +172,9 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
   const q = parsed.data;
 
-  const supabase = await createClient();
+  // Telemetria de IA: só a plataforma lê pela RLS (migration 0588). O servidor
+  // lê com a service role, com organização E agente no filtro.
+  const supabase = createAdminClient();
   let query = supabase
     .from("llm_calls")
     .select(CALL_COLUMNS)
@@ -199,7 +202,12 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   const { data, error } = await query;
   if (error) return fail("internal_error", t("Erro ao listar execuções."), 500, { requestId });
 
-  const rows = ((data ?? []) as unknown as LlmCallRow[]).map(paraLinhaDeExecucao);
+  // Tokens, custo e a mensagem crua do provedor só para a plataforma
+  // (auditoria de 14/12/2026): o cliente vê status, tempo e passos.
+  const pode = podeEditarConfigTecnica(authz.user);
+  const rows = ((data ?? []) as unknown as LlmCallRow[])
+    .map(paraLinhaDeExecucao)
+    .map((r) => (pode ? r : { ...r, tokens_in: null, tokens_out: null, cost_cents: null, error_message: null }));
   const hasMore = rows.length > q.limit;
   const slice = hasMore ? rows.slice(0, q.limit) : rows;
   const last = slice[slice.length - 1];

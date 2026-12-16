@@ -18,7 +18,20 @@ import { callbacksHabilitados } from "@/lib/followup/callback-policy";
 interface Props {
   versionA: AgentVersionRow; // mais antiga / base
   versionB: AgentVersionRow; // mais nova / candidata
+  /** Só a plataforma vê provedor, modelo e limites (auditoria de 14/12/2026). */
+  mostrarConfigTecnica?: boolean;
 }
+
+/** Os campos de `buildFieldChanges` que são configuração técnica da plataforma. */
+const CAMPOS_TECNICOS_DO_DIFF = new Set<string>([
+  "provider",
+  "model",
+  "max_steps",
+  "token_budget",
+  "cost_budget_cents",
+  "history_message_window",
+  "history_token_window",
+]);
 
 type DiffLine = { kind: "ctx" | "add" | "del"; text: string };
 
@@ -99,7 +112,7 @@ function buildFieldChanges(a: AgentVersionRow, b: AgentVersionRow): FieldChange[
     .map(([k, label]) => ({ key: k as string, label, a: a[k], b: b[k] }));
 }
 
-export function VersionDiff({ versionA, versionB }: Props) {
+export function VersionDiff({ versionA, versionB, mostrarConfigTecnica = false }: Props) {
   const t = useT();
   const tools = diffArr(versionA.tool_ids ?? [], versionB.tool_ids ?? []);
   const handoffKw = diffArr(versionA.handoff_keywords ?? [], versionB.handoff_keywords ?? []);
@@ -112,7 +125,9 @@ export function VersionDiff({ versionA, versionB }: Props) {
   const callbackEnabledA = callbacksHabilitados(versionA.followup);
   const callbackEnabledB = callbacksHabilitados(versionB.followup);
   const callbackEnabledChanged = callbackEnabledA !== callbackEnabledB;
-  const fields = buildFieldChanges(versionA, versionB);
+  const fields = buildFieldChanges(versionA, versionB).filter(
+    (f) => mostrarConfigTecnica || !CAMPOS_TECNICOS_DO_DIFF.has(f.key),
+  );
   const lines = diffLines(versionA.system_prompt ?? "", versionB.system_prompt ?? "");
 
   return (

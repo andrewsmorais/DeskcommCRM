@@ -99,7 +99,7 @@ type Candidate = {
 type State = {
   configured: boolean;
   /** O motor de busca escolhido por esta empresa (sem escolha = Apify). */
-  provider?: "apify" | "scavio" | "local-http";
+  provider?: "apify" | "apify-instagram" | "scavio" | "local-http";
   campaigns: Campaign[];
   candidates: Candidate[];
   agents: { id: string; name: string }[];
@@ -315,7 +315,7 @@ export function ProspectingClient() {
   const [agenteDoAviso, setAgenteDoAviso] = useState<{ id: string; aviso: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [key, setKey] = useState("");
-  const [motor, setMotor] = useState<"apify" | "scavio" | "local-http" | null>(null);
+  const [motor, setMotor] = useState<"apify" | "apify-instagram" | "scavio" | "local-http" | null>(null);
   const [settings, setSettings] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [niche, setNiche] = useState("");
@@ -939,16 +939,19 @@ export function ProspectingClient() {
                 id="prospecting-motor"
                 className="mt-2 block h-10 w-full rounded-md border bg-background px-3 text-sm sm:max-w-sm"
                 value={motorEscolhido}
-                onChange={(e) => setMotor(e.target.value as "apify" | "scavio" | "local-http")}
+                onChange={(e) => setMotor(e.target.value as "apify" | "apify-instagram" | "scavio" | "local-http")}
               >
                 <option value="apify">{t("Apify (Google Maps)")}</option>
+                <option value="apify-instagram">{t("Apify (Instagram)")}</option>
                 <option value="scavio">{t("Scavio (Google Maps)")}</option>
                 <option value="local-http">{t("Motor de busca próprio da instalação")}</option>
               </select>
               <p className="mt-2 text-xs text-muted-foreground">
                 {motorEscolhido === "local-http"
                   ? t("Usa o motor de busca que a instalação configurou. Não precisa de chave; se ele não estiver configurado, o servidor avisa ao salvar.")
-                  : t("A chave fica cifrada no servidor. Cada busca tem seu próprio limite de gasto.")}
+                  : motorEscolhido === "apify-instagram"
+                    ? t("Busca perfis do Instagram pelo nicho e pela cidade, com a mesma chave da Apify. Só recebe mensagem quem mostra telefone ou WhatsApp no perfil.")
+                    : t("A chave fica cifrada no servidor. Cada busca tem seu próprio limite de gasto.")}
               </p>
             </div>
             {!semChave && (

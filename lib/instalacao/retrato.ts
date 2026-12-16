@@ -53,6 +53,13 @@ export interface DependenciasDoRetrato {
    * exige o client de serviço, e este módulo não deve escolher isso sozinho.
    */
   contarCanais?: () => Promise<{ total: number; conectados: number } | null>;
+  /**
+   * Client para ler as credenciais de IA da organização. A RLS delas é só da
+   * plataforma desde a migration 0588 (auditoria de 15/12/2026), então quem
+   * chama passa o client de serviço — a consulta filtra `organization_id`.
+   * Ausente, usa `supabase` (e o cliente da plataforma vê nada).
+   */
+  credenciais?: SupabaseClient;
 }
 
 export async function lerRetratoDaInstalacao(
@@ -84,7 +91,7 @@ export async function lerRetratoDaInstalacao(
   // A precedência não muda: só a VALIDADA vira `origemDaChave: "org"`, porque é
   // ela que `loadCredential` aceita e que o turno consegue usar. O que passa a
   // existir é a resposta honesta para o intervalo entre as duas coisas.
-  const { data: credenciais } = await supabase
+  const { data: credenciais } = await (deps.credenciais ?? supabase)
     .from("ai_provider_credentials")
     .select("id, label, api_key_last4, validated_at")
     .eq("organization_id", orgId)
