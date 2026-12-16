@@ -79,9 +79,12 @@ async function autorizar() {
   if (supportWriteError(authUser.support)) return { erro: "forbidden_role" as const };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { erro: "forbidden_tenant" as const };
-  if (!authUser.is_platform_admin && ROLE_RANK[activeOrg.role] < ROLE_RANK.admin) {
-    return { erro: "forbidden_role" as const };
-  }
+  // `is_platform_admin` vale para QUALQUER linha de platform_admins, inclusive
+  // `support_readonly`: não é papel na organização (auditoria run-5, 16/12/2026).
+  // A conta bancária é do admin DELA; o dono (escopo full) entra pelo suporte em
+  // modo full, que resolve como admin. Antes, um membro "viewer" com linha de
+  // suporte só-leitura trocava o banco que recebe as vendas do agente.
+  if (ROLE_RANK[activeOrg.role] < ROLE_RANK.admin) return { erro: "forbidden_role" as const };
   if (await mfaEmDivida()) return { erro: "mfa_required" as const };
   return { authUser, orgId: activeOrg.orgId };
 }
