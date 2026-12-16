@@ -24,8 +24,35 @@ const { rodarUmaRodadaDeCampanha } = await import("@/lib/campanhas/rodada");
 
 type Linha = Record<string, unknown> & { id: string; status: string };
 
+/** A ordem da janela: nunca olhada primeiro, depois a olhada há mais tempo, depois a mais antiga. */
+function ordemDaJanela(a: Linha, b: Linha) {
+  const va = a.ultima_avaliacao_em as string | null;
+  const vb = b.ultima_avaliacao_em as string | null;
+  if (va !== vb) {
+    if (va == null) return -1;
+    if (vb == null) return 1;
+    return va < vb ? -1 : 1;
+  }
+  const sa = String(a.started_at);
+  const sb = String(b.started_at);
+  if (sa !== sb) return sa < sb ? -1 : 1;
+  return a.id < b.id ? -1 : 1;
+}
+
 function bancoDeMemoria(campanhas: Linha[]) {
   return {
+    // Espelho de `fn_janela_de_campanhas` (0585): UMA campanha por número, a da
+    // vez; a prova no Postgres de verdade é tests/invariants/janela-de-campanhas.test.ts.
+    rpc(_nome: string, args: { p_excluir_orgs: string[]; p_limite: number }) {
+      const daVez = new Map<string, Linha>();
+      for (const l of [...campanhas].sort(ordemDaJanela)) {
+        if (l.status !== "running" || args.p_excluir_orgs.includes(l.organization_id as string)) continue;
+        const numero = l.channel_session_id as string;
+        if (!daVez.has(numero)) daVez.set(numero, l);
+      }
+      const data = [...daVez.values()].sort(ordemDaJanela).slice(0, args.p_limite);
+      return Promise.resolve({ data, error: null });
+    },
     from(tabela: string) {
       const filtros: Array<(l: Linha) => boolean> = [];
       const ordens: Array<{ col: string; nullsFirst: boolean }> = [];
@@ -72,7 +99,8 @@ describe("a janela das campanhas gira", () => {
     const campanhas: Linha[] = Array.from({ length: 30 }, (_, i) => ({
       id: `a${String(i).padStart(7, "0")}-parada`,
       organization_id: "org-a",
-      channel_session_id: "canal-a",
+      // Um número para cada: aqui o assunto é a campanha parada (0584), não o número.
+      channel_session_id: `canal-a${i}`,
       status: "running",
       started_at: `2026-12-01T00:00:${String(i).padStart(2, "0")}Z`,
       ultima_avaliacao_em: null,
@@ -104,6 +132,39 @@ describe("a janela das campanhas gira", () => {
     await rodarUmaRodadaDeCampanha(bancoDeMemoria(campanhas), agora);
     expect(campanhas[0]!.ultima_avaliacao_em).toBe(agora.toISOString());
     expect(campanhas[1]!.ultima_avaliacao_em).toBeNull();
+  });
+});
+
+describe("uma vaga por número (auditoria de 11/12/2026, 0585)", () => {
+  it("120 campanhas da mesma empresa num número só não escondem a campanha da outra", async () => {
+    const { extraForaDaOrganizacao } = await import("@/lib/billing/extras");
+    // A empresa A TEM o extra: a rodada olha a campanha da vez do número dela e
+    // pula as outras do mesmo número — que não são carimbadas.
+    vi.mocked(extraForaDaOrganizacao).mockImplementation(async (org: string) => org !== "org-a");
+    try {
+      const campanhas: Linha[] = Array.from({ length: 120 }, (_, i) => ({
+        id: `a${String(i).padStart(7, "0")}-mesmo-numero`,
+        organization_id: "org-a",
+        channel_session_id: "canal-a",
+        status: "running",
+        started_at: `2026-12-01T00:${String(Math.floor(i / 60)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}Z`,
+        ultima_avaliacao_em: null,
+      }));
+      campanhas.push({
+        id: "b0000000-vitima",
+        organization_id: "org-b",
+        channel_session_id: "canal-b",
+        status: "running",
+        started_at: "2026-12-02T00:00:00Z",
+        ultima_avaliacao_em: null,
+      });
+      const admin = bancoDeMemoria(campanhas);
+      // Antes da 0585 as 30 vagas eram todas do número A, rodada após rodada.
+      const rodada = await rodarUmaRodadaDeCampanha(admin, new Date("2026-12-11T12:00:00Z"));
+      expect(rodada.detalhe, "a campanha da outra empresa entrou na primeira rodada").toContain("b0000000");
+    } finally {
+      vi.mocked(extraForaDaOrganizacao).mockImplementation(async () => true);
+    }
   });
 });
 

@@ -502,6 +502,37 @@ painel do dono ainda não exige o código de duas etapas (adiado). Achados novos
 
 
 
+## 14/12 — Correções da auditoria run-3 (Opus 5.5 alto)
+
+- Pedido do dono ("pode arrumar", 14/12): consertar os 2 achados confirmados da run-3
+  (`~/security-audit-skill/ChatAI-Online/run-3/REPORT.md`).
+  1. **Médio — fila das campanhas.** A 0584 deixou a janela girar, mas campanhas do MESMO número que a
+     rodada pula não são carimbadas e seguiam ocupando as vagas. Migration **0585**:
+     `fn_janela_de_campanhas(uuid[], integer)` (`security invoker`, só `service_role`) devolve UMA campanha
+     por número (`distinct on (channel_session_id)`), a da vez; `lib/campanhas/rodada.ts` lê a janela por
+     `rpc`. Provas: `lib/campanhas/janela-que-gira.test.ts` (120 campanhas num número) e
+     `tests/invariants/janela-de-campanhas.test.ts` (Postgres de verdade, inclusive os grants).
+  2. **Baixo — plano sob medida em duas abas.** `app/api/v1/admin/tenants/[id]/plano/route.ts` reivindica a
+     linha de `subscriptions` ANTES de falar com o Asaas (troca o `updated_at` lido por um novo; só uma
+     proposta consegue). Sem linha, a gravação final é `insert` e o 23505 desfaz a recorrência nova. Quem
+     perde recebe 409 sem deixar recorrência viva (`tests/unit/plano-sob-medida.test.ts`).
+- Fragmento `.changes/auditoria-3-fila-e-plano.md`.
+
+## 14/12 — Auditoria run-4: o trecho que nenhuma auditoria tinha olhado (Opus 5.5 alto)
+
+- Escopo: CRM `9e5420005528..v2.1.0` (#19 e-mail a confirmar, #15 telas de IA só do dono, leitura de
+  setores/variáveis para viewer) e página de vendas `7835191..faa9786` (cliente do Asaas por empresa,
+  cartão no servidor, um cartão um teste). Relatório em `~/security-audit-skill/ChatAI-Online/run-4/REPORT.md`.
+- **Confirmado (baixo):** o cliente ainda vê provedor e modelo de IA (cartão do agente, histórico,
+  publicar) e, pela API, preços, teto e gasto (`/api/v1/ai/{providers,budget,usage,agents,versions}`).
+  Conserto: `podeEditarConfigTecnica` também na leitura.
+- **Precisam de conferência:** conta criada pelo checkout com e-mail alheio + login Google (a confirmação
+  não troca a senha nem derruba sessões); link de confirmação assinado com `INTERNAL_SECRET` (usar
+  `chaveDeAssinatura`); cartão com zero na frente ganha outro teste (`impressao-do-cartao.ts`).
+- **Descartado:** clientes antigos do Asaas — em produção só os 4 das empresas HOMOLOGACAO.
+- 5 unidades adiadas pelo crítico e a lista de pendências gerais estão na planilha "Plano ChatAI por
+  modelo" (abas Auditorias e "Pendências 14/12").
+
 ## 14/12 — Correções da auditoria run-4 (Opus 5.5 alto)
 
 Branch `fix/auditoria-4` (CRM, PR #35) e `fix/auditoria-4-cartao` (página de vendas, PR #2 no Qwen, base

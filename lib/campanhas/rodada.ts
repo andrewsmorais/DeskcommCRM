@@ -103,11 +103,6 @@ interface CampanhaRow {
   midia: unknown;
 }
 
-const COLUNAS_DA_CAMPANHA =
-  "id, organization_id, channel_session_id, name, message_body, content_version, " +
-  "intervalo_segundos, janela_inicio_hora, janela_fim_hora, teto_diario, teto_horario, " +
-  "intervalo_max_segundos, pausa_a_cada, pausa_min_segundos, pausa_max_segundos, midia, janela_por_dia";
-
 export async function rodarUmaRodadaDeCampanha(
   admin: SupabaseClient,
   agora: Date = new Date(),
@@ -123,22 +118,18 @@ export async function rodarUmaRodadaDeCampanha(
 
   const promovidas = await promoverAgendadas(admin, idsSuspensas, agora);
 
-  let consulta = admin
-    .from("campaigns")
-    .select(COLUNAS_DA_CAMPANHA)
-    .eq("status", "running")
-    // JANELA QUE GIRA (auditoria de 09/12/2026, migration 0584). A janela é uma
-    // só para a instalação inteira; ordenada só por `started_at`, 30 campanhas
-    // que não andam (sem o extra, todos os dias da semana desligados, número
-    // desconectado) ocupavam as 30 vagas em TODA rodada, e as campanhas das
-    // outras empresas nunca eram vistas. Quem foi olhado vai para o fim da fila.
-    .order("ultima_avaliacao_em", { ascending: true, nullsFirst: true })
-    .order("started_at", { ascending: true })
-    .limit(NUMEROS_POR_RODADA * 3);
-  if (idsSuspensas.length > 0) {
-    consulta = consulta.not("organization_id", "in", `(${idsSuspensas.join(",")})`);
-  }
-  const { data: campanhas } = await consulta;
+  // JANELA QUE GIRA, UMA VAGA POR NÚMERO (auditorias de 09 e 11/12/2026,
+  // migrations 0584 e 0585). A janela é uma só para a instalação inteira.
+  // Ordenada só por `started_at`, 30 campanhas que não andam ocupavam as 30
+  // vagas em toda rodada (0584: quem foi olhado vai para o fim). E as campanhas
+  // de um mesmo número, que a rodada pula sem carimbar, continuavam na frente:
+  // 30 delas num número só escondiam as das outras empresas (0585: o banco
+  // devolve UMA por número, a da vez — `distinct on (channel_session_id)`).
+  const { data: campanhas, error: erroDaJanela } = await admin.rpc("fn_janela_de_campanhas", {
+    p_excluir_orgs: idsSuspensas,
+    p_limite: NUMEROS_POR_RODADA * 3,
+  });
+  if (erroDaJanela) logger.warn("[campanha] janela falhou", { motivo: erroDaJanela.message });
   // `as unknown as`: a lista de colunas é montada por concatenação, e o tipo
   // gerado do PostgREST só sabe inferir literal — o mesmo caminho que
   // `lib/asaas/*` já usa para tabela que ainda não está em `database.types.ts`.

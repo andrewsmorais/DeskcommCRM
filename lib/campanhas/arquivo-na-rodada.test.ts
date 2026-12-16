@@ -160,7 +160,9 @@ function banco(
         urlAssinada ? { data: { signedUrl: urlAssinada }, error: null } : { data: null, error: { message: "Object not found" } },
     }),
   };
-  return { admin: { from, storage } as unknown as SupabaseClient, consultas, tabelas };
+  // A janela do worker vem da função do banco (0585): uma campanha por número.
+  const rpc = async () => ({ data: [campanha], error: null });
+  return { admin: { from, storage, rpc } as unknown as SupabaseClient, consultas, tabelas };
 }
 
 beforeEach(() => {
