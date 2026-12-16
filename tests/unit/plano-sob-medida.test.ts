@@ -23,6 +23,11 @@ const estado = {
   upserts: [] as Record<string, unknown>[],
   inserts: [] as Array<{ tabela: string; linha: Record<string, unknown> }>,
   falhaNoUpsert: false,
+  /** Outra proposta trocou o `updated_at` antes desta (duas abas). */
+  outraPropostaVenceu: false,
+  /** Sem linha ainda, outra proposta criou primeiro (23505). */
+  chaveUnicaTomada: false,
+  reivindicacoes: 0,
 };
 const asaas = {
   criadas: [] as Record<string, unknown>[],
@@ -43,20 +48,38 @@ function consulta(tabela: string) {
     if (tabela === "user_organizations") return { data: { user_id: "u1" }, error: null };
     return { data: null, error: null };
   };
+  // A gravação da linha: `update(...).eq(org)` (há linha) ou `insert` (não há).
+  // A reivindicação é um `update({ updated_at })` encadeado até `.select("id")`.
+  let alteracao: Record<string, unknown> | null = null;
+  const gravarLinha = (linha: Record<string, unknown>) => {
+    if (estado.falhaNoUpsert) return { error: { message: "falhou" } };
+    if (estado.chaveUnicaTomada) return { error: { code: "23505", message: "duplicate key" } };
+    estado.upserts.push(linha);
+    return { error: null };
+  };
   Object.assign(b, {
-    select: () => b,
+    select: () => {
+      if (alteracao) {
+        estado.reivindicacoes += 1;
+        const venceu = !estado.outraPropostaVenceu;
+        return Promise.resolve({ data: venceu ? [{ id: "s1" }] : [], error: null });
+      }
+      return b;
+    },
     eq: () => b,
     is: () => b,
     order: () => b,
     limit: () => b,
     maybeSingle: async () => resultado(),
-    insert: async (linha: Record<string, unknown>) => {
-      estado.inserts.push({ tabela, linha });
-      return { error: null };
+    update: (a: Record<string, unknown>) => {
+      alteracao = a;
+      return b;
     },
-    upsert: async (linha: Record<string, unknown>) => {
-      if (estado.falhaNoUpsert) return { error: { message: "falhou" } };
-      estado.upserts.push(linha);
+    then: (r: (v: unknown) => unknown) =>
+      Promise.resolve(alteracao ? gravarLinha(alteracao) : resultado()).then(r),
+    insert: async (linha: Record<string, unknown>) => {
+      if (tabela === "subscriptions") return gravarLinha(linha);
+      estado.inserts.push({ tabela, linha });
       return { error: null };
     },
   });
@@ -120,6 +143,9 @@ beforeEach(() => {
   estado.upserts = [];
   estado.inserts = [];
   estado.falhaNoUpsert = false;
+  estado.outraPropostaVenceu = false;
+  estado.chaveUnicaTomada = false;
+  estado.reivindicacoes = 0;
   asaas.criadas = [];
   asaas.apagadas = [];
   asaas.clientes = [];
@@ -288,5 +314,47 @@ describe("POST /api/v1/admin/tenants/[id]/plano — plano sob medida", () => {
     });
     expect(res.status).toBe(200);
     expect(asaas.apagadas).not.toContain("sub_antiga");
+  });
+
+  // Auditoria de 11/12/2026: duas propostas para a mesma empresa ao mesmo tempo
+  // (duas abas). A que chega depois não pode criar recorrência no Asaas que
+  // nenhuma linha acompanhe.
+  describe("duas propostas ao mesmo tempo", () => {
+    const proposta = {
+      valor_mensal_cents: 19990,
+      limites: ABAIXO,
+      cobrar_no_asaas: true,
+      primeiro_vencimento: daqui(3),
+    };
+
+    it("com linha: a que perdeu a vez recebe 409 sem criar nada no Asaas", async () => {
+      estado.clienteSalvo = "cus_existente";
+      estado.assinatura = { plan_type: "impulso", status: "canceled", updated_at: "2026-12-10T10:00:00Z" };
+      estado.outraPropostaVenceu = true;
+      const res = await pedir(proposta);
+      expect(res.status).toBe(409);
+      expect(estado.reivindicacoes).toBe(1);
+      expect(asaas.criadas).toHaveLength(0);
+      expect(estado.upserts).toHaveLength(0);
+    });
+
+    it("com linha: a que ganhou a vez grava normalmente", async () => {
+      estado.clienteSalvo = "cus_existente";
+      estado.assinatura = { plan_type: "impulso", status: "canceled", updated_at: "2026-12-10T10:00:00Z" };
+      const res = await pedir(proposta);
+      expect(res.status).toBe(200);
+      expect(estado.reivindicacoes).toBe(1);
+      expect(estado.upserts[0]).toMatchObject({ asaas_subscription_id: "sub_nova" });
+    });
+
+    it("sem linha: se a outra criou primeiro, desfaz a recorrência nova e devolve 409", async () => {
+      estado.clienteSalvo = "cus_existente";
+      estado.chaveUnicaTomada = true;
+      const res = await pedir(proposta);
+      expect(res.status).toBe(409);
+      expect(asaas.criadas).toHaveLength(1);
+      expect(asaas.apagadas).toEqual(["sub_nova"]);
+      expect(estado.upserts).toHaveLength(0);
+    });
   });
 });

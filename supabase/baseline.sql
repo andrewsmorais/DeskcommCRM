@@ -50252,6 +50252,35 @@ create index if not exists campaigns_janela_que_gira_idx
   on public.campaigns (ultima_avaliacao_em asc nulls first, started_at asc)
   where status = 'running';
 
+-- ---- janela das campanhas: uma vaga por número (migration 0585) ----
+-- Auditoria de 11/12/2026: campanhas do mesmo número puladas sem carimbo
+-- ocupavam a janela única e as das outras empresas quase nunca entravam.
+-- ⚠️ Cria função: fica ANTES da VARREDURA anon.
+create or replace function public.fn_janela_de_campanhas(p_excluir_orgs uuid[], p_limite integer)
+returns setof public.campaigns
+language sql
+stable
+security invoker
+set search_path = public, pg_temp
+as $$
+  select c.*
+  from (
+    select distinct on (cc.channel_session_id) cc.*
+    from public.campaigns cc
+    where cc.status = 'running'
+      and not (cc.organization_id = any (coalesce(p_excluir_orgs, '{}'::uuid[])))
+    order by cc.channel_session_id, cc.ultima_avaliacao_em asc nulls first, cc.started_at asc, cc.id
+  ) c
+  order by c.ultima_avaliacao_em asc nulls first, c.started_at asc, c.id
+  limit greatest(1, least(coalesce(p_limite, 30), 200));
+$$;
+
+comment on function public.fn_janela_de_campanhas(uuid[], integer) is
+  'Janela do worker de campanhas: UMA campanha running por número (a da vez), ordenadas por quem foi olhado há mais tempo. Só service_role (0585).';
+
+revoke execute on function public.fn_janela_de_campanhas(uuid[], integer) from public, anon, authenticated;
+grant execute on function public.fn_janela_de_campanhas(uuid[], integer) to service_role;
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ DE PROPÓSITO, NENHUMA FUNÇÃO É CRIADA DEPOIS DESTE BLOCO. Apêndice que cria

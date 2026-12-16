@@ -136,7 +136,9 @@ function banco({ pausaAplicada = true, erroNaPausa = false } = {}) {
     };
     return builder;
   };
-  return { admin: { from } as unknown as SupabaseClient, consultas, tabelas };
+  // A janela do worker vem da função do banco (0585): uma campanha por número.
+  const rpc = async () => ({ data: [CAMPANHA], error: null });
+  return { admin: { from, rpc } as unknown as SupabaseClient, consultas, tabelas };
 }
 
 beforeEach(() => {
