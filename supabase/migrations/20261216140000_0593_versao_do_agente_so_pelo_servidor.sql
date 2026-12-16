@@ -25,4 +25,10 @@
 revoke insert, update, delete, truncate on public.ai_agent_versions from anon, authenticated;
 revoke insert, update, delete, truncate on public.ai_agents from anon, authenticated;
 
+-- As tabelas viraram "só do servidor" para a sessão: as travas restritivas de
+-- suporte e de segundo fator (support_write_*, mfa_write_*) perdem o objeto e saem,
+-- pelo mesmo mecanismo que a instalação usa — senão o próximo chamador da função
+-- (ex.: a provisionadora de um módulo) as tiraria e mudaria o núcleo.
+do $f$ begin perform public.fn_aplicar_travas_de_suporte(); end $f$;
+
 notify pgrst, 'reload schema';
