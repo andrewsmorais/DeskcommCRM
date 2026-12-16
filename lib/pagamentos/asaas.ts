@@ -26,6 +26,7 @@ import type {
   EstadoDaCobranca,
   PedidoDeCobranca,
 } from "./tipos";
+import { ErroDoBanco, type CodigoDoErroDoBanco } from "./erro";
 
 const BASE: Record<CredencialDoBanco["ambiente"], string> = {
   production: "https://api.asaas.com",
@@ -38,17 +39,10 @@ const PAGINA: Record<CredencialDoBanco["ambiente"], string> = {
   sandbox: "https://sandbox.asaas.com",
 };
 
-export class ErroDoAsaas extends Error {
-  constructor(
-    readonly codigo:
-      | "chave_recusada"
-      | "sem_permissao"
-      | "recusado"
-      | "indisponivel"
-      | "resposta_invalida",
-    readonly detalhe: string | null = null,
-  ) {
-    super(codigo);
+/** O erro comum a todo banco, com o nome antigo que os chamadores do Asaas usam. */
+export class ErroDoAsaas extends ErroDoBanco {
+  constructor(codigo: CodigoDoErroDoBanco, detalhe: string | null = null) {
+    super(codigo, detalhe);
     this.name = "ErroDoAsaas";
   }
 }

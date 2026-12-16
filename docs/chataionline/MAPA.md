@@ -665,3 +665,43 @@ junto com a instalação do Hermes (assistente do dono no Telegram, na própria 
   `ai_agent_versions` legíveis pela REST (muitos leitores com `select *`; trocar por grant de coluna
   pede passar por todos) e o editor legado do agente de VOZ mostrando o modelo (só aparece para quem
   tem o extra de ligações — hoje só a empresa do dono).
+
+## 15/12 (noite) — Auditoria da cobrança e do painel + mais bancos (Opus 5.5 alto)
+
+Branch `feat/auditoria-e-bancos` (a partir da `main` com o #36 e o #38). Migration **0592**.
+
+**Auditoria de segurança** do painel do dono e da cobrança pelo agente (leitura do código; a
+organização, a autenticação do aviso, a cifra da chave e os grants das tabelas estavam certos).
+Três correções, com teste que reprova sem elas (sabotagem conferida):
+- **Desconto forçado:** o cliente podia convencer o agente a gerar link barato, pagar, e o negócio
+  ia sozinho para "Pago" — e o valor do negócio era SOBRESCRITO pelo valor barato. Agora o agente
+  recusa cobrar menos que o valor do negócio (`valor_abaixo_do_negocio`, passa para uma pessoa) e o
+  valor cobrado só preenche negócio sem valor (`lib/pagamentos/cobrancas.ts`).
+- **Conferência:** só conta pagamento DESTE checkout/referência, mesmo que o banco ignore o filtro
+  (`asaas.conferirCobranca`; o mesmo princípio no Mercado Pago).
+- **Chave `dskp_`:** exige que quem a criou siga dono com escopo `full` (`lib/admin/chave-de-leitura.ts`).
+
+**Mais bancos (pedido do dono, 15/12):**
+- **Mercado Pago** (`lib/pagamentos/mercadopago.ts`): preferência do Checkout Pro com valor livre,
+  `external_reference` = id da cobrança, aviso em `notification_url` em cada link. O aviso NUNCA vale
+  sozinho: a rota pergunta `GET /v1/payments/{id}` com o token da organização.
+- **InfinitePay** (`lib/pagamentos/infinitepay.ts`): link do Checkout Integrado com a InfiniteTag,
+  `order_nsu` = id da cobrança. O aviso não tem assinatura → todo aviso passa por `/payment_check`.
+  Limites: sem API Key o link não vence (o vencimento de 24 h é nosso; pago depois ainda vale) e não
+  há conferência periódica (só o aviso, que a InfinitePay reenvia até dar 2xx); estorno não é lido.
+- **Despachante** `lib/pagamentos/bancos.ts` (switch exaustivo); `ErroDoBanco` comum (`erro.ts`).
+- **Mais de um banco:** `payment_connections.selected_at` (0592) — o link novo sai do último salvo;
+  cobranças antigas são conferidas no banco delas (cron e consulta por `provider`).
+- Pago a menor não quita (rota do aviso compara com `amount_cents`).
+
+**Links dos produtos — Kiwify, Cakto, Hotmart, Kirvano** (opção A escolhida pelo dono): essas
+plataformas não criam link com valor livre (Kiwify não tem rota de checkout; Cakto só cobra oferta
+cadastrada e exige CPF). Tabela `payment_product_links` (0592, server-side only), tela em
+Configurações › Pagamentos, ferramenta do agente `enviar_link_do_produto` (escolhe só o id; preço da
+empresa; link só do domínio da plataforma). O negócio vai a "Aguardando pagamento"; o "Pago" vem pelo
+aviso de venda que já existe em Conexões — **Kiwify, Cakto e Hotmart sim; Kirvano NÃO** (formato do
+aviso não é público; para fazer: pegar um aviso de exemplo no painel da Kirvano, Integrações › Webhook).
+
+**NÃO medido:** chamadas reais ao Mercado Pago e à InfinitePay (formatos tirados da documentação de
+15/12; o campo `url` do link da InfinitePay veio de relato de integração real, e se o aviso usa
+`webhook_url` ou `webhook.url` a documentação não deixa claro — mandamos `webhook_url`); tela no navegador.

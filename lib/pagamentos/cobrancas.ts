@@ -24,9 +24,16 @@ import { logger } from "@/lib/logger";
 import { etapaDoEvento, emReais, type EventoDaVenda } from "@/lib/webhooks/plataformas-de-venda";
 import { etapasDoFunil, EVENTOS_DE_POS_VENDA } from "@/lib/webhooks/negocio-da-venda";
 
-import * as asaas from "./asaas";
-import { conexaoDaOrganizacao, credencialDaConexao, type ConexaoDePagamento } from "./conexao";
-import type { EstadoDaCobranca } from "./tipos";
+import { conferirNoBanco, criarNoBanco, type Buscar } from "./bancos";
+import {
+  avisoDaConexao,
+  conexaoDaOrganizacao,
+  conexaoDoAgente,
+  credencialDaConexao,
+  type ConexaoDePagamento,
+} from "./conexao";
+import { ErroDoBanco } from "./erro";
+import { ehProvedorDePagamento, NOME_DO_BANCO, type EstadoDaCobranca } from "./tipos";
 
 /** Abaixo disto o banco recusa ou a taxa come a venda. */
 export const VALOR_MINIMO_CENTS = 500;
@@ -203,9 +210,9 @@ export async function criarCobrancaParaConversa(
     valorCents: number;
     descricao: string;
   },
-  buscar?: asaas.Buscar,
+  buscar?: Buscar,
 ): Promise<CobrancaParaOAgente> {
-  const conexao = await conexaoDaOrganizacao(admin, p.organizationId).catch(() => null);
+  const conexao = await conexaoDoAgente(admin, p.organizationId).catch(() => null);
   if (!conexao) throw new CobrancaRecusada("sem_banco");
   if (conexao.estado !== "active") throw new CobrancaRecusada("banco_com_problema", conexao.motivo);
   if (!Number.isInteger(p.valorCents) || p.valorCents < VALOR_MINIMO_CENTS)
@@ -268,16 +275,18 @@ export async function criarCobrancaParaConversa(
 
   let noBanco: { idNoBanco: string; link: string };
   try {
-    noBanco = await asaas.criarCobranca(
+    noBanco = await criarNoBanco(
+      conexao.provedor,
       cred,
       { referencia: id, valorCents: p.valorCents, descricao, validadeMinutos: VALIDADE_MINUTOS },
       paginaDeRetorno(),
+      await avisoDaConexao(admin, conexao),
       buscar,
     );
   } catch (err) {
     // A cobrança não existe no banco: a linha some, para não virar pendência fantasma.
     await admin.from("payment_charges").delete().eq("organization_id", p.organizationId).eq("id", id);
-    if (err instanceof asaas.ErroDoAsaas) {
+    if (err instanceof ErroDoBanco) {
       if (err.codigo === "chave_recusada" || err.codigo === "sem_permissao") {
         await admin
           .from("payment_connections")
@@ -363,6 +372,66 @@ export async function criarCobrancaParaConversa(
   );
 }
 
+/**
+ * O agente mandou o link de checkout de um PRODUTO (Kiwify, Cakto, Hotmart,
+ * Kirvano — 0592). Não há cobrança no banco: o preço e o link são da empresa. O
+ * negócio aberto do contato vai para "Aguardando pagamento" (onde o follow-up de
+ * recuperação se arma), e a confirmação chega pelo aviso de venda da plataforma.
+ * Devolve `false` quando a conversa não é da organização.
+ */
+export async function acompanharLinkDeProduto(
+  admin: SupabaseClient,
+  p: {
+    organizationId: string;
+    conversationId: string;
+    agentId: string | null;
+    produto: { id: string; plataforma: string; nome: string; precoCents: number; link: string };
+  },
+): Promise<boolean> {
+  const { data: conversa } = await admin
+    .from("conversations")
+    .select("id, contact_id")
+    .eq("organization_id", p.organizationId)
+    .eq("id", p.conversationId)
+    .maybeSingle();
+  if (!conversa) return false;
+  const negocio = await negocioDoContato(admin, p.organizationId, (conversa as { contact_id: string }).contact_id);
+
+  void audit({
+    action: "pagamento.link_de_produto_enviado",
+    organizationId: p.organizationId,
+    bypassedRls: true,
+    metadata: {
+      produto_id: p.produto.id,
+      plataforma: p.produto.plataforma,
+      price_cents: p.produto.precoCents,
+      lead_id: negocio?.id ?? null,
+      conversation_id: p.conversationId,
+      agent_id: p.agentId,
+    },
+  });
+
+  if (negocio) {
+    await andarComONegocio(admin, {
+      organizationId: p.organizationId,
+      leadId: negocio.id,
+      evento: "aguardando_pagamento",
+      actor: p.agentId
+        ? { type: "ai_agent", id: p.agentId, agent_id: p.agentId, role: "ai_operator" }
+        : { type: "webhook_source", id: p.produto.id },
+      campos: {
+        plataforma: p.produto.plataforma,
+        link_checkout: p.produto.link,
+        valor: emReais(p.produto.precoCents),
+        produto: p.produto.nome,
+      },
+      valorCents: p.produto.precoCents,
+      motivo: "Link do produto enviado pelo agente",
+    });
+  }
+  return true;
+}
+
 /** Para onde cada estado pode ir. Pago só volta como estorno. */
 const TRANSICOES: Record<EstadoDaCobranca, readonly EstadoDaCobranca[]> = {
   pending: ["paid", "expired", "canceled", "refunded"],
@@ -428,7 +497,7 @@ export async function aplicarEstado(
       campos: { plataforma: cobranca.provider },
       motivo:
         novo === "paid"
-          ? `Pagamento confirmado pelo ${cobranca.provider === "asaas" ? "Asaas" : "banco"}`
+          ? `Pagamento confirmado pelo ${ehProvedorDePagamento(cobranca.provider) ? NOME_DO_BANCO[cobranca.provider] : "banco"}`
           : "Pagamento estornado",
     });
   }
@@ -460,12 +529,17 @@ export async function conferirAgora(
   admin: SupabaseClient,
   cobranca: LinhaDaCobranca,
   conexao: ConexaoDePagamento,
-  buscar?: asaas.Buscar,
+  buscar?: Buscar,
 ): Promise<EstadoDaCobranca> {
   if (cobranca.status !== "pending" || !cobranca.provider_checkout_id) return cobranca.status;
   const cred = await credencialDaConexao(admin, conexao);
   if (!cred) return cobranca.status;
-  const r = await asaas.conferirCobranca(cred, cobranca.provider_checkout_id, buscar, cobranca.id);
+  const r = await conferirNoBanco(
+    conexao.provedor,
+    cred,
+    { idNoBanco: cobranca.provider_checkout_id, referencia: cobranca.id, valorCents: Number(cobranca.amount_cents) },
+    buscar,
+  );
   const agora = new Date();
   if (r.estado === "paid" || r.estado === "refunded") {
     const mudou = await aplicarEstado(admin, cobranca, r.estado, {
@@ -491,7 +565,7 @@ export async function consultarCobrancaDaConversa(
   admin: SupabaseClient,
   organizationId: string,
   conversationId: string,
-  buscar?: asaas.Buscar,
+  buscar?: Buscar,
 ): Promise<CobrancaParaOAgente | null> {
   const { data } = await admin
     .from("payment_charges")
@@ -503,8 +577,9 @@ export async function consultarCobrancaDaConversa(
     .maybeSingle();
   if (!data) return null;
   const linha = data as LinhaDaCobranca;
-  if (linha.status === "pending") {
-    const conexao = await conexaoDaOrganizacao(admin, organizationId).catch(() => null);
+  if (linha.status === "pending" && ehProvedorDePagamento(linha.provider)) {
+    // A cobrança é conferida no banco DELA — que pode não ser mais o do agente.
+    const conexao = await conexaoDaOrganizacao(admin, organizationId, linha.provider).catch(() => null);
     if (conexao) {
       const estado = await conferirAgora(admin, linha, conexao, buscar);
       return paraOAgente({ ...linha, status: estado, paid_at: estado === "paid" ? new Date().toISOString() : linha.paid_at });

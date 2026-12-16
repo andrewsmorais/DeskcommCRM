@@ -6,11 +6,14 @@ const conexao = {
   organizationId: "22222222-2222-4222-8222-222222222222",
   provedor: "asaas",
 };
+const conexaoMp = { ...conexao, provedor: "mercadopago" };
 const cobranca = {
   id: "33333333-3333-4333-8333-333333333333",
   organization_id: conexao.organizationId,
   status: "pending",
+  amount_cents: 19790,
 };
+const confirmarAvisoMp = vi.fn();
 
 const conexaoPeloToken = vi.fn();
 const tokenDoAviso = vi.fn();
@@ -24,7 +27,11 @@ vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
 vi.mock("@/lib/pagamentos/conexao", () => ({
   conexaoPeloToken: (...a: unknown[]) => conexaoPeloToken(...a),
   tokenDoAviso: (...a: unknown[]) => tokenDoAviso(...a),
+  credencialDaConexao: vi.fn(async () => ({ chave: "APP_USR-ficticio", ambiente: "production" })),
   LeituraDaConexaoFalhou: class extends Error {},
+}));
+vi.mock("@/lib/pagamentos/mercadopago", () => ({
+  confirmarAviso: (...a: unknown[]) => confirmarAvisoMp(...a),
 }));
 vi.mock("@/lib/pagamentos/cobrancas", () => ({
   aplicarEstado: (...a: unknown[]) => aplicarEstado(...a),
@@ -65,6 +72,47 @@ beforeEach(() => {
   aplicarEstado.mockReset().mockResolvedValue(true);
   filtros.length = 0;
   linhaDoBanco = cobranca;
+  confirmarAvisoMp.mockReset();
+});
+
+describe("aviso do Mercado Pago (sem assinatura: vale a conferência no banco)", () => {
+  const avisoMp = () =>
+    new NextRequest(`http://localhost/api/v1/webhooks/pagamentos/${TOKEN}`, {
+      method: "POST",
+      body: JSON.stringify({ type: "payment", data: { id: "789" } }),
+    });
+
+  it("pagamento confirmado pelo Mercado Pago, pelo valor cheio: acha pela referência e marca paga", async () => {
+    conexaoPeloToken.mockResolvedValue(conexaoMp);
+    confirmarAvisoMp.mockResolvedValue({ novoEstado: "paid", referencia: cobranca.id, idDoPagamento: "789", valorPagoCents: 19790 });
+    const r = await POST(avisoMp(), ctx);
+    expect(r.status).toBe(200);
+    expect(filtros).toEqual(
+      expect.arrayContaining([
+        ["organization_id", conexao.organizationId],
+        ["provider", "mercadopago"],
+        ["id", cobranca.id],
+      ]),
+    );
+    expect(aplicarEstado).toHaveBeenCalledWith(expect.anything(), cobranca, "paid", expect.objectContaining({ idDoPagamento: "789" }));
+    expect(tokenDoAviso).not.toHaveBeenCalled();
+  });
+
+  it("pago a MENOR não quita a cobrança", async () => {
+    conexaoPeloToken.mockResolvedValue(conexaoMp);
+    confirmarAvisoMp.mockResolvedValue({ novoEstado: "paid", referencia: cobranca.id, idDoPagamento: "789", valorPagoCents: 500 });
+    const r = await POST(avisoMp(), ctx);
+    expect(r.status).toBe(200);
+    expect(aplicarEstado).not.toHaveBeenCalled();
+  });
+
+  it("Mercado Pago fora do ar: 503, para ele reenviar", async () => {
+    conexaoPeloToken.mockResolvedValue(conexaoMp);
+    const { ErroDoBanco } = await import("@/lib/pagamentos/erro");
+    confirmarAvisoMp.mockRejectedValue(new ErroDoBanco("indisponivel"));
+    expect((await POST(avisoMp(), ctx)).status).toBe(503);
+    expect(aplicarEstado).not.toHaveBeenCalled();
+  });
 });
 
 describe("aviso de pagamento do banco", () => {

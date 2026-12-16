@@ -6,6 +6,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { env } from "@/lib/env";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 
 import type { AmbienteDePagamento, CredencialDoBanco, ProvedorDePagamento } from "./tipos";
@@ -23,10 +24,12 @@ export interface ConexaoDePagamento {
   agenteDeRecuperacaoId: string | null;
   esperaMinutos: number;
   avisoCadastrado: boolean;
+  /** Quando a organização escolheu este banco para o agente (0592). O mais recente vale. */
+  escolhidaEm: string | null;
 }
 
 const COLUNAS =
-  "id, organization_id, provider, environment, api_key_last4, status, status_reason, max_amount_cents, recovery_agent_id, recovery_after_minutes, provider_webhook_id";
+  "id, organization_id, provider, environment, api_key_last4, status, status_reason, max_amount_cents, recovery_agent_id, recovery_after_minutes, provider_webhook_id, selected_at";
 
 type Linha = {
   id: string;
@@ -40,6 +43,7 @@ type Linha = {
   recovery_agent_id: string | null;
   recovery_after_minutes: number;
   provider_webhook_id: string | null;
+  selected_at: string | null;
 };
 
 function paraConexao(l: Linha): ConexaoDePagamento {
@@ -55,6 +59,7 @@ function paraConexao(l: Linha): ConexaoDePagamento {
     agenteDeRecuperacaoId: l.recovery_agent_id,
     esperaMinutos: l.recovery_after_minutes,
     avisoCadastrado: !!l.provider_webhook_id,
+    escolhidaEm: l.selected_at,
   };
 }
 
@@ -78,6 +83,63 @@ export async function conexaoDaOrganizacao(
     .maybeSingle();
   if (error) throw new LeituraDaConexaoFalhou();
   return data ? paraConexao(data as Linha) : null;
+}
+
+/**
+ * O banco que o AGENTE usa para cobrar: a conexão escolhida por último em
+ * Configurações › Pagamentos (`selected_at`, 0592). A empresa pode ter mais de um
+ * banco conectado — as cobranças antigas de cada um seguem sendo conferidas pelo
+ * banco delas —, mas o link novo sai sempre de um só. Erro de leitura LANÇA.
+ */
+export async function conexaoDoAgente(
+  admin: SupabaseClient,
+  organizationId: string,
+): Promise<ConexaoDePagamento | null> {
+  const { data, error } = await admin
+    .from("payment_connections")
+    .select(COLUNAS)
+    .eq("organization_id", organizationId)
+    .order("selected_at", { ascending: false, nullsFirst: false })
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new LeituraDaConexaoFalhou();
+  return data ? paraConexao(data as Linha) : null;
+}
+
+/** Todas as conexões da organização (uma por banco), para a tela. Erro de leitura LANÇA. */
+export async function conexoesDaOrganizacao(
+  admin: SupabaseClient,
+  organizationId: string,
+): Promise<ConexaoDePagamento[]> {
+  const { data, error } = await admin
+    .from("payment_connections")
+    .select(COLUNAS)
+    .eq("organization_id", organizationId)
+    .order("selected_at", { ascending: false, nullsFirst: false });
+  if (error) throw new LeituraDaConexaoFalhou();
+  return ((data ?? []) as Linha[]).map(paraConexao);
+}
+
+/** O endereço do NOSSO aviso, que vai junto em cada link (Mercado Pago, InfinitePay). */
+export function enderecoDoAviso(caminho: string): string {
+  return `${env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, "")}/api/v1/webhooks/pagamentos/${caminho}`;
+}
+
+/** O endereço do aviso desta conexão, ou null se não deu para ler o caminho. */
+export async function avisoDaConexao(
+  admin: SupabaseClient,
+  conexao: Pick<ConexaoDePagamento, "id" | "organizationId">,
+): Promise<string | null> {
+  const { data, error } = await admin
+    .from("payment_connections")
+    .select("webhook_path_token")
+    .eq("organization_id", conexao.organizationId)
+    .eq("id", conexao.id)
+    .maybeSingle();
+  if (error || !data) return null;
+  const caminho = (data as { webhook_path_token: string | null }).webhook_path_token;
+  return caminho ? enderecoDoAviso(caminho) : null;
 }
 
 /** A conexão dona do endereço do aviso. O token do caminho é a fonte confiável da organização. */

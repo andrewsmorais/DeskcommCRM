@@ -753,6 +753,56 @@ const HOSTS_DECLARADOS: Record<string, EntradaDeHost> = {
     motivo:
       "endpoint oficial de produção do provedor de cobrança Asaas autorizado pelo proprietário para assinaturas dos planos. É o destino da API, e não a marca que aparece na interface.",
   },
+  "api.mercadopago.com": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "endpoint da API do Mercado Pago para a cobrança pelo agente (`lib/pagamentos/mercadopago.ts`, 0592): criar a preferência do Checkout Pro e conferir o pagamento, com o Access Token da PRÓPRIA organização. Nada lê chave do `.env`.",
+  },
+  "api.checkout.infinitepay.io": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "endpoint do Checkout Integrado da InfinitePay para a cobrança pelo agente (`lib/pagamentos/infinitepay.ts`, 0592): criar o link e confirmar cada aviso em `/payment_check`, com a InfiniteTag da organização.",
+  },
+  "infinitepay.io": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "domínio das páginas de pagamento da InfinitePay. `linkDaInfinitePay` só aceita link de checkout cujo host seja infinitepay.io ou subdomínio dele — o agente nunca envia link de outro endereço. Também reconhece o link da InfiniteTag colado na tela.",
+  },
+  "kiwify.com.br": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "domínio do checkout da Kiwify. `lib/pagamentos/links-de-produto.ts` (0592) só aceita link de produto da Kiwify neste domínio (ou subdomínio), para o agente nunca enviar link de outro endereço. O código não chama o host.",
+  },
+  "kiwify.app": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "domínio alternativo do checkout da Kiwify, aceito pelo mesmo filtro de links de produto (0592). O código não chama o host.",
+  },
+  "kiwify.com": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "domínio alternativo da Kiwify, aceito pelo mesmo filtro de links de produto (0592). O código não chama o host.",
+  },
+  "pay.kiwify.com.br": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "exemplo do link de checkout da Kiwify no campo da tela Configurações › Pagamentos (links de produto, 0592). O código não chama o host.",
+  },
+  "cakto.com.br": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "domínio do checkout da Cakto. O filtro de links de produto (0592) só aceita link da Cakto neste domínio. O código não chama o host.",
+  },
+  "hotmart.com": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "domínio do checkout da Hotmart. O filtro de links de produto (0592) só aceita link da Hotmart neste domínio. O código não chama o host.",
+  },
+  "kirvano.com": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "domínio do checkout da Kirvano. O filtro de links de produto (0592) só aceita link da Kirvano neste domínio. O código não chama o host.",
+  },
   "asaas.com": {
     categoria: "FORNECEDOR",
     motivo:

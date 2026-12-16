@@ -39,6 +39,7 @@ import {
   type LinhaDaCobranca,
 } from "@/lib/pagamentos/cobrancas";
 import { conexaoDaOrganizacao, type ConexaoDePagamento } from "@/lib/pagamentos/conexao";
+import { ehProvedorDePagamento } from "@/lib/pagamentos/tipos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -108,13 +109,21 @@ export async function conferirPagamentos(
   if (error) throw new Error(`leitura das cobranças falhou: ${error.message}`);
   const cobrancas = (data ?? []) as unknown as (LinhaDaCobranca & { last_checked_at: string | null })[];
 
+  // Por organização E banco: cada cobrança é conferida no banco que a criou, mesmo
+  // que a empresa tenha escolhido outro banco para o agente depois.
   const conexoes = new Map<string, ConexaoDePagamento | null>();
   for (const c of cobrancas) {
     try {
-      if (!conexoes.has(c.organization_id)) {
-        conexoes.set(c.organization_id, await conexaoDaOrganizacao(admin, c.organization_id));
+      const chave = `${c.organization_id}:${c.provider}`;
+      if (!conexoes.has(chave)) {
+        conexoes.set(
+          chave,
+          ehProvedorDePagamento(c.provider)
+            ? await conexaoDaOrganizacao(admin, c.organization_id, c.provider)
+            : null,
+        );
       }
-      const conexao = conexoes.get(c.organization_id);
+      const conexao = conexoes.get(chave);
       if (!conexao) {
         await tocar(admin, c, agora);
         continue;

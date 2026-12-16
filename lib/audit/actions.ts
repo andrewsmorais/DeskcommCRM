@@ -1224,6 +1224,11 @@ export const AUDIT_ACTIONS = [
   "pagamento.cobranca_atualizada",
   /** Rodada do cron conferir-pagamentos que mudou alguma cobrança ou passou conversa adiante. */
   "pagamento.conferencia_run",
+  /** O agente mandou o link de checkout de um produto (Kiwify, Cakto, Hotmart, Kirvano — 0592). */
+  "pagamento.link_de_produto_enviado",
+  /** Link de produto cadastrado ou removido em Configurações › Pagamentos. */
+  "pagamento.link_de_produto_salvo",
+  "pagamento.link_de_produto_removido",
 ] as const;
 
 /** Um código de auditoria. Derivado de `AUDIT_ACTIONS` — não redigite a lista. */

@@ -13,11 +13,13 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
-import { conexaoDaOrganizacao } from "@/lib/pagamentos/conexao";
+import { conexoesDaOrganizacao } from "@/lib/pagamentos/conexao";
+import { linksDaOrganizacao } from "@/lib/pagamentos/links-de-produto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { emReais } from "@/lib/webhooks/plataformas-de-venda";
 
 import { FormularioDePagamentos } from "./_form";
+import { LinksDeProduto } from "./_links-de-produto";
 
 export const metadata = { title: "Pagamentos" };
 export const dynamic = "force-dynamic";
@@ -41,8 +43,9 @@ export default async function PagamentosPage() {
   }
 
   const admin = createAdminClient();
-  const [conexao, agentes, cobrancas] = await Promise.all([
-    conexaoDaOrganizacao(admin, activeOrg.orgId).catch(() => null),
+  const [conexoes, produtos, agentes, cobrancas] = await Promise.all([
+    conexoesDaOrganizacao(admin, activeOrg.orgId).catch(() => []),
+    linksDaOrganizacao(admin, activeOrg.orgId),
     admin
       .from("ai_agents")
       .select("id, name")
@@ -94,23 +97,33 @@ export default async function PagamentosPage() {
 
       <FormularioDePagamentos
         idioma={idioma}
-        conexao={
-          conexao
-            ? {
-                ambiente: conexao.ambiente,
-                final: conexao.final,
-                estado: conexao.estado,
-                motivo: conexao.motivo,
-                tetoReais: conexao.tetoCents === null ? null : conexao.tetoCents / 100,
-                agenteDeRecuperacaoId: conexao.agenteDeRecuperacaoId,
-                esperaHoras: conexao.esperaMinutos / 60,
-                avisoCadastrado: conexao.avisoCadastrado,
-              }
-            : null
-        }
+        conexoes={conexoes.map((c, i) => ({
+          banco: c.provedor,
+          // A lista vem do escolhido por último para o mais antigo: o primeiro é o do agente.
+          escolhida: i === 0,
+          ambiente: c.ambiente,
+          final: c.final,
+          estado: c.estado,
+          motivo: c.motivo,
+          tetoReais: c.tetoCents === null ? null : c.tetoCents / 100,
+          agenteDeRecuperacaoId: c.agenteDeRecuperacaoId,
+          esperaHoras: c.esperaMinutos / 60,
+          avisoCadastrado: c.avisoCadastrado,
+        }))}
         agentes={((agentes.data ?? []) as { id: string; name: string }[]).map((a) => ({
           id: a.id,
           nome: a.name,
+        }))}
+      />
+
+      <LinksDeProduto
+        idioma={idioma}
+        produtos={produtos.map((p) => ({
+          id: p.id,
+          plataforma: p.plataforma,
+          nome: p.nome,
+          preco: emReais(p.precoCents),
+          link: p.link,
         }))}
       />
 

@@ -11,20 +11,26 @@
  *  - `consultar_pagamento`: a última cobrança da conversa, conferida no banco
  *    na hora se ainda pendente — para o agente responder "já caiu?" com o fato.
  *
- * A organização e a conversa vêm do TURNO, nunca do modelo: a ferramenta não
- * aceita id nenhum como argumento.
+ *  - `enviar_link_do_produto` (0592): para quem vende na Kiwify, Cakto, Hotmart
+ *    ou Kirvano — o link de checkout de um produto que a empresa cadastrou, com o
+ *    preço dela. Só existe quando há produto cadastrado; independe de banco.
+ *
+ * A organização e a conversa vêm do TURNO, nunca do modelo. A única escolha do
+ * modelo é QUAL produto da lista — e o id é conferido de novo, na organização.
  */
 import { z } from "zod";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { conexaoDaOrganizacao } from "@/lib/pagamentos/conexao";
+import { conexaoDoAgente } from "@/lib/pagamentos/conexao";
 import {
+  acompanharLinkDeProduto,
   CobrancaRecusada,
   consultarCobrancaDaConversa,
   criarCobrancaParaConversa,
   VALOR_MINIMO_CENTS,
   type CobrancaParaOAgente,
 } from "@/lib/pagamentos/cobrancas";
+import { linkDaOrganizacao, linksDaOrganizacao, NOME_DA_PLATAFORMA } from "@/lib/pagamentos/links-de-produto";
 import { emReais } from "@/lib/webhooks/plataformas-de-venda";
 
 import { tool } from "../edge/llm/run-model-call";
@@ -73,14 +79,70 @@ function paraOModelo(c: CobrancaParaOAgente) {
 }
 
 /**
- * Monta as ferramentas, ou `null` quando a organização não tem banco ativo.
- * Erro de leitura da conexão = sem ferramentas (o turno segue).
+ * Monta as ferramentas, ou `null` quando a organização não tem nem banco ativo
+ * nem produto cadastrado. Erro de leitura = sem a ferramenta (o turno segue).
  */
 export async function ferramentasDePagamento(ctx: ContextoDasFerramentasDePagamento) {
   const admin = createAdminClient();
-  const conexao = await conexaoDaOrganizacao(admin, ctx.organizationId).catch(() => null);
-  if (!conexao || conexao.estado !== "active") return null;
-  const teto = conexao.tetoCents !== null ? ` O limite por cobrança é ${emReais(conexao.tetoCents)}.` : "";
+  const [conexao, produtos] = await Promise.all([
+    conexaoDoAgente(admin, ctx.organizationId).catch(() => null),
+    linksDaOrganizacao(admin, ctx.organizationId).catch(() => []),
+  ]);
+  // `unknown`: cada ferramenta tem o seu esquema; quem as junta é o turno (Object.assign).
+  const ferramentas: Record<string, unknown> = {};
+  if (conexao && conexao.estado === "active") Object.assign(ferramentas, ferramentasDoBanco(ctx, admin, conexao.tetoCents));
+  if (produtos.length > 0) {
+    ferramentas.enviar_link_do_produto = tool({
+      description:
+        "Devolve o link de checkout de um produto que a empresa vende (preço fixo, definido pela empresa), para você enviar ao cliente. " +
+        "Use quando o cliente decidiu comprar UM destes produtos. Escolha pelo id da lista; nunca invente link nem preço. " +
+        "Envie o link exatamente como veio. Produtos: " +
+        produtos
+          .map((pr) => `${pr.id} = ${pr.nome} (${emReais(pr.precoCents)}, ${NOME_DA_PLATAFORMA[pr.plataforma]})`)
+          .join("; ") +
+        ".",
+      inputSchema: z.object({
+        produto_id: z.string().uuid().describe("o id do produto, copiado da lista da descrição"),
+      }),
+      execute: async ({ produto_id }: { produto_id: string }) => {
+        try {
+          const produto = await linkDaOrganizacao(admin, ctx.organizationId, produto_id);
+          if (!produto) {
+            return {
+              ok: false,
+              error: { code: "produto_nao_encontrado", message: "Esse produto não está na lista. Confira o id e tente de novo." },
+            };
+          }
+          await acompanharLinkDeProduto(admin, {
+            organizationId: ctx.organizationId,
+            conversationId: ctx.conversationId,
+            agentId: ctx.agentId,
+            produto,
+          });
+          return {
+            ok: true,
+            link: produto.link,
+            produto: produto.nome,
+            valor: emReais(produto.precoCents),
+            message: "Envie este link ao cliente. Quando a compra for aprovada, a plataforma avisa o sistema.",
+          };
+        } catch (err) {
+          ctx.noteRunError(err instanceof Error ? err : new Error(String(err)));
+          return { ok: false, error: { code: "erro_interno", message: "Não consegui pegar o link agora. Siga atendendo sem inventar link." } };
+        }
+      },
+    });
+  }
+  return Object.keys(ferramentas).length > 0 ? ferramentas : null;
+}
+
+/** As duas ferramentas do banco conectado (gerar link com valor e conferir). */
+function ferramentasDoBanco(
+  ctx: ContextoDasFerramentasDePagamento,
+  admin: ReturnType<typeof createAdminClient>,
+  tetoCents: number | null,
+) {
+  const teto = tetoCents !== null ? ` O limite por cobrança é ${emReais(tetoCents)}.` : "";
 
   return {
     gerar_link_de_pagamento: tool({

@@ -18,8 +18,8 @@ vi.mock("@/lib/webhooks/negocio-da-venda", () => ({
   etapasDoFunil: vi.fn(async () => []),
   EVENTOS_DE_POS_VENDA: new Set<string>(),
 }));
-vi.mock("./conexao", () => ({
-  conexaoDaOrganizacao: vi.fn(async () => ({
+vi.mock("./conexao", () => {
+  const conexao = {
     id: "conn-1",
     organizationId: "org-1",
     provedor: "asaas",
@@ -31,9 +31,15 @@ vi.mock("./conexao", () => ({
     agenteDeRecuperacaoId: null,
     esperaMinutos: 60,
     avisoCadastrado: true,
-  })),
-  credencialDaConexao: vi.fn(async () => ({ chave: "chave-ficticia", ambiente: "sandbox" })),
-}));
+    escolhidaEm: null,
+  };
+  return {
+    conexaoDaOrganizacao: vi.fn(async () => conexao),
+    conexaoDoAgente: vi.fn(async () => conexao),
+    avisoDaConexao: vi.fn(async () => "https://crm.exemplo.com/api/v1/webhooks/pagamentos/abc"),
+    credencialDaConexao: vi.fn(async () => ({ chave: "chave-ficticia", ambiente: "sandbox" })),
+  };
+});
 vi.mock("./asaas", async (orig) => {
   const real = (await orig()) as Record<string, unknown>;
   return {
