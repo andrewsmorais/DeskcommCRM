@@ -404,7 +404,10 @@ describe("DELETE /api/v1/billing/trocar-plano", () => {
         troca: {
           plano: "essencial",
           tipo: "downgrade",
-          efetiva_em: "2026-12-01T00:00:00.000Z",
+          // Relativa a hoje, nunca uma data fixa: a assinatura de teste começou há 15
+          // dias, e uma data fixa vira "renovação já paga" (409) no dia em que o
+          // calendário a alcança — foi o que reprovou o CI em 16/12/2026.
+          efetiva_em: new Date(Date.now() + 15 * 86_400_000).toISOString(),
           valor_cents: null,
           link: null,
           pedida_em: null,
