@@ -8,6 +8,92 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [2.3.0] — 2026-12-16
+
+### Adicionado
+
+- **O agente de IA gera o link de pagamento e sabe quando o cliente pagou** Em Configurações › Pagamentos, a empresa conecta a conta dela do Asaas colando
+  a chave da API. O sistema cadastra sozinho, na conta do Asaas, o aviso de
+  pagamento. A partir daí o agente de IA ganha duas ferramentas: gerar o link de
+  pagamento (Pix ou cartão, válido por 24 horas, ligado àquele cliente) e
+  conferir se o cliente já pagou. Quando o link é enviado, o negócio vai para a
+  etapa "Aguardando pagamento", onde o follow-up de recuperação pode começar
+  sozinho; quando o pagamento cai, o negócio vai para "Pago" e o follow-up para.
+  O sistema também confere no Asaas, a cada 15 minutos, o que o aviso não
+  resolveu. Opcionalmente, depois de um tempo sem pagamento, a conversa passa para
+  um agente de recuperação escolhido na mesma tela. A tela mostra as últimas
+  cobranças e um valor máximo por cobrança pode ser definido.
+
+- **O agente cobra também pelo Mercado Pago e pela InfinitePay, e manda o link dos produtos da Kiwify, Cakto, Hotmart e Kirvano** Em Configurações › Pagamentos, além do Asaas, a empresa pode conectar o Mercado Pago
+  (colando o Access Token) ou a InfinitePay (colando a InfiniteTag). O agente gera o
+  link de pagamento pelo banco escolhido, e o pagamento é confirmado sozinho: cada aviso
+  desses dois bancos é conferido de novo no próprio banco antes de valer, e pagamento a
+  menor não quita a cobrança. Dá para ter mais de um banco conectado; o link novo sai do
+  último salvo. Para quem vende na Kiwify, Cakto, Hotmart ou Kirvano, que não criam link
+  com qualquer valor, a mesma tela ganha "Links dos produtos": a empresa cadastra o nome,
+  o preço e o link de checkout de cada produto, e o agente manda o link certo. Com o aviso
+  de venda ligado em Conexões, o negócio vai para "Pago" sozinho na Kiwify, Cakto e
+  Hotmart; na Kirvano, por enquanto, a confirmação é manual.
+
+- **Painel do dono com gráficos, busca de cliente por nome ou CPF e acesso só de leitura para um assistente** No painel do dono, as Métricas ganham a aba Visão geral: cartões grandes com quem
+  está usando agora, assinaturas ativas, receita mensal, gasto de IA, testes,
+  atrasados, cancelados e reembolsados, e gráficos de empresas por situação,
+  assinaturas por plano, pagamentos recebidos por mês (lidos do Asaas) e crescimento.
+  A tela nova Buscar pessoa acha um cliente pelo nome, e-mail, telefone ou CPF/CNPJ e
+  mostra o histórico dele: assinatura, pagamentos, cancelamento, reembolso e uso do
+  sistema. A tela Assistente do dono cria uma chave só de leitura para um assistente
+  externo (por exemplo, o Hermes no Telegram) consultar esses mesmos números; ele não
+  consegue enviar mensagem, reembolsar, cancelar nem apagar nada, e cada consulta
+  fica registrada na auditoria.
+
+- **Prospecção também pelo Instagram, com a mesma chave da Apify** Na Prospecção, "Onde buscar as empresas" ganha a opção Apify (Instagram). Ela busca
+  perfis do Instagram pelo nicho e pela cidade, com a mesma chave da Apify usada no
+  Google Maps. O telefone vem do contato comercial do perfil, do link do WhatsApp ou
+  de um número com DDD escrito na bio; quem não mostra número entra na lista sem
+  telefone e não recebe mensagem. A prospecção continua disponível só para quem tem
+  o extra "Prospecção e campanhas".
+
+### Corrigido
+
+- **Fila das campanhas com uma vaga por número e plano sob medida sem cobrança duplicada** Duas correções da auditoria de segurança de 11/12/2026. A fila das campanhas
+  passa a dar uma vaga por número: uma empresa com muitas campanhas em andamento
+  no mesmo número não atrasa mais as campanhas das outras empresas. E ativar o
+  plano sob medida da mesma empresa em duas abas ao mesmo tempo não cria mais uma
+  cobrança extra no Asaas: a segunda tentativa é recusada com um aviso para
+  recarregar a página, sem criar nada. A atualização aplica a mudança no banco
+  sozinha e não pede ação manual.
+
+- **Configuração de IA fora do alcance do cliente, links assinados com chave própria e conta do checkout protegida** Correções da auditoria de segurança de 14/12/2026. Quem não é dono da
+  plataforma não recebe mais provedor, modelo, chave, preços, teto, limites, tokens
+  nem custo de IA: nem na tela (cartão e editor do agente, histórico, janela de
+  publicar, Execuções, Evolução, execuções e teste do agente, roteador e "O que o
+  agente sabe"), nem pela API. O link de confirmação de e-mail, o convite de equipe
+  e os códigos de recuperação passam a usar chaves próprias, e não mais a chave do
+  agendador: links de confirmação e convites enviados antes da atualização deixam
+  de valer uma vez (o botão de reenviar ou de copiar o link gera outro), e os
+  códigos de recuperação já emitidos continuam valendo. Quando o dono do e-mail
+  entra com o Google numa conta criada pelo checkout, a senha escolhida no
+  checkout é trocada, e as outras sessões, os tokens de API, os fatores de dois
+  passos e os convites pendentes criados antes caem; a primeira tela é a Equipe,
+  com o aviso de conferir quem está lá. Uma sessão encerrada deixa de ler o banco
+  na hora, em vez de seguir valendo por até uma hora. E o banco deixa de entregar
+  a telemetria, o teto e as chaves de IA a quem não é dono da plataforma, mesmo
+  lido diretamente. A atualização aplica as
+  mudanças no banco sozinha e não pede ação manual.
+
+- **Correções de segurança da auditoria — cobrança pelo agente, conta bancária e configuração de IA** O agente não gera mais link de pagamento por um valor menor que o valor do negócio
+  registrado pela equipe — pedido de desconto passa para uma pessoa —, e o valor cobrado
+  não substitui mais o valor do negócio. A conferência de pagamento passou a contar só o
+  pagamento daquela cobrança, mesmo que o banco devolva outros. E a chave do assistente do
+  dono deixa de funcionar na hora em que quem a criou perde o acesso completo ao painel.
+
+  A auditoria também fechou mais três pontos. Pela API do banco de dados, um administrador
+  de empresa conseguia gravar e publicar uma versão do agente com outro modelo de IA, que
+  rodava na chave da instalação: agora agente e versão só são gravados pelo servidor,
+  depois da trava da plataforma. Só o administrador da própria empresa conecta ou troca o
+  banco e os links de produto. E o cliente que já pagou o link mais novo não é mais passado
+  ao agente de recuperação por causa de um link antigo que ficou sem pagar.
+
 ## [2.2.0] — 2026-12-10
 
 ### Adicionado
@@ -9574,7 +9660,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.2.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.0.2...v2.1.0
 [2.0.2]: https://github.com/melgarafael/DeskcommCRM/compare/v2.0.1...v2.0.2
