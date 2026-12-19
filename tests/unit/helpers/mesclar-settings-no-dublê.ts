@@ -5,17 +5,16 @@
  * MESMO dublê do teste, para que as conferências de cada teste sigam valendo. A
  * atomicidade real é provada no Postgres (`tests/invariants/mesclar-settings-da-organizacao.test.ts`).
  */
-type Cadeia = Record<string, (...a: unknown[]) => unknown>;
-
+/* eslint-disable @typescript-eslint/no-explicit-any */
 export async function mesclarSettingsNoDuble(
   admin: { from: (t: string) => unknown },
   orgId: string,
   parcial: Record<string, unknown>,
   bloco?: string,
 ): Promise<Record<string, unknown> | null> {
-  const leitura = (admin.from("organizations") as Cadeia).select("settings") as Cadeia;
-  const lido = (await ((leitura.eq("id", orgId) as Cadeia).maybeSingle?.() ??
-    (leitura.eq("id", orgId) as Cadeia).single?.())) as { data?: { settings?: unknown } | null; error?: unknown };
+  const db = admin as any;
+  const leitura = db.from("organizations").select("settings").eq("id", orgId);
+  const lido = await (typeof leitura.maybeSingle === "function" ? leitura.maybeSingle() : leitura.single());
   if (lido?.error) return null;
   const bruto = lido?.data?.settings;
   const atual = bruto && typeof bruto === "object" && !Array.isArray(bruto) ? (bruto as Record<string, unknown>) : {};
@@ -27,18 +26,12 @@ export async function mesclarSettingsNoDuble(
   } else {
     novo = { ...atual, ...parcial };
   }
-  const escrita = ((admin.from("organizations") as Cadeia).update({ settings: novo }) as Cadeia).eq(
-    "id",
-    orgId,
-  ) as Cadeia & PromiseLike<unknown>;
+  const escrita = db.from("organizations").update({ settings: novo }).eq("id", orgId);
   if (typeof escrita.select === "function") {
-    const r = (await ((escrita.select("settings") as Cadeia).maybeSingle() as Promise<unknown>)) as {
-      data?: unknown;
-      error?: unknown;
-    };
+    const r = await escrita.select("settings").maybeSingle();
     if (r?.error || !r?.data) return null;
     return novo;
   }
-  const r = (await escrita) as { error?: unknown } | undefined;
-  return r && (r as { error?: unknown }).error ? null : novo;
+  const r = await escrita;
+  return r?.error ? null : novo;
 }

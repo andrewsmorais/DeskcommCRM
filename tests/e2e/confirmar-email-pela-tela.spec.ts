@@ -110,8 +110,16 @@ test("[P0] conta do checkout confirma o e-mail antes de entrar", async ({ page }
     );
   });
 
-  await test.step("abrir o link do e-mail libera a entrada", async () => {
+  await test.step("abrir o link SÓ mostra o botão; filtro de e-mail que abre o link não confirma", async () => {
     await page.goto(linkDeConfirmacao(userId, EMAIL));
+    await expect(page.getByTestId("confirmar-email-botao")).toBeVisible({ timeout: 30_000 });
+    const { data } = await db.auth.admin.getUserById(userId);
+    expect(data.user?.app_metadata?.email_a_confirmar).toBe(true);
+    await page.screenshot({ path: path.join(EVIDENCIA, "2a-link-mostra-o-botao.png"), fullPage: true });
+  });
+
+  await test.step("clicar no botão do link libera a entrada", async () => {
+    await page.getByTestId("confirmar-email-botao").click();
     await expect(page).not.toHaveURL(/\/confirmar-email|\/login/, { timeout: 30_000 });
     await page.screenshot({
       path: path.join(EVIDENCIA, "2-email-confirmado-entrou.png"),
