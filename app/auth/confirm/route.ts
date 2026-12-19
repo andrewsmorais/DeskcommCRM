@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { sessaoDoJwt } from "@/lib/auth/sessao-do-jwt";
+import { contaDoCheckoutARetomarPelaRecuperacao, reivindicarContaDoCheckout } from "@/lib/auth/confirmacao-de-email";
 import type { EmailOtpType } from "@supabase/supabase-js";
 
 import { createClient } from "@/lib/supabase/server";
@@ -140,6 +142,26 @@ export async function GET(request: NextRequest) {
   }
 
   if (type === "recovery") {
+    // Recuperação de senha numa conta do checkout: o link PROVOU a caixa de
+    // e-mail, então tudo o que o comprador deixou de pé cai antes de a pessoa
+    // escolher a senha nova (auditoria run-6, C11) — a mesma reivindicação do
+    // retorno pelo Google. Só quando o link VERIFICOU agora: na sessão
+    // preservada (link repetido ou inválido) ninguém provou nada aqui.
+    if (!sessaoPreservada && contaDoCheckoutARetomarPelaRecuperacao(usuario)) {
+      const reivindicada = await reivindicarContaDoCheckout(usuario.id, {
+        manterSessao: sessaoDoJwt(data?.session?.access_token),
+      });
+      if (!reivindicada) {
+        await supabase.auth.signOut();
+        return redirectTo("/login?error=link_invalido");
+      }
+      await audit({
+        action: "auth.conta_do_checkout_reivindicada",
+        actorUserId: usuario.id,
+        metadata: { provider: "recovery" },
+        requestId,
+      });
+    }
     return redirectTo("/login/reset");
   }
 

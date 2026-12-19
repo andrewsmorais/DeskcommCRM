@@ -152,6 +152,21 @@ export function temOutraFormaDeEntrar(user: {
 }
 
 /** Conta criada pelo checkout, com outra forma de entrar, ainda não reivindicada. */
+/**
+ * A recuperação de senha PROVA a caixa de e-mail do mesmo jeito que o Google
+ * (auditoria run-6, C11): o link de recuperação só chega a quem lê aquela caixa.
+ * Por isso, numa conta criada pelo checkout e ainda não reivindicada, ela
+ * reivindica também — mesmo sem outra forma de entrar ligada. Antes, quem
+ * retomava a conta pelo "esqueci a senha" herdava as chaves de API, os convites
+ * pendentes e os fatores que o comprador tinha deixado.
+ */
+export function contaDoCheckoutARetomarPelaRecuperacao(user: {
+  app_metadata?: Record<string, unknown> | null;
+}): boolean {
+  const meta = user.app_metadata ?? {};
+  return typeof meta[MARCA_EMAIL_A_CONFIRMAR] === "boolean" && !meta.conta_reivindicada_em;
+}
+
 export function contaDoCheckoutAReivindicar(user: {
   identities?: Array<{ provider?: string | null }> | null;
   app_metadata?: Record<string, unknown> | null;
