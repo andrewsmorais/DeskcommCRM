@@ -10,6 +10,7 @@ import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
 import { hashesParaConferir, normalizeRecoveryCode } from "@/lib/auth/recovery-codes";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export type UseRecoveryCodeResult =
   | { ok: false; error: "invalid_or_used" }
@@ -44,6 +45,18 @@ export async function useRecoveryCode(
     code: normalizeRecoveryCode(String(rawInput.code ?? "")),
   });
   if (!parsed.success) {
+    await delay(200);
+    return { ok: false, error: "invalid_or_used" };
+  }
+
+  // Teto de tentativas por IP e por e-mail (auditoria run-6, reforço). O espaço
+  // de códigos (31^8) já torna a força bruta inviável, mas cada tentativa varre a
+  // lista de usuários do Auth; sem teto, a rota servia de amplificador. A resposta
+  // é a mesma da recusa comum: o teto não revela se o e-mail existe.
+  const QUINZE_MIN = 15 * 60_000;
+  const porIp = checkRateLimit(`recovery-code:ip:${ip ?? "sem-ip"}`, 20, QUINZE_MIN);
+  const porEmail = checkRateLimit(`recovery-code:email:${parsed.data.email}`, 5, QUINZE_MIN);
+  if (!porIp.ok || !porEmail.ok) {
     await delay(200);
     return { ok: false, error: "invalid_or_used" };
   }

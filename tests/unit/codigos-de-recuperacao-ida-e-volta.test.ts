@@ -103,6 +103,9 @@ const cliente = createSupabaseJs("http://banco.teste", "chave-de-servico", {
 });
 
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+// O teto de tentativas (auditoria run-6) tem teste próprio
+// (`codigo-de-recuperacao-teto-de-tentativas.test.ts`); aqui ele não interfere.
+vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: () => ({ ok: true, retryAfterSeconds: 0 }) }));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => ({ get: () => null })) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined), isServiceRoleConfigured: () => true }));
 vi.mock("@/lib/auth/server", () => ({ sessionAal: async () => "aal2" }));
