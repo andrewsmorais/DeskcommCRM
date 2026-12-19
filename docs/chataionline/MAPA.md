@@ -725,3 +725,45 @@ ações de configuração e em `podeEditarConfigTecnica` (mesma raiz do achado m
 porque só o dono tem linha de plataforma), config técnica de IA pela REST em `ai_routers`/voz,
 reivindicação da conta do checkout, convites, códigos de recuperação, troca de chave do banco com
 cobranças abertas, troca de provedor na prospecção. Próxima: rodada 6, perfil standard.
+
+## 19/12 — Stone/Ton nos links de produto + auditoria run-6 (Opus 5.5 alto)
+
+**Stone e Ton** (PR #42, migration 0594): entram na lista de links de produto,
+como a Kirvano. O link é criado no app da conta Stone/Ton e colado em
+Configurações › Pagamentos; a confirmação do pagamento é manual. Só aceita links
+https dos domínios do grupo Stone (`stone.com.br`, `ton.com.br`, `pagar.me`) —
+nenhuma das duas publica o endereço exato do link. Se um link real for recusado,
+pedir ao dono só o host e acrescentar.
+
+**Auditoria run-6** (skill security-audit, perfil quick; saída em
+`~/security-audit-skill/ChatAI-Online/run-6/`): as 7 áreas que a run-5 deixou de
+fora. 4 caçadores + 4 verificadores independentes + sonda num Postgres real com o
+baseline. Tudo confirmado foi corrigido na branch `feat/auditoria-run6`:
+
+| # | O quê | Correção |
+|---|---|---|
+| C3 | recuperação de agente legado publicava o modelo do corpo na chave da instalação | `reconcile/route.ts` usa `configTecnicaDaPlataforma()` para quem não é o dono |
+| C4 | admin gravava `ai_routers` pela REST (modelo do classificador na chave da instalação) | 0595 revoga escrita de anon/authenticated em `ai_routers`/`ai_router_members` |
+| C5/C7 | linha `support_readonly` passava pelos portões de escrita da organização e da config técnica | `loadAuthUser` só liga `is_platform_admin` com escopo `full` |
+| C6 | escrita da instalação (Google, Meta, SMTP, marca, cadastro, planos, suspensão…) só pedia `requirePlatformAdmin` | `requirePlatformAdminParaEscrita()` (escopo `full`) |
+| C8 | políticas de escrita da 0588 aceitavam qualquer linha de plataforma | `fn_is_platform_admin_full()` nas escritas (0595) |
+| C9 | conta do checkout sem e-mail provado aceitava convite de outra organização | `aplicarConvite` recusa `email_a_confirmar` |
+| C10 | `api_tokens.created_by` escolhido pela REST; chave sobrevivia à reivindicação | `api_tokens_emissao` exige `created_by = auth.uid()` (0595) |
+| C11 | recuperação de senha de conta do checkout não reivindicava | `/auth/confirm` recovery reivindica quando o link verificou |
+| C1 | agente reaproveitava link pendente da conta antiga após trocar chave/banco | reuso filtra `connection_id`; trocar a chave solta as pendentes |
+| C2 | chave da Scavio ia para a Apify na troca de motor | `providerRequest` recusa `sk_` antes da rede |
+
+Decisão do dono (19/12): **todo cliente usa a chave OpenAI da instalação, e só o
+dono escolhe o modelo** (modelo Umbler Talk). As correções C3, C4 e C8 fecham as
+portas achadas; a troca de modelo no ponto final do motor para `agente_publicado`
+foi recusada pelo verificador porque sobrescreveria as escolhas do próprio dono.
+
+**Testes e2e que falhavam desde a 2.3.0 (4):** o editor do agente travava o
+SALVAR quando a IA "não estava pronta" (agora só o Publicar espera); a semente de
+capacidades criava a versão com a data de hoje na 1ª vez; o teste do acervo
+esperava o cadastro de chave que o cliente não tem mais.
+
+**Fica de fora (deferido):** corrida de leitura-mescla-escrita em
+`organizations.settings` (`definirVendaPeloCanal` e irmãs); a parede de
+`email_a_confirmar` mora só no app (RLS e bearer não a conhecem); varredura de
+todas as tabelas graváveis pela REST cujo dado chega ao modelo de IA.
