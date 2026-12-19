@@ -44,7 +44,10 @@ describe("0588 — políticas", () => {
       ["delete", "insert", "select", "update"].map((c) => `${t}_plataforma_${c}`),
     );
     for (const l of r.rows) {
-      expect(l.regra, l.policyname).toMatch(/fn_is_platform_admin\(\)/);
+      // Ler: qualquer linha de plataforma. Escrever: só escopo `full` (0595, run-6 C8).
+      expect(l.regra, l.policyname).toMatch(
+        l.cmd === "SELECT" ? /fn_is_platform_admin\(\)/ : /fn_is_platform_admin_full\(\)/,
+      );
       expect(l.regra, l.policyname).not.toMatch(/fn_user_org_ids|fn_role_at_least/);
     }
   });
