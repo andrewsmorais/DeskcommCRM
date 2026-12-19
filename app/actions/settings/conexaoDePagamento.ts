@@ -148,6 +148,9 @@ export async function salvarConexaoDePagamento(
   };
 
   let avisoCadastrado = !!atual?.provider_webhook_id;
+  // O aviso NOVO cadastrado na conta do Asaas nesta chamada — para desfazer se a
+  // gravação abaixo falhar (auditoria run-6, reforço).
+  let avisoNovo: { cred: { chave: string; ambiente: typeof ambiente }; id: string } | null = null;
 
   if (chave) {
     const cred = { chave, ambiente };
@@ -202,6 +205,7 @@ export async function salvarConexaoDePagamento(
         });
       }
     }
+    if (idDoAviso) avisoNovo = { cred, id: idDoAviso };
     // Mercado Pago e InfinitePay levam o aviso dentro de cada link: não há o que cadastrar.
     avisoCadastrado = avisoNaConta(banco) ? !!idDoAviso : true;
     Object.assign(valores, {
@@ -219,7 +223,12 @@ export async function salvarConexaoDePagamento(
     ? admin.from("payment_connections").update(valores).eq("organization_id", orgId).eq("id", atual.id)
     : admin.from("payment_connections").insert(valores);
   const { error } = await gravacao;
-  if (error) return { ok: false, error: "erro_ao_gravar" };
+  if (error) {
+    // A conta do Asaas ficaria com um aviso cujo endereço nunca foi gravado aqui
+    // (todo aviso dele daria 404). Desfaz o que esta chamada cadastrou.
+    if (avisoNovo) await asaas.removerAviso(avisoNovo.cred, avisoNovo.id).catch(() => undefined);
+    return { ok: false, error: "erro_ao_gravar" };
+  }
 
   // Chave trocada (pode ser outra conta): os links pendentes feitos com a chave
   // anterior deixam de ser REAPROVEITADOS pelo agente (auditoria run-6, C1). A

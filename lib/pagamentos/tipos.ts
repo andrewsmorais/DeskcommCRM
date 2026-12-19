@@ -34,6 +34,12 @@ export type EstadoDaCobranca = (typeof ESTADOS_DA_COBRANCA)[number];
 export interface CredencialDoBanco {
   chave: string;
   ambiente: AmbienteDePagamento;
+  /**
+   * A chave CIFRADA que foi lida, quando veio do banco de dados: serve de versão
+   * para não marcar como "com problema" uma conexão cuja chave já foi trocada
+   * entre a leitura e a resposta do banco (auditoria run-6, reforço).
+   */
+  versao?: string;
 }
 
 export interface PedidoDeCobranca {
