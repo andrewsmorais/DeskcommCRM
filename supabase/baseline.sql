@@ -50753,7 +50753,8 @@ grant execute on function public.fn_eu_oculto_telefone(uuid) to authenticated, s
 -- ---- plataforma com escopo full: quem ESCREVE no que é só da plataforma (migration 0595) ----
 -- Ver o cabeçalho da migration 0595 (auditoria run-6, C8 e C10). Fica ANTES da
 -- varredura de anon porque cria função; as políticas que a usam (0588 e
--- api_tokens) foram corrigidas no próprio lugar delas, mais abaixo.
+-- api_tokens) foram corrigidas no próprio lugar delas, mais abaixo. Desde a 0597
+-- exige também a sessão viva, como `fn_is_platform_admin()` (0587).
 create or replace function public.fn_is_platform_admin_full()
 returns boolean
 language sql
@@ -50761,7 +50762,7 @@ stable
 security definer
 set search_path = ''
 as $f$
-  select exists (
+  select public.fn_sessao_do_jwt_viva() and exists (
     select 1 from public.platform_admins
     where user_id = auth.uid() and revoked_at is null and scope = 'full'
   );
@@ -54479,6 +54480,57 @@ comment on table public.payment_product_links is
 -- no bloco da 0588 e no das chaves de API).
 revoke insert, update, delete, truncate on public.ai_routers from anon, authenticated;
 revoke insert, update, delete, truncate on public.ai_router_members from anon, authenticated;
+do $f$ begin perform public.fn_aplicar_travas_de_suporte(); end $f$;
+
+-- ---- escrita pela plataforma só com escopo full; acervo só pelo servidor (migration 0597) ----
+-- Ver o cabeçalho da migration 0597 (auditoria run-6). A sessão viva em
+-- `fn_is_platform_admin_full()` foi corrigida no lugar da função (antes da varredura).
+-- 2) Acervo de conhecimento: pela REST o cliente só LÊ. Todo gravador real de
+--    `ai_chunks` e `ai_knowledge_versions` é o servidor (indexador e
+--    `lib/ai/rag/version.ts`, com a service role). Pela REST, o admin gravava
+--    `embedding_model` e forçava a reindexação do acervo inteiro na chave da
+--    instalação, ou plantava trechos.
+revoke insert, update, delete, truncate on public.ai_chunks from anon, authenticated;
+revoke insert, update, delete, truncate on public.ai_knowledge_versions from anon, authenticated;
+
+-- 3) Toda política de ESCRITA com o ramo `or fn_is_platform_admin()` passa a
+--    exigir escopo `full`. Esse ramo aceitava qualquer linha de plataforma: uma
+--    linha `support_readonly` que fosse membro de uma organização gravava ali
+--    como dona (a trava de suporte isenta as organizações de que a pessoa é
+--    membro) — contatos, conversas, funis, campanhas, financeiro, a própria
+--    `organizations` (configurações, teto de IA)... A mesma classe da C5/C8.
+--    LER segue igual: só as políticas INSERT/UPDATE/DELETE/ALL são reescritas.
+--    Fica no FIM: os blocos anteriores recriam as políticas a cada update.sh, e
+--    quem vale é a última reescrita.
+do $$
+declare
+  p record;
+  papeis text;
+  usar text;
+  checar text;
+begin
+  for p in
+    select schemaname, tablename, policyname, cmd, roles, qual, with_check
+      from pg_policies
+     where schemaname = 'public'
+       and permissive = 'PERMISSIVE'
+       and cmd in ('INSERT', 'UPDATE', 'DELETE', 'ALL')
+       and (coalesce(qual, '') || ' ' || coalesce(with_check, '')) ~ 'fn_is_platform_admin\(\)'
+  loop
+    select string_agg(case when r = 'public' then 'public' else quote_ident(r) end, ', ')
+      into papeis from unnest(p.roles) r;
+    usar := replace(p.qual, 'fn_is_platform_admin()', 'fn_is_platform_admin_full()');
+    checar := replace(p.with_check, 'fn_is_platform_admin()', 'fn_is_platform_admin_full()');
+    execute format('drop policy %I on public.%I', p.policyname, p.tablename);
+    execute format(
+      'create policy %I on public.%I as permissive for %s to %s%s%s',
+      p.policyname, p.tablename, p.cmd, papeis,
+      case when usar is not null and p.cmd <> 'INSERT' then ' using (' || usar || ')' else '' end,
+      case when checar is not null and p.cmd <> 'DELETE' then ' with check (' || checar || ')' else '' end
+    );
+  end loop;
+end $$;
+
 do $f$ begin perform public.fn_aplicar_travas_de_suporte(); end $f$;
 
 notify pgrst, 'reload schema';
