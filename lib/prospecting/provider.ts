@@ -82,6 +82,15 @@ const runSchema = z.object({
 const ACTOR = "compass~crawler-google-places";
 /** Provider adapter: same Actor and normalization contract as the existing Maps workflows. */
 export async function providerRequest(key: string, path: string, body?: unknown): Promise<unknown> {
+  // A guarda irmã de `conferirFormato` da Scavio, no sentido contrário: a chave
+  // da Scavio (`sk_`) nunca vai para a Apify. A credencial é uma coluna só por
+  // organização; na janela em que a escolha já virou Apify e a chave salva ainda
+  // é a da Scavio (ou se a troca falhar no meio), esta chamada mandava o segredo
+  // da Scavio a outro fornecedor (auditoria run-6, C2).
+  if (key.trim().startsWith("sk_"))
+    throw new ProspectingError(
+      "A chave salva é da Scavio, não da Apify. Salve a chave da Apify na tela de prospecção.",
+    );
   let response: Response;
   try {
     response = await fetch(`https://api.apify.com/v2/${path}`, {
