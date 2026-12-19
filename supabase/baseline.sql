@@ -54407,4 +54407,15 @@ revoke insert, update, delete, truncate on public.ai_agents from anon, authentic
 -- pelo mesmo mecanismo que a instalação usa — senão o próximo chamador da função
 -- (ex.: a provisionadora de um módulo) as tiraria e mudaria o núcleo.
 do $f$ begin perform public.fn_aplicar_travas_de_suporte(); end $f$;
+
+-- ---- links de produto: Stone e Ton (migration 0594) ----
+-- Ver o cabeçalho da migration 0594. Só alarga o CHECK; idempotente, sem função nova.
+alter table public.payment_product_links
+  drop constraint if exists payment_product_links_plataforma_conhecida;
+alter table public.payment_product_links
+  add constraint payment_product_links_plataforma_conhecida
+  check (platform in ('kiwify', 'cakto', 'hotmart', 'kirvano', 'stone', 'ton'));
+comment on table public.payment_product_links is
+  'Links de checkout de produtos (Kiwify, Cakto, Hotmart, Kirvano, Stone, Ton) que o agente envia. Server-side only: RLS ligada sem policies e grants revogados de anon/authenticated.';
+
 notify pgrst, 'reload schema';

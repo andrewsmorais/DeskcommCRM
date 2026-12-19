@@ -803,6 +803,21 @@ const HOSTS_DECLARADOS: Record<string, EntradaDeHost> = {
     motivo:
       "domínio do checkout da Kirvano. O filtro de links de produto (0592) só aceita link da Kirvano neste domínio. O código não chama o host.",
   },
+  "stone.com.br": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "domínio do grupo Stone. O filtro de links de produto (0594) só aceita link da Stone e da Ton nos domínios do grupo. O código não chama o host.",
+  },
+  "ton.com.br": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "domínio da Ton, do grupo Stone. O filtro de links de produto (0594) só aceita link da Stone e da Ton nos domínios do grupo. O código não chama o host.",
+  },
+  "pagar.me": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "domínio do Pagar.me, do grupo Stone. O filtro de links de produto (0594) só aceita link da Stone e da Ton nos domínios do grupo. O código não chama o host.",
+  },
   "asaas.com": {
     categoria: "FORNECEDOR",
     motivo:

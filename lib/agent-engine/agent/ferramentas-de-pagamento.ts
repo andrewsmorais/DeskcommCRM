@@ -12,7 +12,8 @@
  *    na hora se ainda pendente — para o agente responder "já caiu?" com o fato.
  *
  *  - `enviar_link_do_produto` (0592): para quem vende na Kiwify, Cakto, Hotmart
- *    ou Kirvano — o link de checkout de um produto que a empresa cadastrou, com o
+ *    ou Kirvano, ou cobra pelo link da Stone ou da Ton (0594) — o link de checkout
+ *    de um produto que a empresa cadastrou, com o
  *    preço dela. Só existe quando há produto cadastrado; independe de banco.
  *
  * A organização e a conversa vêm do TURNO, nunca do modelo. A única escolha do

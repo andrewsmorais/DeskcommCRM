@@ -85,4 +85,15 @@ describe("cobrança pelo agente: tabelas só de servidor", () => {
     expect(checks).toContain("payment_product_links_link_https");
     expect(checks).toContain("payment_product_links_preco_positivo");
   });
+
+  it("0594: a plataforma do link é exatamente a lista do código (Stone e Ton inclusas)", async () => {
+    const { PLATAFORMAS_DE_PRODUTO } = await import("@/lib/pagamentos/links-de-produto");
+    const def = sql(`
+      select pg_get_constraintdef(oid) from pg_constraint
+       where conrelid = 'public.payment_product_links'::regclass
+         and conname = 'payment_product_links_plataforma_conhecida';
+    `);
+    const noBanco = [...def.matchAll(/'([a-z]+)'::text/g)].map((m) => m[1]).sort();
+    expect(noBanco).toEqual([...PLATAFORMAS_DE_PRODUTO].sort());
+  });
 });

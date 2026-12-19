@@ -85,7 +85,7 @@ export function LinksDeProduto({ idioma, produtos }: { idioma: Idioma; produtos:
   return (
     <section className="flex flex-col gap-3">
       <div>
-        <h2 className="text-lg font-semibold">{t("Links dos produtos (Kiwify, Cakto, Hotmart e Kirvano)")}</h2>
+        <h2 className="text-lg font-semibold">{t("Links dos produtos (Kiwify, Cakto, Hotmart, Kirvano, Stone e Ton)")}</h2>
         <p className="max-w-2xl text-sm text-muted-foreground">
           {t(
             "Essas plataformas não deixam o agente criar um link com qualquer valor: cada produto tem o link de checkout dele. Cadastre aqui os produtos que você vende, e o agente manda o link certo quando o cliente decidir comprar.",
@@ -93,7 +93,7 @@ export function LinksDeProduto({ idioma, produtos }: { idioma: Idioma; produtos:
         </p>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
           {t(
-            "Para o negócio ir para “Pago” sozinho, ligue o aviso de venda da plataforma em Conexões (webhook de entrada). Kiwify, Cakto e Hotmart já funcionam. A Kirvano ainda não: o link é enviado, mas a confirmação do pagamento é manual por enquanto.",
+            "Para o negócio ir para “Pago” sozinho, ligue o aviso de venda da plataforma em Conexões (webhook de entrada). Kiwify, Cakto e Hotmart já funcionam. Kirvano, Stone e Ton ainda não: o link é enviado, mas a confirmação do pagamento é manual por enquanto. Na Stone e na Ton, crie o link no app da sua conta e cole aqui.",
           )}
         </p>
       </div>
