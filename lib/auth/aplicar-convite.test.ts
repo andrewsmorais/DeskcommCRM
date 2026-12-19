@@ -167,6 +167,13 @@ describe("aplicarConvite consulta a LINHA, não só o token", () => {
     expect(rpcDoAceite).not.toHaveBeenCalled();
   });
 
+  it("convite já aceito por OUTRA conta é recusado; por esta mesma, passa", async () => {
+    const outra = await aplicar({ revoked_at: null, accepted_by: "99999999-9999-4999-8999-999999999999" } as never);
+    expect(outra).toEqual({ ok: false, motivo: "invalid_or_expired" });
+    const mesma = await aplicar({ revoked_at: null, accepted_by: USUARIO_ID } as never);
+    expect(mesma.ok).toBe(true);
+  });
+
   it("e-mail com maiúsculas na linha ainda confere", async () => {
     expect((await aplicar({ revoked_at: null, email: "Revogada@Example.com" })).ok).toBe(true);
   });

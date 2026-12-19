@@ -82,7 +82,7 @@ export async function aplicarConvite(params: {
         // seguia como convite antigo.
         const { data: linhaDoConvite } = await admin
           .from("team_invites")
-          .select("revoked_at, organization_id, role, email")
+          .select("revoked_at, organization_id, role, email, accepted_by")
           .eq("id", payload.invite_id)
           .maybeSingle();
         if (linhaDoConvite) {
@@ -92,6 +92,14 @@ export async function aplicarConvite(params: {
             String(linhaDoConvite.email).trim().toLowerCase() ===
               payload.email.trim().toLowerCase();
           if (!confere || linhaDoConvite.revoked_at) {
+            return { ok: false, motivo: "invalid_or_expired" };
+          }
+          // Convite já ACEITO por outra conta não vale de novo (auditoria run-6,
+          // reforço): nas 24 h do token, outra conta com o mesmo e-mail (e-mail
+          // trocado, conta recriada) entrava pelo mesmo link. Quem aceitou pode
+          // repetir — clicar duas vezes não é motivo de recusa.
+          const aceitoPor = (linhaDoConvite as { accepted_by?: string | null }).accepted_by;
+          if (aceitoPor && aceitoPor !== userId) {
             return { ok: false, motivo: "invalid_or_expired" };
           }
         }
