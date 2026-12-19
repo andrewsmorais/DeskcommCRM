@@ -167,9 +167,16 @@ test.describe("acervo de conhecimento", () => {
     // chave. Afirmar só o negativo passaria com a tela em branco.
     const semChave = page.getByTestId("conhecimento-sem-chave");
     const comChave = page.getByTestId("conhecimento-chave-ok");
-    await expect(semChave.or(comChave)).toBeVisible();
+    // Quem não é dono da plataforma vê o aviso SEM o conserto: o cliente nunca
+    // cadastra chave de IA (docs/chataionline/DECISOES-DO-DONO.md).
+    const semChaveCliente = page.getByTestId("conhecimento-sem-chave-cliente");
+    await expect(semChave.or(comChave).or(semChaveCliente)).toBeVisible();
 
-    if (await semChave.isVisible()) {
+    if (await semChaveCliente.isVisible()) {
+      await expect(page.getByTestId("conhecimento-cadastrar-chave")).toHaveCount(0);
+      await expect(page.getByTestId("conhecimento-chave-input")).toHaveCount(0);
+      await expect(semChaveCliente).not.toContainText(/openai|openrouter|anthropic/i);
+    } else if (await semChave.isVisible()) {
       // O aviso não é um beco: o conserto abre na própria tela.
       await page.getByTestId("conhecimento-cadastrar-chave").click();
       await expect(page.getByTestId("conhecimento-chave-input")).toBeVisible();
