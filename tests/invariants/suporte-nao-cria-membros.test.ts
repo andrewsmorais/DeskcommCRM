@@ -50,12 +50,20 @@ describe("0506 — suporte não cria membro", () => {
         then raise exception 'papel mudou'; end if; end $$;
     `));
 
-  it("controle: o admin da própria empresa segue convidando", () =>
-    prova(`${claims(dono, outra)}
-      set local role authenticated;
+  // Até a 0599 este controle gravava o convite PELA REST com o login do admin.
+  // O produto nunca convidou assim (emitir é do servidor, `lib/team/convites.ts`
+  // com a service role), e a REST de `team_invites` ficou só ler e revogar
+  // (auditoria run-6). O controle positivo passa a ser o caminho do produto.
+  it("controle: o servidor segue gravando o convite do admin da própria empresa", () =>
+    prova(`
       insert into team_invites(organization_id,email,role,invited_by,expires_at)
         values('${b}','novo-0506@invariant.test','agent','${dono}',now()+interval '1 day');
-      reset role;
       do $$ begin if not exists(select 1 from team_invites where email='novo-0506@invariant.test') then raise exception 'convite não gravou'; end if; end $$;
+    `));
+
+  it("o admin da própria empresa NÃO grava convite pela REST (0599)", () =>
+    prova(`${claims(dono, outra)}
+      set local role authenticated;
+      ${negado(`insert into team_invites(organization_id,email,role,invited_by,expires_at) values('${b}','rest-0599@invariant.test','agent','${dono}',now()+interval '1 day')`)}
     `));
 });

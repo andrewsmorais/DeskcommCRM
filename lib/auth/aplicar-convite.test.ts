@@ -146,12 +146,12 @@ describe("aplicarConvite consulta a LINHA, não só o token", () => {
     expect(rpcDoAceite).toHaveBeenCalled();
   });
 
-  it("convite SEM linha segue o fluxo — emitido antes da migration 0238", async () => {
-    // Congela a decisão que o cabeçalho do módulo documenta: ausência de linha
-    // NÃO é revogação. Sem este caso, alguém "endureceria" a guarda para
-    // `!linha || linha.revoked_at` e quebraria todo convite antigo, numa
-    // instalação que não tem como reemitir o que já foi enviado.
-    expect((await aplicar(null)).ok).toBe(true);
+  it("convite SEM linha é recusado (auditoria run-6) — apagar a linha não desfaz a revogação", async () => {
+    // Antes, ausência de linha seguia como "convite antigo, de antes da 0238".
+    // O token vive 24 h e toda emissão grava a linha (o convite do dono, criado
+    // pelo painel, também): sem linha hoje é linha apagada ou gravação que falhou.
+    expect(await aplicar(null)).toEqual({ ok: false, motivo: "invalid_or_expired" });
+    expect(rpcDoAceite).not.toHaveBeenCalled();
   });
 
   // Auditoria de 14/12/2026: o aceite tira organização e papel do TOKEN. Se a
