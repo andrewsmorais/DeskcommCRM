@@ -8,6 +8,16 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [2.4.0] — 2026-12-19
+
+### Adicionado
+
+- **Stone e Ton nos links de produto** Em Configurações › Pagamentos, a lista de links de produto agora aceita links de pagamento da Stone e da Ton, além de Kiwify, Cakto, Hotmart e Kirvano. Crie o link no app da sua conta Stone ou Ton, cole no cadastro do produto, e o agente de vendas passa a enviar esse link quando o cliente escolhe o produto. A confirmação do pagamento desses links é manual: a Stone e a Ton não avisam o CRM quando o cliente paga.
+
+### Corrigido
+
+- **Correções de segurança da auditoria de 19/12** A auditoria de segurança de 19/12 fechou portas que podiam levar um cliente a escolher o modelo de inteligência artificial que roda na chave da instalação: a recuperação de agente antigo e o roteador de IA agora usam sempre a configuração da plataforma. Uma conta de suporte só de leitura não altera mais configurações da organização nem da instalação. Uma conta criada pela página de vendas precisa confirmar o e-mail antes de aceitar um convite, e a recuperação de senha dessa conta derruba as chaves de API e os convites deixados por quem a criou. O agente não reaproveita mais um link de pagamento feito com a chave antiga depois que o banco é trocado, e a chave de busca da Scavio não é mais enviada à Apify durante a troca do motor de prospecção. No editor do agente, o rascunho volta a ser salvo mesmo quando a inteligência artificial ainda não está pronta; só o botão Publicar espera.
+
 ## [2.3.0] — 2026-12-16
 
 ### Adicionado
@@ -9660,7 +9670,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.3.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.0.2...v2.1.0
