@@ -210,6 +210,11 @@ async function main(): Promise<void> {
         // algum ponto. Com tool_ids vazio, TUDO vira "usada sem estar ligada"
         // e três dos quatro sinais nunca aparecem na tela.
         tool_ids: TOOLS_LIGADAS,
+        // A mesma data antiga dos ramos de atualização acima. Sem ela, a PRIMEIRA
+        // semeadura (banco limpo, como no CI) criava a versão com a data de hoje,
+        // e o painel dizia "recém ligada" no lugar de "nunca usada" — o painel
+        // estava certo; a semente é que não imitava uma configuração antiga.
+        created_at: new Date(Date.now() - 60 * 86_400_000).toISOString(),
       })
       .select("id")
       .single();

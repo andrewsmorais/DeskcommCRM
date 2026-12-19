@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { InvitePayload } from "@/lib/auth/invite-token";
 import { comCotaDeEquipe, ErroDaCotaDeEquipe } from "@/lib/billing/equipe";
 import { ErroDaReservaDeCota } from "@/lib/billing/reserva";
+import { precisaConfirmarEmail } from "@/lib/auth/email-a-confirmar";
 
 /**
  * O ATO de virar membro: grava o vínculo, audita e escolhe a organização ativa.
@@ -55,6 +56,17 @@ export async function aplicarConvite(params: {
   const { userId, payload, requestId } = params;
 
   const admin = createAdminClient();
+
+  // Conta da página de vendas com o e-mail ainda NÃO provado (`email_a_confirmar`).
+  // O convite é amarrado ao e-mail, e para essa conta o e-mail não prova nada: a
+  // senha foi escolhida por quem comprou, e o provedor de auth a marca como
+  // confirmada. Sem esta recusa, quem ocupasse o e-mail de um convidado pelo
+  // checkout e tivesse o link virava membro da organização que convidou
+  // (auditoria run-6, C9). O retorno pelo Google reivindica a conta — e limpa a
+  // marca — antes de chegar aqui, então esse caminho segue funcionando.
+  const { data: conta, error: erroDaConta } = await admin.auth.admin.getUserById(userId);
+  if (erroDaConta || !conta?.user) return { ok: false, motivo: "internal_error" };
+  if (precisaConfirmarEmail(conta.user)) return { ok: false, motivo: "invalid_or_expired" };
 
   try {
     return await comCotaDeEquipe(

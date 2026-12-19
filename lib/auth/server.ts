@@ -176,7 +176,7 @@ export const loadAuthUser = cache(async (): Promise<AuthUser | null> => {
     await Promise.all([
       supabase
         .from("platform_admins")
-        .select("user_id, revoked_at")
+        .select("user_id, scope, revoked_at")
         .eq("user_id", user.id)
         .is("revoked_at", null)
         .maybeSingle(),
@@ -271,7 +271,13 @@ export const loadAuthUser = cache(async (): Promise<AuthUser | null> => {
     email: user.email ?? "",
     full_name: fullName,
     avatar_url: avatarUrl,
-    is_platform_admin: !!paRow,
+    // Só a linha de escopo `full` conta como dono da plataforma aqui. Esta flag é
+    // lida por dezenas de portões de ESCRITA como "pode agir como admin da
+    // organização / da plataforma"; com `!!paRow`, uma linha `support_readonly`
+    // (só leitura por definição — ver `fn_start_support` e
+    // `escritaDeAdminOuRecusa`) passava por todos eles (auditoria run-6, C5/C7).
+    // O painel /admin continua aberto a ela: quem decide lá é `requirePlatformAdmin`.
+    is_platform_admin: !!paRow && (paRow as { scope?: string | null }).scope === "full",
     email_a_confirmar: precisaConfirmarEmail(user),
     locale,
     idioma,

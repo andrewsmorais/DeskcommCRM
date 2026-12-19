@@ -120,14 +120,16 @@ describe("editor do agente para o cliente", () => {
     expect(versao.system_prompt).toContain("recepção da clínica");
   });
 
-  it("com a IA da plataforma sem chave, diz que não está pronta — sem nomear provedor", async () => {
+  it("com a IA da plataforma sem chave, diz que não está pronta — sem nomear provedor — e ainda deixa SALVAR", async () => {
     abrir(false);
-    fireEvent.click(screen.getByRole("button", { name: /salvar rascunho/i }));
-    await waitFor(() =>
-      expect(screen.getAllByText(/ainda não está pronta nesta conta/i).length).toBeGreaterThan(0),
-    );
-    expect(acoes.salvar).not.toHaveBeenCalled();
+    expect(screen.getAllByText(/ainda não está pronta nesta conta/i).length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toMatch(/anthropic|openai/i);
+    // Rascunho salvo não roda sozinho: a falta de IA trava o Publicar, nunca o Salvar.
+    fireEvent.change(document.querySelector("#name")!, { target: { value: "Recepção nova" } });
+    fireEvent.click(screen.getByRole("button", { name: /salvar rascunho/i }));
+    await waitFor(() => expect(acoes.salvar).toHaveBeenCalled());
+    // ...e o Publicar continua sem passar: a dica diz o mesmo motivo.
+    expect(document.body.innerHTML).toMatch(/ainda não está pronta nesta conta/i);
   });
 });
 

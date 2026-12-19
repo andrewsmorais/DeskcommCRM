@@ -50726,6 +50726,26 @@ $f$;
 revoke execute on function public.fn_eu_oculto_telefone(uuid) from public, anon;
 grant execute on function public.fn_eu_oculto_telefone(uuid) to authenticated, service_role;
 
+-- ---- plataforma com escopo full: quem ESCREVE no que é só da plataforma (migration 0595) ----
+-- Ver o cabeçalho da migration 0595 (auditoria run-6, C8 e C10). Fica ANTES da
+-- varredura de anon porque cria função; as políticas que a usam (0588 e
+-- api_tokens) foram corrigidas no próprio lugar delas, mais abaixo.
+create or replace function public.fn_is_platform_admin_full()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $f$
+  select exists (
+    select 1 from public.platform_admins
+    where user_id = auth.uid() and revoked_at is null and scope = 'full'
+  );
+$f$;
+
+revoke execute on function public.fn_is_platform_admin_full() from public, anon;
+grant execute on function public.fn_is_platform_admin_full() to authenticated, service_role;
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ DE PROPÓSITO, NENHUMA FUNÇÃO É CRIADA DEPOIS DESTE BLOCO. Apêndice que cria
@@ -52531,17 +52551,22 @@ drop policy if exists api_tokens_leitura on public.api_tokens;
 create policy api_tokens_leitura on public.api_tokens
   for select using (public.fn_role_at_least(organization_id, 'admin') or public.fn_is_platform_admin());
 drop policy if exists api_tokens_emissao on public.api_tokens;
+-- Desde a 0595 (auditoria run-6, C10): quem emite pela REST é o próprio autor
+-- (`created_by = auth.uid()`; a reivindicação da conta do checkout revoga por
+-- autor), e revogar/apagar pela plataforma exige escopo `full`.
 create policy api_tokens_emissao on public.api_tokens
   for insert with check (
-    public.fn_role_at_least(organization_id, 'admin') and public.fn_support_context() is null
+    public.fn_role_at_least(organization_id, 'admin')
+    and public.fn_support_context() is null
+    and created_by = (select auth.uid())
   );
 drop policy if exists api_tokens_revogacao on public.api_tokens;
 create policy api_tokens_revogacao on public.api_tokens
-  for update using (public.fn_role_at_least(organization_id, 'admin') or public.fn_is_platform_admin())
-  with check (public.fn_role_at_least(organization_id, 'admin') or public.fn_is_platform_admin());
+  for update using (public.fn_role_at_least(organization_id, 'admin') or public.fn_is_platform_admin_full())
+  with check (public.fn_role_at_least(organization_id, 'admin') or public.fn_is_platform_admin_full());
 drop policy if exists api_tokens_remocao on public.api_tokens;
 create policy api_tokens_remocao on public.api_tokens
-  for delete using (public.fn_role_at_least(organization_id, 'admin') or public.fn_is_platform_admin());
+  for delete using (public.fn_role_at_least(organization_id, 'admin') or public.fn_is_platform_admin_full());
 
 -- ── 9. tenant_integrations: só o servidor ───────────────────────────────────
 -- A linha guarda tokens da loja e o segredo do app da Nuvemshop (cifrados com
@@ -54190,6 +54215,8 @@ grant select, insert, delete on public.cartoes_que_usaram_teste to service_role;
 -- blocos anteriores (o endurecimento de 04/11 para `llm_calls`, a 0499 para
 -- `ai_purpose_bindings`, o Jev) recriam políticas de organização nestas tabelas
 -- a cada `update.sh`; quem vale é o último.
+-- Desde a 0595 (auditoria run-6, C8): LER segue com `fn_is_platform_admin()`;
+-- inserir, alterar e apagar exigem escopo `full` (`fn_is_platform_admin_full`).
 do $$
 declare
   t text;
@@ -54215,12 +54242,16 @@ begin
       execute format('drop policy if exists %I on public.%I', t || '_plataforma_' || c, t);
       if c = 'insert' then
         execute format(
-          'create policy %I on public.%I for insert to authenticated with check (public.fn_is_platform_admin())',
+          'create policy %I on public.%I for insert to authenticated with check (public.fn_is_platform_admin_full())',
           t || '_plataforma_' || c, t);
       elsif c = 'update' then
         execute format(
           'create policy %I on public.%I for update to authenticated '
-          'using (public.fn_is_platform_admin()) with check (public.fn_is_platform_admin())',
+          'using (public.fn_is_platform_admin_full()) with check (public.fn_is_platform_admin_full())',
+          t || '_plataforma_' || c, t);
+      elsif c = 'delete' then
+        execute format(
+          'create policy %I on public.%I for delete to authenticated using (public.fn_is_platform_admin_full())',
           t || '_plataforma_' || c, t);
       else
         execute format(
@@ -54407,4 +54438,23 @@ revoke insert, update, delete, truncate on public.ai_agents from anon, authentic
 -- pelo mesmo mecanismo que a instalação usa — senão o próximo chamador da função
 -- (ex.: a provisionadora de um módulo) as tiraria e mudaria o núcleo.
 do $f$ begin perform public.fn_aplicar_travas_de_suporte(); end $f$;
+
+-- ---- links de produto: Stone e Ton (migration 0594) ----
+-- Ver o cabeçalho da migration 0594. Só alarga o CHECK; idempotente, sem função nova.
+alter table public.payment_product_links
+  drop constraint if exists payment_product_links_plataforma_conhecida;
+alter table public.payment_product_links
+  add constraint payment_product_links_plataforma_conhecida
+  check (platform in ('kiwify', 'cakto', 'hotmart', 'kirvano', 'stone', 'ton'));
+comment on table public.payment_product_links is
+  'Links de checkout de produtos (Kiwify, Cakto, Hotmart, Kirvano, Stone, Ton) que o agente envia. Server-side only: RLS ligada sem policies e grants revogados de anon/authenticated.';
+
+-- ---- roteador de IA: pela REST o cliente só lê (migration 0595) ----
+-- Ver o cabeçalho da migration 0595 (auditoria run-6, C4). A função e as
+-- políticas da mesma migration estão no lugar delas (antes da varredura de anon,
+-- no bloco da 0588 e no das chaves de API).
+revoke insert, update, delete, truncate on public.ai_routers from anon, authenticated;
+revoke insert, update, delete, truncate on public.ai_router_members from anon, authenticated;
+do $f$ begin perform public.fn_aplicar_travas_de_suporte(); end $f$;
+
 notify pgrst, 'reload schema';

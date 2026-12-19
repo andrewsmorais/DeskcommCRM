@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
+import { requirePlatformAdminParaEscrita } from "@/lib/auth/requirePlatformAdmin";
 import { acharChave } from "@/lib/instalacao/catalogo";
 import { estadoParaTela, gravarPelaTela, voltarAoAmbiente, type EstadoParaTela } from "@/lib/instalacao/config";
 
@@ -56,7 +56,7 @@ export async function salvarConfiguracaoDaInstalacao(
   chave: string,
   valor: string,
 ): Promise<ResultadoDaGravacao> {
-  const { user } = await requirePlatformAdmin();
+  const { user } = await requirePlatformAdminParaEscrita();
 
   const doCatalogo = acharChave(chave);
   if (!doCatalogo || doCatalogo.controle !== "edita") {
@@ -113,7 +113,7 @@ export async function salvarConfiguracaoDaInstalacao(
  * padrão". Sem linha, o resolvedor lê o `.env` de novo e pode semear outra vez.
  */
 export async function voltarConfiguracaoAoPadrao(chave: string): Promise<ResultadoDaGravacao> {
-  const { user } = await requirePlatformAdmin();
+  const { user } = await requirePlatformAdminParaEscrita();
 
   const doCatalogo = acharChave(chave);
   if (!doCatalogo || doCatalogo.controle !== "edita") {

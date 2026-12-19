@@ -1,4 +1,5 @@
 import { enforceRateLimit, getIp } from "@/lib/rate-limit-helper";
+import { sessaoDoJwt } from "@/lib/auth/sessao-do-jwt";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
@@ -325,24 +326,4 @@ export async function GET(request: NextRequest) {
   });
 
   return await paraTelaAutenticada("/onboarding/welcome");
-}
-
-/**
- * O id da sessão (`session_id`) gravado no JWT que o Auth acabou de emitir.
- * Só lê o payload: a assinatura já foi conferida pelo próprio Auth na troca do
- * `code`. Sem o claim, devolve `null` e a reivindicação derruba todas as
- * sessões, inclusive esta (a pessoa entra de novo pelo Google).
- */
-function sessaoDoJwt(token: string | undefined): string | null {
-  if (!token) return null;
-  try {
-    const payload = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8")) as {
-      session_id?: unknown;
-    };
-    return typeof payload.session_id === "string" && /^[0-9a-f-]{36}$/i.test(payload.session_id)
-      ? payload.session_id
-      : null;
-  } catch {
-    return null;
-  }
 }

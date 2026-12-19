@@ -614,14 +614,13 @@ export function AgentForm(props: Props) {
         !(props.provedoresDaInstalacao ?? []).includes(form.provider)
       )
         errors.credential_id = `${t("Esta instalação não tem chave de")} ${form.provider}. ${t("Escolha outra empresa de IA ou cadastre uma chave.")}`;
-    } else if (props.iaPronta === false) {
-      // Sem os cards na tela, um erro neles seria um aviso sobre algo que o
-      // cliente não vê nem resolve. Vira uma frase só, no lugar do botão. Quem
-      // decide se está pronta é o servidor, sem mandar provedor nem chave.
-      errors.config_tecnica = t(
-        "A inteligência artificial ainda não está pronta nesta conta. Fale com o suporte.",
-      );
     }
+    // ⚠️ "A IA ainda não está pronta" NÃO entra aqui, pelo mesmo motivo do número
+    // logo abaixo: esta lista impede de SALVAR, e um rascunho salvo não roda
+    // sozinho. Travar o salvar deixava o dono sem guardar o texto do atendente até
+    // o suporte resolver a chave (e reprovava as jornadas e2e de capacidades e de
+    // funil, cuja chave de exemplo nasce sem validação). Quem cobra a IA pronta é
+    // `bloqueioDePublicacao`, e o aviso continua na tela (`iaIndisponivel`).
     // ⚠️ O NÚMERO NÃO ENTRA AQUI — de propósito, e não por esquecimento.
     //
     // Esta lista é o que impede de SALVAR. Exigir o número aqui travava o
@@ -648,9 +647,11 @@ export function AgentForm(props: Props) {
       }
     }
     return errors;
-  }, [form, t, mostrarConfigTecnica, props.iaPronta, props.provedoresDaInstalacao]);
+  }, [form, t, mostrarConfigTecnica, props.provedoresDaInstalacao]);
 
   const isValid = Object.keys(validation).length === 0;
+  /** Aviso, não erro: não impede de salvar, só de publicar. */
+  const iaIndisponivel = !mostrarConfigTecnica && props.iaPronta === false;
 
   /**
    * A dica do botão "Publicar" — uma frase, vinda de UM motivo.
@@ -1327,9 +1328,9 @@ export function AgentForm(props: Props) {
               </Card>
             </>
           ) : null}
-          {!mostrarConfigTecnica && validation.config_tecnica ? (
+          {iaIndisponivel ? (
             <p className="text-sm text-destructive" data-testid="agente-ia-indisponivel">
-              {validation.config_tecnica}
+              {t("A inteligência artificial ainda não está pronta nesta conta. Fale com o suporte.")}
             </p>
           ) : null}
         </div>

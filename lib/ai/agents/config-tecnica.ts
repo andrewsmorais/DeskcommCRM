@@ -12,6 +12,10 @@
  * `app/app/ai/agents/[id]/_actions.ts` (rascunho e criação),
  * `app/api/v1/ai/agents/route.ts` (criação), `.../versions/route.ts` (nova
  * versão) e `.../versions/[vid]/route.ts` (edição de rascunho).
+ *
+ * O sexto caminho, `.../reconcile/route.ts` (recuperação do agente legado), não
+ * usa o payload de versão: ele troca provedor e modelo pelos de
+ * `configTecnicaDaPlataforma()` para quem não é o dono (auditoria run-6, C3).
  */
 import { IDS_DE_PROVEDOR } from "@/lib/ai/pontos/provedores";
 

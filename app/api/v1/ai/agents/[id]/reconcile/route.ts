@@ -9,6 +9,7 @@ import { publishFirstVersion } from "@/lib/ai/agents/first-publication";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { ehProvedorSuportado } from "@/lib/ai/pontos/provedores";
+import { configTecnicaDaPlataforma, podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 const input = z.object({
   channel_id: z.uuid(),
   // Só quem CONVERSA: o Jev tem chave cadastrável, mas escolhido como cérebro
@@ -59,7 +60,16 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       409,
       { requestId },
     );
-  const p = parsed.data,
+  // Provedor, modelo e chave são da PLATAFORMA (docs/chataionline/DECISOES-DO-DONO.md).
+  // A tela só mostra esta recuperação ao dono, mas a rota aceitava o corpo de
+  // qualquer admin de organização: um cliente publicava o modelo que quisesse na
+  // chave da instalação (auditoria run-6, C3). Para quem não é o dono, o corpo
+  // não escolhe — vale a configuração da plataforma, na chave da instalação.
+  const pedido = parsed.data;
+  const plataforma = configTecnicaDaPlataforma();
+  const p = podeEditarConfigTecnica(auth.user)
+    ? pedido
+    : { ...pedido, provider: plataforma.provider, model: plataforma.model, credential_id: null },
     result = await publishFirstVersion(
       admin,
       auth.org.orgId,

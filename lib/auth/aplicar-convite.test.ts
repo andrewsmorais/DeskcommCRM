@@ -65,6 +65,9 @@ type LinhaDoConvite = {
 const linhaDe = (l: LinhaDoConvite | null) =>
   l && { organization_id: ORG, role: PAYLOAD.role, email: PAYLOAD.email, ...l };
 
+/** A conta de quem aceita. `email_a_confirmar: true` = conta do checkout sem e-mail provado. */
+const contaDoUsuario = { app_metadata: {} as Record<string, unknown> };
+
 function adminComConvite(linhaCrua: LinhaDoConvite | null) {
   const linha = linhaDe(linhaCrua);
   const cadeiaDeUpdate = () => {
@@ -84,6 +87,14 @@ function adminComConvite(linhaCrua: LinhaDoConvite | null) {
       update: cadeiaDeUpdate,
     }),
     rpc: rpcDoAceite,
+    auth: {
+      admin: {
+        getUserById: async () => ({
+          data: { user: { id: USUARIO_ID, email: PAYLOAD.email, app_metadata: contaDoUsuario.app_metadata } },
+          error: null,
+        }),
+      },
+    },
   };
 }
 
@@ -95,7 +106,22 @@ async function aplicar(linha: LinhaDoConvite | null) {
 }
 
 describe("aplicarConvite consulta a LINHA, não só o token", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    contaDoUsuario.app_metadata = {};
+  });
+
+  it("⭐ conta do checkout com e-mail NÃO provado é recusada (run-6 C9)", async () => {
+    contaDoUsuario.app_metadata = { email_a_confirmar: true };
+    const r = await aplicar({ revoked_at: null });
+    expect(r).toEqual({ ok: false, motivo: "invalid_or_expired" });
+    expect(rpcDoAceite).not.toHaveBeenCalled();
+  });
+
+  it("conta do checkout que JÁ provou o e-mail passa", async () => {
+    contaDoUsuario.app_metadata = { email_a_confirmar: false };
+    expect((await aplicar({ revoked_at: null })).ok).toBe(true);
+  });
 
   it("⭐ convite REVOGADO é recusado, e o vínculo nunca chega a ser tentado", async () => {
     const r = await aplicar({ revoked_at: "2026-09-13T10:00:00Z" });

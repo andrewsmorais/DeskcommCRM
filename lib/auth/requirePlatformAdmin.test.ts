@@ -11,6 +11,7 @@ const estado = vi.hoisted(() => ({
   factors: [] as Array<{ factor_type: string; status: string }>,
   mfaRequired: false,
   aal: "aal1" as string,
+  scope: "full" as string,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -30,7 +31,7 @@ vi.mock("@/lib/supabase/server", () => ({
         eq: () => ({
           is: () => ({
             maybeSingle: async () => ({
-              data: { user_id: "u1", scope: "full", mfa_required: estado.mfaRequired, revoked_at: null },
+              data: { user_id: "u1", scope: estado.scope, mfa_required: estado.mfaRequired, revoked_at: null },
             }),
           }),
         }),
@@ -39,12 +40,13 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-import { requirePlatformAdmin } from "./requirePlatformAdmin";
+import { requirePlatformAdmin, requirePlatformAdminParaEscrita } from "./requirePlatformAdmin";
 
 beforeEach(() => {
   estado.factors = [];
   estado.mfaRequired = false;
   estado.aal = "aal1";
+  estado.scope = "full";
 });
 
 describe("requirePlatformAdmin — quem tem fator prova na sessão", () => {
@@ -67,5 +69,24 @@ describe("requirePlatformAdmin — quem tem fator prova na sessão", () => {
   it("política exigindo continua pedindo o código", async () => {
     estado.mfaRequired = true;
     await expect(requirePlatformAdmin()).rejects.toThrow("REDIRECT:/login/mfa?next=/admin");
+  });
+});
+
+describe("requirePlatformAdminParaEscrita — escrita da instalação só com escopo full (run-6, C6)", () => {
+  it("support_readonly LÊ o painel, mas é barrado na escrita", async () => {
+    estado.scope = "support_readonly";
+    await expect(requirePlatformAdmin()).resolves.toMatchObject({ platformAdmin: { scope: "support_readonly" } });
+    await expect(requirePlatformAdminParaEscrita()).rejects.toThrow(
+      "REDIRECT:/admin/forbidden?motivo=somente-leitura",
+    );
+  });
+
+  it("full escreve", async () => {
+    await expect(requirePlatformAdminParaEscrita()).resolves.toMatchObject({ platformAdmin: { scope: "full" } });
+  });
+
+  it("o MFA continua valendo antes do escopo", async () => {
+    estado.mfaRequired = true;
+    await expect(requirePlatformAdminParaEscrita()).rejects.toThrow("REDIRECT:/login/mfa?next=/admin");
   });
 });
