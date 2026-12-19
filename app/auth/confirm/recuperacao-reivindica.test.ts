@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
+import type * as ConfirmacaoDeEmail from "@/lib/auth/confirmacao-de-email";
 import { reivindicarContaDoCheckout } from "@/lib/auth/confirmacao-de-email";
 import { createClient } from "@/lib/supabase/server";
 
@@ -13,7 +14,7 @@ import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/confirmacao-de-email", async (original) => ({
-  ...(await original<typeof import("@/lib/auth/confirmacao-de-email")>()),
+  ...(await original<typeof ConfirmacaoDeEmail>()),
   reivindicarContaDoCheckout: vi.fn(async () => true),
 }));
 vi.mock("@/lib/auth/aplicar-convite", () => ({ aplicarConvite: vi.fn() }));
