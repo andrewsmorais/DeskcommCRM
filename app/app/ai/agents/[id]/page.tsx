@@ -120,9 +120,15 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
   if (agent.channel === "voice") {
     return (
       <div className="flex h-full flex-col gap-6 p-6">
-        {/* O editor de voz é legado e ainda mostra modelo e config (dívida
-            registrada no MAPA, auditoria de 14/12/2026). */}
-        <AgentEditorClient agentId={id} initialData={agentCompleto} readOnly={readOnly} />
+        {/* O editor de voz é legado: modelo, temperatura, limites e modelo de
+            voz só aparecem para o dono (auditoria run-6; a dívida do MAPA de
+            14/12/2026 fecha aqui). O servidor descarta o que o cliente mandar. */}
+        <AgentEditorClient
+          agentId={id}
+          initialData={agentCompleto}
+          readOnly={readOnly}
+          mostrarConfigTecnica={mostrarConfigTecnica}
+        />
       </div>
     );
   }

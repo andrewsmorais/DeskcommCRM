@@ -39,6 +39,12 @@ interface Props {
   agentId: string;
   initialData?: AgentRow;
   readOnly?: boolean;
+  /**
+   * Modelo, temperatura, limites de contexto e de busca e modelo de voz são da
+   * PLATAFORMA (docs/chataionline/DECISOES-DO-DONO.md): para o cliente, a tela
+   * não os mostra, e o servidor descarta o que vier (auditoria run-6, reforço).
+   */
+  mostrarConfigTecnica?: boolean;
 }
 
 interface FormState {
@@ -93,7 +99,7 @@ function diffPatch(initial: FormState, current: FormState): AgentPatch {
   return patch;
 }
 
-export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
+export function AgentEditor({ agentId, initialData, readOnly = false, mostrarConfigTecnica = false }: Props) {
   const tagDoIdioma = useTagDeIdioma();
   const t = useT();
   const query = useAgent(agentId, { initialData });
@@ -249,7 +255,7 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
                   "Este agente fala pela Realtime API da OpenAI -- o modelo de voz se escolhe na aba Voz, não aqui.",
                 )}
               </p>
-            ) : (
+            ) : !mostrarConfigTecnica ? null : (
               <div className="space-y-1">
                 <Label>{t("Modelo")}</Label>
                 <Select
@@ -277,6 +283,7 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
               disabled={disabled}
             />
 
+            {mostrarConfigTecnica ? (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               <div className="space-y-1">
                 <Label>Temperature (0–2)</Label>
@@ -317,6 +324,7 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
                 />
               </div>
             </div>
+            ) : null}
           </Card>
         </TabsContent>
 
@@ -330,6 +338,7 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
                 `elegivelParaWorkerLegado()` passou a devolver `false`
                 (07/09). Botão que não controla nada é pior que botão
                 ausente — ver tests/unit/controle-confidence-threshold-nao-miente.test.ts. */}
+            {mostrarConfigTecnica ? (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <div className="space-y-1">
                 <Label>Top K (1–20)</Label>
@@ -358,6 +367,7 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
                 />
               </div>
             </div>
+            ) : null}
             <p className="text-xs text-muted-foreground">
               {t(
                 "Top K = quantos trechos buscar. Similarity threshold = mínimo de relevância (cosine).",
@@ -369,6 +379,7 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
         {agent.channel === "voice" && (
           <TabsContent value="voz">
             <Card className="space-y-4 p-4">
+              {mostrarConfigTecnica ? (
               <div className="space-y-1">
                 <Label>{t("Modelo de voz")}</Label>
                 <Select
@@ -388,6 +399,7 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
                   </SelectContent>
                 </Select>
               </div>
+              ) : null}
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <div className="space-y-1">
                   <Label>{t("Voz do modelo")}</Label>
