@@ -235,6 +235,11 @@ export async function criarCobrancaParaConversa(
     .select(COLUNAS_DA_COBRANCA)
     .eq("organization_id", p.organizationId)
     .eq("conversation_id", p.conversationId)
+    // Só o link desta CONEXÃO. Depois de trocar a chave (outra conta) ou
+    // desconectar e ligar outro banco, o link pendente da conta antiga mandaria
+    // o dinheiro para onde a empresa já não recebe — e o CRM nunca confirmaria
+    // (auditoria run-6, C1). Desconectar deixa `connection_id` nulo (FK `set null`).
+    .eq("connection_id", conexao.id)
     .eq("status", "pending")
     .eq("amount_cents", p.valorCents)
     .gt("expires_at", new Date(agora.getTime() + 30 * 60_000).toISOString())

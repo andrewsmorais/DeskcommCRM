@@ -128,3 +128,33 @@ describe("criarCobrancaParaConversa e o valor do negócio", () => {
     expect(updateLeadHandler).not.toHaveBeenCalled();
   });
 });
+
+describe("reaproveitar link só da conexão atual (auditoria run-6, C1)", () => {
+  it("a busca do link pendente filtra pela conexão que o agente usa agora", async () => {
+    const filtros: Array<[string, unknown]> = [];
+    const admin = {
+      from(tabela: string) {
+        const b: Record<string, unknown> = {};
+        for (const m of ["select", "gt", "order", "limit", "is", "in", "update", "delete", "insert"]) b[m] = () => b;
+        b.eq = (coluna: string, valor: unknown) => {
+          if (tabela === "payment_charges") filtros.push([coluna, valor]);
+          return b;
+        };
+        b.maybeSingle = async () => ({
+          data:
+            tabela === "conversations"
+              ? { id: "conv-1", contact_id: "contato-1" }
+              : tabela === "crm_leads"
+                ? null
+                : null,
+          error: null,
+        });
+        b.single = async () => ({ data: { id: "cobranca-1" }, error: null });
+        b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok);
+        return b;
+      },
+    };
+    await criarCobrancaParaConversa(admin as never, pedido(15_000)).catch(() => undefined);
+    expect(filtros).toContainEqual(["connection_id", "conn-1"]);
+  });
+});

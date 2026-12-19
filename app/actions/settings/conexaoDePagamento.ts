@@ -212,6 +212,20 @@ export async function salvarConexaoDePagamento(
   const { error } = await gravacao;
   if (error) return { ok: false, error: "erro_ao_gravar" };
 
+  // Chave trocada (pode ser outra conta): os links pendentes feitos com a chave
+  // anterior deixam de ser REAPROVEITADOS pelo agente (auditoria run-6, C1). A
+  // conferência e os avisos seguem achando essas cobranças por organização e
+  // banco, como antes. Só depois de a gravação dar certo, para uma falha não
+  // soltar cobrança nenhuma.
+  if (chave && atual) {
+    await admin
+      .from("payment_charges")
+      .update({ connection_id: null })
+      .eq("organization_id", orgId)
+      .eq("connection_id", atual.id)
+      .eq("status", "pending");
+  }
+
   void audit({
     action: "pagamento.conexao_salva",
     organizationId: orgId,
