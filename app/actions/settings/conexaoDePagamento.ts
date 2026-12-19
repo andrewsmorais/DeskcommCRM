@@ -171,7 +171,16 @@ export async function salvarConexaoDePagamento(
       }
     }
 
-    const caminho = randomBytes(24).toString("hex");
+    // O endereço do aviso só troca no Asaas, onde ele mora NA CONTA (e o aviso
+    // antigo é removido acima). Mercado Pago e InfinitePay levam o endereço
+    // DENTRO de cada link já enviado: trocá-lo fazia todo link pendente avisar um
+    // endereço morto (404), e a InfinitePay — que não tem conferência periódica —
+    // nunca confirmava o pagamento. Ali o aviso nunca é confiado: o CRM sempre
+    // confere no banco com a chave da empresa (auditoria run-6).
+    const caminho =
+      !avisoNaConta(banco) && atual?.webhook_path_token
+        ? atual.webhook_path_token
+        : randomBytes(24).toString("hex");
     const tokenDoAviso = randomBytes(32).toString("hex");
     const tokenCifrado = await encryptWebhookSecret(admin, tokenDoAviso);
     if (!tokenCifrado) return { ok: false, error: "cifra_indisponivel" };

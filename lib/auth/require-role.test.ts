@@ -201,4 +201,15 @@ describe("requireRole — helper único (spec 13 §4)", () => {
     const granted = await requireRole("admin", { allowPlatformAdmin: true });
     expect(granted.ok).toBe(true);
   });
+
+  it("linha de plataforma SÓ LEITURA não bypassa nem com allowPlatformAdmin (auditoria run-6)", async () => {
+    // `loadAuthUser` só liga `is_platform_admin` para escopo `full` (cercado em
+    // tests/unit/plataforma-so-leitura-nao-escreve.test.ts). Uma linha
+    // `support_readonly` chega aqui como `is_platform_admin: false`, e as rotas
+    // com `allowPlatformAdmin` (canais, voz, exportação de auditoria) a tratam
+    // pelo papel que ela tem na organização — aqui, viewer.
+    session("viewer", { platformAdmin: false });
+    const r = await requireRole("admin", { allowPlatformAdmin: true });
+    expect(r.ok).toBe(false);
+  });
 });
