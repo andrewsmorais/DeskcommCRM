@@ -32,6 +32,7 @@ import { z } from "zod";
 import { ORIGEM_PADRAO, ORIGENS_DO_JEV } from "./origem";
 
 import type { createAdminClient } from "@/lib/supabase/admin";
+import { mesclarSettingsDaOrganizacao } from "@/lib/organizacoes/mesclar-settings";
 
 export const ESTADOS_DA_TAREFA = ["observando", "decidindo", "desligada"] as const;
 export type EstadoDaTarefa = (typeof ESTADOS_DA_TAREFA)[number];
@@ -247,12 +248,9 @@ export async function gravarConfigDoJev(p: PedidoDeGravarConfig): Promise<Result
       ? proxima.data
       : { ...proxima.data, tarefas: { ...alheias, ...proxima.data.tarefas } };
 
-  const { data: gravado, error: escritaErr } = await p.admin
-    .from("organizations")
-    .update({ settings: { ...settingsAtuais, jev } })
-    .eq("id", p.orgId)
-    .select("settings")
-    .maybeSingle();
+  // Só a chave `jev`, numa instrução (auditoria run-6, 0598).
+  const gravado = await mesclarSettingsDaOrganizacao(p.admin, p.orgId, { jev });
+  const escritaErr = gravado ? null : true;
   // Zero linhas volta como SUCESSO no PostgREST: sem esta conferência, a tela
   // diria "ligado" para uma escrita que não aconteceu.
   if (escritaErr || !gravado) return { ok: false, motivo: "escrita_recusada" };

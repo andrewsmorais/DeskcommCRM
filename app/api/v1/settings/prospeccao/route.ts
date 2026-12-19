@@ -18,6 +18,7 @@ import {
   personalizacaoProspeccaoSchema,
 } from "@/lib/prospecting/personalizar";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { mesclarSettingsDaOrganizacao } from "@/lib/organizacoes/mesclar-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -57,20 +58,10 @@ export async function PATCH(req: Request): Promise<Response> {
     });
 
   const admin = createAdminClient();
-  const { data: atual, error: erroLeitura } = await admin
-    .from("organizations")
-    .select("settings")
-    .eq("id", authz.org.orgId)
-    .maybeSingle();
-  if (erroLeitura) return fail("internal_error", erroLeitura.message, 500, { requestId });
 
-  const settings = ((atual as { settings?: Record<string, unknown> } | null)?.settings ??
-    {}) as Record<string, unknown>;
-  const { error } = await admin
-    .from("organizations")
-    .update({ settings: { ...settings, prospeccao: parsed.data } })
-    .eq("id", authz.org.orgId);
-  if (error) return fail("internal_error", error.message, 500, { requestId });
+  // Só a chave `prospeccao`, numa instrução (auditoria run-6, 0598).
+  const gravado = await mesclarSettingsDaOrganizacao(admin, authz.org.orgId, { prospeccao: parsed.data });
+  if (!gravado) return fail("internal_error", "Falha ao salvar.", 500, { requestId });
 
   void audit({
     action: "prospecting.settings_updated",

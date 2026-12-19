@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { moduloLigado } from "@/lib/instalacao/modulos";
+import { mesclarSettingsDaOrganizacao } from "@/lib/organizacoes/mesclar-settings";
 
 export const dynamic = "force-dynamic";
 const patchSchema = z.object({
@@ -72,16 +73,13 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   // (issue #144, ver settings/routing/route.ts). O gate de papel acima
   // continua sendo a protecao real.
   const supabase = createAdminClient();
-  const { data: atual } = await supabase.from("organizations").select("settings").eq("id", authz.org.orgId).single();
-  const settingsAtual = (atual?.settings as Record<string, unknown> | null) ?? {};
   // N2 — merge raso sobre o `proposals` já gravado (não substituição cega):
   // a tela antiga manda só os 3 campos de sempre; sem isto, cada salvar dela
   // apagaria o `followup_dias` de volta para o default.
-  const proposalsAtual = (settingsAtual.proposals as Record<string, unknown> | null) ?? {};
-  const settingsMesclado = { ...settingsAtual, proposals: { ...proposalsAtual, ...parsed.data } };
 
-  const { error } = await supabase.from("organizations").update({ settings: settingsMesclado }).eq("id", authz.org.orgId);
-  if (error) return fail("internal_error", t("Falha ao salvar."), 500, { requestId });
+  // Só os campos, dentro do bloco `proposals` (auditoria run-6, 0598).
+  const gravado = await mesclarSettingsDaOrganizacao(supabase, authz.org.orgId, { ...parsed.data }, "proposals");
+  if (!gravado) return fail("internal_error", t("Falha ao salvar."), 500, { requestId });
 
   void audit({
     action: "proposals.config_changed", actorUserId: authz.user.id, organizationId: authz.org.orgId,

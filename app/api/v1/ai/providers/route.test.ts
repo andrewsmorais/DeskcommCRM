@@ -35,6 +35,10 @@ import type { AuthUser } from "@/lib/auth/types";
  * `tests/unit/escrita-em-organizations-usa-cliente-admin.test.ts`.
  */
 
+vi.mock("@/lib/organizacoes/mesclar-settings", async () => {
+  const { mesclarSettingsNoDuble } = await import("../../../../../tests/unit/helpers/mesclar-settings-no-dublê");
+  return { mesclarSettingsDaOrganizacao: mesclarSettingsNoDuble };
+});
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));

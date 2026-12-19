@@ -21,6 +21,7 @@ import { loadAuthUser, resolveActiveOrg, sessionAal, isMfaEnrolled, mfaEmDivida 
 import { empresaExigeMfa, exigeCadastroDeMfa } from "@/lib/auth/politica-mfa";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { mesclarSettingsDaOrganizacao } from "@/lib/organizacoes/mesclar-settings";
 
 export type ResultadoDaPolitica = { ok: true } | { ok: false; erro: string };
 
@@ -51,22 +52,11 @@ export async function definirExigenciaDeMfa(exigir: boolean): Promise<ResultadoD
   }
 
   const admin = createAdminClient();
-  const { data: atual, error: erroLeitura } = await admin
-    .from("organizations")
-    .select("settings")
-    .eq("id", org.orgId)
-    .maybeSingle();
-  if (erroLeitura) return { ok: false, erro: "Não consegui ler a configuração agora." };
 
-  // `settings` é jsonb livre e compartilhado (o provedor de IA mora nele): ler,
-  // mesclar e gravar preserva o que não é nosso. Um UPDATE com o objeto montado
-  // do zero apagaria a escolha de IA da instalação.
-  const settings = (atual?.settings ?? {}) as Record<string, unknown>;
-  const security = (settings.security ?? {}) as Record<string, unknown>;
-  const novo = { ...settings, security: { ...security, mfa_required: exigir } };
-
-  const { error } = await admin.from("organizations").update({ settings: novo }).eq("id", org.orgId);
-  if (error) return { ok: false, erro: "Não consegui salvar essa mudança agora." };
+  // Só o campo, dentro do bloco: regravar o objeto inteiro desfazia o que outra
+  // tela salvava ao mesmo tempo (auditoria run-6, 0598).
+  const gravado = await mesclarSettingsDaOrganizacao(admin, org.orgId, { mfa_required: exigir }, "security");
+  if (!gravado) return { ok: false, erro: "Não consegui salvar essa mudança agora." };
 
   await audit({
     action: exigir ? "security.mfa_exigida" : "security.mfa_dispensada",

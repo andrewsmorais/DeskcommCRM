@@ -50771,6 +50771,38 @@ $f$;
 revoke execute on function public.fn_is_platform_admin_full() from public, anon;
 grant execute on function public.fn_is_platform_admin_full() to authenticated, service_role;
 
+-- ---- gravar um pedaço de organizations.settings, atômico (migration 0598) ----
+-- Ver o cabeçalho da migration 0598 (auditoria run-6). Antes da varredura porque cria função.
+create or replace function public.fn_mesclar_settings_da_organizacao(
+  p_org uuid,
+  p_parcial jsonb,
+  p_bloco text default null
+)
+returns jsonb
+language sql
+volatile
+security definer
+set search_path = ''
+as $f$
+  update public.organizations
+     set settings = case
+       when p_bloco is null then coalesce(settings, '{}'::jsonb) || p_parcial
+       else jsonb_set(
+         coalesce(settings, '{}'::jsonb),
+         array[p_bloco],
+         case when jsonb_typeof(settings -> p_bloco) = 'object' then settings -> p_bloco else '{}'::jsonb end
+           || p_parcial,
+         true
+       )
+     end
+   where id = p_org
+     and jsonb_typeof(p_parcial) = 'object'
+  returning settings;
+$f$;
+
+revoke execute on function public.fn_mesclar_settings_da_organizacao(uuid, jsonb, text) from public, anon, authenticated;
+grant execute on function public.fn_mesclar_settings_da_organizacao(uuid, jsonb, text) to service_role;
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ DE PROPÓSITO, NENHUMA FUNÇÃO É CRIADA DEPOIS DESTE BLOCO. Apêndice que cria

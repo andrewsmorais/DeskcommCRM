@@ -165,13 +165,19 @@ describe("0501 — o ramo de plataforma respeita escopo e MFA", () => {
     ).toBe("Alheia 0501");
   });
 
-  it("controle: o mesmo 'support_readonly' escreve na organização de que é membro", () => {
+  // Até a 0597 este caso era um CONTROLE positivo: a trava de suporte isenta as
+  // organizações de que a pessoa é membro, e o ramo `or fn_is_platform_admin()`
+  // da política de escrita aceitava a linha `support_readonly` — que gravava ali
+  // como dona da plataforma. A 0597 (auditoria run-6) troca esse ramo por
+  // `fn_is_platform_admin_full()` em toda política de ESCRITA. O controle
+  // positivo de plataforma segue no caso do `full`, logo abaixo.
+  it("'support_readonly' NÃO escreve nem na organização de que é membro (0597)", () => {
     const r = como(
       SUPORTE_LEITURA,
       `update public.organizations set display_name = 'Propria renomeada' where id = '${PROPRIA_DO_SUPORTE}';`,
     );
-    // `UPDATE 1`: a linha passou pela RLS (recusada, a RLS faria `UPDATE 0`).
-    expect(r).toMatchObject({ ok: true, out: "UPDATE 1" });
+    // `UPDATE 0`: a RLS filtrou a linha (escrever é só do escopo full).
+    expect(r).toMatchObject({ ok: true, out: "UPDATE 0" });
   });
 
   it("'full' com mfa_required em aal1 não escreve em organização alheia", () => {

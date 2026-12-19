@@ -38,6 +38,7 @@ import {
 } from "./ciclo-de-vida";
 import { ultimoDownload } from "./download";
 import { urlDeExportacao } from "./link";
+import { mesclarSettingsDaOrganizacao } from "@/lib/organizacoes/mesclar-settings";
 
 export interface LinhaDeAssinatura {
   readonly organization_id: string;
@@ -257,16 +258,9 @@ export function dependenciasReais(): Dependencias {
       // Relê logo antes de gravar: `settings` é compartilhado com o resto da
       // tela de Configurações, e sobrescrever o que acabou de mudar seria pior
       // que um aviso repetido.
-      const { data } = await db.from("organizations").select("settings").eq("id", orgId).maybeSingle();
-      const atual =
-        data?.settings && typeof data.settings === "object" && !Array.isArray(data.settings)
-          ? (data.settings as Record<string, unknown>)
-          : {};
-      const { error } = await db
-        .from("organizations")
-        .update({ settings: { ...atual, ciclo_de_vida: estado } as never })
-        .eq("id", orgId);
-      if (error) logger.warn("exportacao_avisos_gravar_estado_falhou", { orgId, detail: error.message });
+      // Só a chave `ciclo_de_vida`, numa instrução (auditoria run-6, 0598).
+      const gravado = await mesclarSettingsDaOrganizacao(db as never, orgId, { ciclo_de_vida: estado });
+      if (!gravado) logger.warn("exportacao_avisos_gravar_estado_falhou", { orgId, detail: "fn_mesclar_settings" });
     },
 
     async destinatarios(orgId) {

@@ -37,6 +37,7 @@ import { modeloDeTranscricaoEmVigor } from "@/lib/messaging/media/transcription"
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { mesclarSettingsDaOrganizacao } from "@/lib/organizacoes/mesclar-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -559,14 +560,8 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     llm: { provider: corpo.provider, default_model: corpo.default_model },
   };
 
-  const { data: gravado, error } = await admin
-    .from("organizations")
-    .update({ settings })
-    .eq("id", org.orgId)
-    .select("settings")
-    .maybeSingle();
-
-  if (error) return fail("save_failed", error.message, 500);
+  // Só a chave `llm`, numa instrução (auditoria run-6, 0598).
+  const gravado = await mesclarSettingsDaOrganizacao(admin, org.orgId, { llm: settings.llm });
   if (!gravado) {
     // Mesma armadilha do PUT: no PostgREST, update que casa zero linhas volta
     // como sucesso, e a tela diria "salvo" sem nada ter sido gravado.

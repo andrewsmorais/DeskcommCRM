@@ -40,6 +40,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { mesclarSettingsDaOrganizacao } from "@/lib/organizacoes/mesclar-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -234,27 +235,15 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   }
 
   const admin = createAdminClient();
-  const { data: orgRow, error: readErr } = await admin
-    .from("organizations")
-    .select("settings")
-    .eq("id", activeOrg.orgId)
-    .maybeSingle();
-  if (readErr) return fail("internal_error", readErr.message, 500, { requestId });
-
-  // Merge não-destrutivo em dois níveis: preserva as demais chaves de `settings`
-  // e as demais chaves de `atrito` (a Fase 3 vai acrescentar réguas aqui).
-  const atuais = (orgRow?.settings as Record<string, unknown> | null) ?? {};
-  const atritoAtual = (atuais.atrito as Record<string, unknown> | null) ?? {};
-  const próximas = {
-    ...atuais,
-    atrito: { ...atritoAtual, abandono_horas: parsed.data.abandono_horas },
-  };
-
-  const { error: updErr } = await admin
-    .from("organizations")
-    .update({ settings: próximas })
-    .eq("id", activeOrg.orgId);
-  if (updErr) return fail("internal_error", updErr.message, 500, { requestId });
+  // Merge não-destrutivo em dois níveis, numa instrução só: preserva as demais
+  // chaves de `settings` e as demais de `atrito` (auditoria run-6, 0598).
+  const gravado = await mesclarSettingsDaOrganizacao(
+    admin,
+    activeOrg.orgId,
+    { abandono_horas: parsed.data.abandono_horas },
+    "atrito",
+  );
+  if (!gravado) return fail("internal_error", "Falha ao salvar.", 500, { requestId });
 
   // Mudar a régua muda a leitura histórica do índice — é mutação relevante e
   // vai para o audit (invariante 3).

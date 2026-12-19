@@ -34,6 +34,10 @@ const h = vi.hoisted(() => ({
   escritas: [] as string[],
 }));
 
+vi.mock("@/lib/organizacoes/mesclar-settings", async () => {
+  const { mesclarSettingsNoDuble } = await import("./helpers/mesclar-settings-no-dublê");
+  return { mesclarSettingsDaOrganizacao: mesclarSettingsNoDuble };
+});
 vi.mock("@/lib/crypto/aes_gcm", () => ({
   byteaToBuffer: () => Buffer.from(""),
   decryptKey: () => "chave-da-empresa",

@@ -15,6 +15,7 @@ import { ROTULO_DO_MODELO } from "@/lib/propostas/modelos/rotulos";
 import { slugDaEmpresa, validarModelo } from "@/lib/propostas/modelos/validar-modelo";
 import { sePropostasDesligadas } from "@/lib/propostas/porta";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { mesclarSettingsDaOrganizacao } from "@/lib/organizacoes/mesclar-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -90,10 +91,10 @@ export async function POST(req: NextRequest): Promise<Response> {
       parsed.data.acao === "ocultar"
         ? [...new Set([...ocultosAtual, slug])]
         : ocultosAtual.filter((s) => s !== slug);
-    const settingsMesclado = { ...settingsAtual, proposals: { ...proposalsAtual, modelos_ocultos: lista } };
 
-    const { error } = await admin.from("organizations").update({ settings: settingsMesclado }).eq("id", orgId);
-    if (error) return fail("internal_error", t("Falha ao salvar."), 500, { requestId });
+    // Só o campo, dentro do bloco `proposals` (auditoria run-6, 0598).
+    const gravado = await mesclarSettingsDaOrganizacao(admin, orgId, { modelos_ocultos: lista }, "proposals");
+    if (!gravado) return fail("internal_error", t("Falha ao salvar."), 500, { requestId });
 
     void audit({
       action: parsed.data.acao === "ocultar" ? "proposal_template.hidden" : "proposal_template.shown",
