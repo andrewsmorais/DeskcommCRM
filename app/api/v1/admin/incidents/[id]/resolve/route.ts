@@ -33,7 +33,7 @@ export async function POST(
   const requestId = randomUUID();
   const { id } = await params;
 
-  let adminCtx: Awaited<ReturnType<typeof requirePlatformAdmin>>;
+  let adminCtx: Awaited<ReturnType<typeof requirePlatformAdminParaEscrita>>;
   try {
     adminCtx = await requirePlatformAdminParaEscrita();
   } catch {
