@@ -1,5 +1,6 @@
 /**
- * LINKS DE PRODUTO (0592) — para quem vende na Kiwify, Cakto, Hotmart ou Kirvano.
+ * LINKS DE PRODUTO (0592) — para quem vende na Kiwify, Cakto, Hotmart ou Kirvano,
+ * ou cobra pelo link de pagamento da Stone ou da Ton (0594).
  *
  * Essas plataformas não criam link com valor livre pela API: cada produto tem o
  * link de checkout dele, com preço fixo. Então a empresa cola os links em
@@ -11,13 +12,14 @@
  * plataforma manda para o CRM (Conexões › webhook de entrada,
  * `lib/webhooks/plataformas-de-venda.ts`), que leva o negócio a "Pago". A
  * Kirvano ainda não tem esse aviso lido pelo CRM (o formato dela não é público);
- * a tela diz isso.
+ * a tela diz isso. Stone e Ton também não: o link delas é criado à mão no app da
+ * conta, sem aviso de venda para o CRM, então a confirmação é manual.
  *
  * Tudo pelo service role, sempre com `organization_id` no filtro.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export const PLATAFORMAS_DE_PRODUTO = ["kiwify", "cakto", "hotmart", "kirvano"] as const;
+export const PLATAFORMAS_DE_PRODUTO = ["kiwify", "cakto", "hotmart", "kirvano", "stone", "ton"] as const;
 export type PlataformaDeProduto = (typeof PLATAFORMAS_DE_PRODUTO)[number];
 
 export const NOME_DA_PLATAFORMA: Record<PlataformaDeProduto, string> = {
@@ -25,6 +27,8 @@ export const NOME_DA_PLATAFORMA: Record<PlataformaDeProduto, string> = {
   cakto: "Cakto",
   hotmart: "Hotmart",
   kirvano: "Kirvano",
+  stone: "Stone",
+  ton: "Ton",
 };
 
 /** Plataformas cujo aviso de venda o CRM já lê (o negócio vai a "Pago" sozinho). */
@@ -33,14 +37,26 @@ export const CONFIRMA_SOZINHO: Record<PlataformaDeProduto, boolean> = {
   cakto: true,
   hotmart: true,
   kirvano: false,
+  stone: false,
+  ton: false,
 };
 
-/** Os domínios do checkout de cada plataforma. Link de outro domínio é recusado. */
+/**
+ * Os domínios do checkout de cada plataforma. Link de outro domínio é recusado.
+ *
+ * Stone e Ton (o mesmo grupo, com o Pagar.me) não publicam o endereço exato do
+ * link que o app gera; por isso as duas aceitam os três domínios do grupo, e só
+ * eles. Um link fora disso é recusado com a mensagem da tela.
+ */
+const GRUPO_STONE = ["stone.com.br", "ton.com.br", "pagar.me"] as const;
+
 const DOMINIOS: Record<PlataformaDeProduto, readonly string[]> = {
   kiwify: ["kiwify.com.br", "kiwify.app", "kiwify.com"],
   cakto: ["cakto.com.br"],
   hotmart: ["hotmart.com"],
   kirvano: ["kirvano.com"],
+  stone: GRUPO_STONE,
+  ton: GRUPO_STONE,
 };
 
 /** Máximo de produtos por empresa (é o que cabe na descrição da ferramenta). */

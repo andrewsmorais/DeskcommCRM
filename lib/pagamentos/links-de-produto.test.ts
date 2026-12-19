@@ -18,4 +18,14 @@ describe("linkDaPlataforma — o agente só manda link do checkout da plataforma
     expect(linkDaPlataforma("cakto", "https://pay.cakto.com.br@golpe.io/x")).toBeNull();
     expect(linkDaPlataforma("cakto", "não é link")).toBeNull();
   });
+
+  it("Stone e Ton aceitam só os domínios do grupo Stone (0594)", () => {
+    expect(linkDaPlataforma("stone", "https://link.stone.com.br/abc")).toBe("https://link.stone.com.br/abc");
+    expect(linkDaPlataforma("stone", "https://payment-link.pagar.me/pl_x")).toBe("https://payment-link.pagar.me/pl_x");
+    expect(linkDaPlataforma("ton", "https://pagamento.ton.com.br/abc")).toBe("https://pagamento.ton.com.br/abc");
+    expect(linkDaPlataforma("ton", "https://stone.com.br.golpe.io/abc")).toBeNull();
+    expect(linkDaPlataforma("stone", "https://pagarme.golpe.io/abc")).toBeNull();
+    expect(linkDaPlataforma("stone", "http://link.stone.com.br/abc")).toBeNull();
+    expect(linkDaPlataforma("ton", "https://pay.kiwify.com.br/abc")).toBeNull();
+  });
 });
