@@ -195,7 +195,11 @@ test.describe("acervo de conhecimento", () => {
     // como "pulado", que se lê igual a "não se aplica aqui". Cobertura parcial
     // silenciosa é o modo de falha que este repo mais persegue, e foi medido
     // exatamente assim nesta bateria.
-    const semChaveLoc = page.getByTestId("conhecimento-sem-chave");
+    // O cliente (não-dono) vê o aviso SEM o conserto (`-cliente`): a jornada de
+    // "cadastrar e ficar esperando" é a mesma, então os dois contam como sem chave.
+    const semChaveLoc = page
+      .getByTestId("conhecimento-sem-chave")
+      .or(page.getByTestId("conhecimento-sem-chave-cliente"));
     await expect(
       semChaveLoc.or(page.getByTestId("conhecimento-chave-ok")).or(
         page.getByTestId("conhecimento-chave-conferindo"),

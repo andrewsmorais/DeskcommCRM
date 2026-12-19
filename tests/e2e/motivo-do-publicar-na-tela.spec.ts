@@ -35,8 +35,10 @@ import { loginComoAdmin, lerCreds, type CredsE2E } from "./helpers/login-admin";
 const EVIDENCIA = path.join(process.cwd(), "evidence", "motivo-do-publicar-951");
 
 /** Os oito motivos de `bloqueioDePublicacao`, como a tela escreve cada um. */
+// A última frase é a do cliente (não-dono), que não vê chave nem provedor:
+// DECISOES-DO-DONO. Sem ela, o motivo VERDADEIRO na tela reprovava o teste.
 const MOTIVOS_DE_BLOQUEIO =
-  /sem rascunho para publicar|resolva os erros do formulário|salve o rascunho antes de publicar|esta instalação não tem chave de|escolha a chave de acesso|credencial \w+|escolha por qual número de whatsapp|número whatsapp não está conectado/i;
+  /sem rascunho para publicar|resolva os erros do formulário|salve o rascunho antes de publicar|esta instalação não tem chave de|escolha a chave de acesso|credencial \w+|escolha por qual número de whatsapp|número whatsapp não está conectado|ainda não está pronta nesta conta/i;
 
 let creds: CredsE2E = lerCreds();
 
