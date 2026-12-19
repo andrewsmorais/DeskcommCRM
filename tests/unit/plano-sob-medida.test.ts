@@ -102,6 +102,7 @@ vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/auth/requirePlatformAdmin", () => ({
   requirePlatformAdmin: async () => ({ user: { id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd" } }),
+  requirePlatformAdminParaEscrita: async () => ({ user: { id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd" } }),
 }));
 vi.mock("@/lib/billing", () => ({ getOrganizationBilling: async () => ({ ok: true, billing: null }) }));
 vi.mock("@/lib/asaas", () => ({

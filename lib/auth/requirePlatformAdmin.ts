@@ -75,3 +75,22 @@ export async function requirePlatformAdmin(): Promise<PlatformAdminContext> {
     },
   };
 }
+
+/**
+ * O mesmo portão, para ESCRITA de configuração da instalação (auditoria run-6,
+ * C6): além da linha e do MFA, exige escopo `full`. Uma linha `support_readonly`
+ * lê o painel, mas não troca app do Google, app da Meta, SMTP, marca, modo de
+ * cadastro, plano de cliente nem nada que valha para a instalação inteira.
+ *
+ * Redireciona em vez de devolver um erro de forma própria, para entrar no lugar
+ * de `requirePlatformAdmin()` sem mudar o tipo de retorno de quem chama (ações e
+ * rotas devolvem formatos diferentes). `escritaDeAdminOuRecusa` segue sendo a
+ * opção quando a tela quer mostrar a recusa em vez de navegar.
+ */
+export async function requirePlatformAdminParaEscrita(): Promise<PlatformAdminContext> {
+  const ctx = await requirePlatformAdmin();
+  if (ctx.platformAdmin.scope !== "full") {
+    redirect("/admin/forbidden?motivo=somente-leitura");
+  }
+  return ctx;
+}

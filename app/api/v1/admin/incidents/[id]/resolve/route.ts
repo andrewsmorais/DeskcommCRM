@@ -11,7 +11,7 @@ import { type NextRequest } from "next/server";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 
-import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
+import { requirePlatformAdminParaEscrita } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
@@ -35,7 +35,7 @@ export async function POST(
 
   let adminCtx: Awaited<ReturnType<typeof requirePlatformAdmin>>;
   try {
-    adminCtx = await requirePlatformAdmin();
+    adminCtx = await requirePlatformAdminParaEscrita();
   } catch {
     return fail("forbidden", "Platform admin required", 403, { requestId });
   }

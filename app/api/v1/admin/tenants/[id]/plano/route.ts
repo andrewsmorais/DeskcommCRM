@@ -19,7 +19,7 @@ import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
-import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
+import { requirePlatformAdmin, requirePlatformAdminParaEscrita } from "@/lib/auth/requirePlatformAdmin";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
@@ -160,7 +160,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   if (!UUID_RX.test(id)) return fail("invalid_request", "id inválido.", 400, { requestId });
   let adminCtx: Awaited<ReturnType<typeof requirePlatformAdmin>>;
   try {
-    adminCtx = await requirePlatformAdmin();
+    adminCtx = await requirePlatformAdminParaEscrita();
   } catch {
     return fail("forbidden", "Platform admin required", 403, { requestId });
   }
@@ -410,7 +410,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (!UUID_RX.test(id)) return fail("invalid_request", "id inválido.", 400, { requestId });
   let adminCtx: Awaited<ReturnType<typeof requirePlatformAdmin>>;
   try {
-    adminCtx = await requirePlatformAdmin();
+    adminCtx = await requirePlatformAdminParaEscrita();
   } catch {
     return fail("forbidden", "Platform admin required", 403, { requestId });
   }

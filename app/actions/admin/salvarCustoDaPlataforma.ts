@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
-import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
+import { requirePlatformAdminParaEscrita } from "@/lib/auth/requirePlatformAdmin";
 import { parseReaisToCents } from "@/lib/money";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -39,7 +39,7 @@ function percentualParaPontosBase(bruto: string): number | null {
 }
 
 export async function salvarCustoDaPlataforma(formData: FormData): Promise<void> {
-  const { user } = await requirePlatformAdmin();
+  const { user } = await requirePlatformAdminParaEscrita();
 
   const nome = String(formData.get("nome") ?? "").trim().slice(0, 80);
   if (!nome) return;
@@ -77,7 +77,7 @@ export async function salvarCustoDaPlataforma(formData: FormData): Promise<void>
 }
 
 export async function removerCustoDaPlataforma(formData: FormData): Promise<void> {
-  const { user } = await requirePlatformAdmin();
+  const { user } = await requirePlatformAdminParaEscrita();
   const id = String(formData.get("id") ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(id)) return;
 

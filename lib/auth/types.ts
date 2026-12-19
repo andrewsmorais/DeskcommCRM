@@ -102,6 +102,11 @@ export interface AuthUser {
   email: string;
   full_name: string | null;
   avatar_url: string | null;
+  /**
+   * Dono da plataforma com escopo `full`. Uma linha `support_readonly` NÃO liga
+   * esta flag (auditoria run-6): ela abre o painel /admin para leitura
+   * (`requirePlatformAdmin`), nunca os portões de escrita que leem esta flag.
+   */
   is_platform_admin: boolean;
   /**
    * Conta criada pela página de vendas que ainda não abriu o link do e-mail
