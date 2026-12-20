@@ -1,4 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/organizacoes/mesclar-settings", async () => {
+  const { mesclarSettingsNoDuble } = await import("../../tests/unit/helpers/mesclar-settings-no-duble");
+  return { mesclarSettingsDaOrganizacao: mesclarSettingsNoDuble };
+});
 
 import { executarAvisos, type Dependencias, type LinhaDeAssinatura } from "./avisos";
 import { lembreteDispensado } from "./ciclo-de-vida";

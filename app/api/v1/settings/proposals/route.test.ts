@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 
 vi.mock("@/lib/organizacoes/mesclar-settings", async () => {
-  const { mesclarSettingsNoDuble } = await import("../../../../../tests/unit/helpers/mesclar-settings-no-dublê");
+  const { mesclarSettingsNoDuble } = await import("../../../../../tests/unit/helpers/mesclar-settings-no-duble");
   return { mesclarSettingsDaOrganizacao: mesclarSettingsNoDuble };
 });
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));

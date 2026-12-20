@@ -767,3 +767,27 @@ esperava o cadastro de chave que o cliente não tem mais.
 `organizations.settings` (`definirVendaPeloCanal` e irmãs); a parede de
 `email_a_confirmar` mora só no app (RLS e bearer não a conhecem); varredura de
 todas as tabelas graváveis pela REST cujo dado chega ao modelo de IA.
+
+### 19/12 (tarde) — auditoria run-6, segunda parte: nada ficou para depois
+
+Pedido do dono: nada da auditoria para a próxima rodada. Branch `feat/auditoria-run6-resto`.
+
+| O quê | Correção |
+|---|---|
+| Parede `email_a_confirmar` só no app | 0596: `fn_conta_com_email_provado()` dentro de `fn_user_org_ids()`/`fn_user_role_in_org()` (lê `auth.users`, libera na hora) |
+| Varredura das tabelas graváveis pela REST | 0597: 70 políticas de escrita em 57 tabelas trocam `fn_is_platform_admin()` por `fn_is_platform_admin_full()`; `ai_chunks`/`ai_knowledge_versions` só pelo servidor |
+| `fn_is_platform_admin_full()` da 0595 sem sessão viva | 0597: exige `fn_sessao_do_jwt_viva()` |
+| Corrida em `organizations.settings` | 0598: `fn_mesclar_settings_da_organizacao` + `lib/organizacoes/mesclar-settings.ts`; 19 escritores convertidos |
+| Códigos de recuperação sobreviviam à reivindicação | 0596: `fn_encerrar_acessos_do_usuario` apaga `user_recovery_codes` |
+| Convite sem linha aceito como "antigo" | aceite exige a linha; convite do dono ganha linha antes do envio; 0599: `team_invites` só ler e revogar pelo login |
+| Convite aceito reaproveitado por outra conta | recusado quando `accepted_by` é outra conta |
+| Link de confirmação confirmava no GET (filtro de e-mail) | GET mostra botão, POST confirma; reivindicação pelo link vai à Equipe |
+| Código de recuperação sem teto | 20/IP e 5/e-mail a cada 15 min |
+| Troca de chave do MP/InfinitePay quebrava aviso dos links | endereço do aviso mantido fora do Asaas |
+| Aviso novo do Asaas órfão se a gravação falhar | desfeito |
+| Chave/ambiente lidos em momentos diferentes | lidos juntos; recusa só marca erro se a chave ainda é a usada |
+| Agente legado gravava modelo do corpo | modelo da plataforma para quem não é dono |
+| Limites do agente e editor de voz mostrando modelo | `context_message_window`, `rag_top_k`, `rag_similarity_threshold` viram técnicos; editor de voz esconde para o cliente |
+| `requireRole({allowPlatformAdmin})` | coberto pela flag de escopo `full` + teste |
+
+**Fica de fora, com motivo:** (1) LER pela REST os campos técnicos (provedor/modelo das versões, `settings.llm`): o `settings` é um jsonb só — esconder um pedaço dele exige reorganizar onde a configuração mora; não dá capacidade nenhuma, só leitura. (2) Cobranças pendentes de um banco desconectado não têm como ser conferidas sem a chave antiga; não há ação automática correta.

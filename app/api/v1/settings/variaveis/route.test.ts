@@ -9,7 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { PATCH } from "./route";
 
 vi.mock("@/lib/organizacoes/mesclar-settings", async () => {
-  const { mesclarSettingsNoDuble } = await import("../../../../../tests/unit/helpers/mesclar-settings-no-dublê");
+  const { mesclarSettingsNoDuble } = await import("../../../../../tests/unit/helpers/mesclar-settings-no-duble");
   return { mesclarSettingsDaOrganizacao: mesclarSettingsNoDuble };
 });
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));

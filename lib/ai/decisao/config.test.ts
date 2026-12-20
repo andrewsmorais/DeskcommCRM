@@ -15,7 +15,7 @@ import {
 } from "@/lib/ai/decisao/config";
 
 vi.mock("@/lib/organizacoes/mesclar-settings", async () => {
-  const { mesclarSettingsNoDuble } = await import("../../../tests/unit/helpers/mesclar-settings-no-dublê");
+  const { mesclarSettingsNoDuble } = await import("../../../tests/unit/helpers/mesclar-settings-no-duble");
   return { mesclarSettingsDaOrganizacao: mesclarSettingsNoDuble };
 });
 
