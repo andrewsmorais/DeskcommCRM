@@ -195,6 +195,8 @@ const CONFIG_DA_AGENDA = z.object({
       .max(500)
       .default("Não entendi. Responda com o número de um dos horários."),
     tentativas: z.number().int().min(1).max(5).default(2),
+    /** Os horários como enquete do WhatsApp (mesma regra do "Pedir para escolher"). */
+    enquete: z.boolean().default(false),
     /** Conta a partir da lista de horários enviada; vale de novo a cada pedido de novo. */
     ...PRAZO_DA_RESPOSTA,
     confirmacao: z
@@ -262,6 +264,17 @@ export const configDoPasso = {
       .max(5)
       .default([]),
   }),
+  /**
+   * Começa quando o AGENTE DE IA abre o fluxo no meio da conversa (decisão do
+   * dono em 20/12/2026: "o agente puxa o menu"). O agente só enxerga os fluxos
+   * LIGADOS que têm este início, cada um com o `quando_usar` que o dono
+   * escreveu — é por esse texto que ele decide a hora. Como o manual, não
+   * responde a mensagem nenhuma por conta própria: pode ficar ligado junto com
+   * o fluxo de atendimento. Ver `lib/chatbot/aberto-pelo-agente.ts`.
+   */
+  inicio_agente: z.object({
+    quando_usar: z.string().trim().max(300).default(""),
+  }),
   inicio_canal: z.object({
     /** null = qualquer número de WhatsApp da empresa. */
     channel_session_id: z.string().uuid().nullable().default(null),
@@ -314,6 +327,13 @@ export const configDoPasso = {
       .max(500)
       .default("Não entendi. Responda com o número de uma das opções."),
     tentativas: z.number().int().min(1).max(5).default(3),
+    /**
+     * Número por QR Code: as opções saem como ENQUETE do WhatsApp, e o contato
+     * só toca. Desligado (padrão), saem numeradas, como sempre — fluxo que já
+     * existia não muda. Em número oficial da Meta não faz diferença: lá as
+     * opções já viram botões. Ver `lib/channels/enquete.ts`.
+     */
+    enquete: z.boolean().default(false),
     /**
      * Guarda o TEXTO da opção escolhida, para usar depois como {{nome}} — no
      * WebHook, no "Valor", numa mensagem. Vazio = não guarda (como antes).
@@ -972,6 +992,15 @@ export const PASSOS: readonly MetaDoPasso[] = [
     descricao: "Começa quando um atendente aciona o fluxo numa conversa.",
     icone: "Hand",
     cor: "text-sky-500",
+    temEntrada: false,
+  },
+  {
+    tipo: "inicio_agente",
+    grupo: "inicio",
+    nome: "Iniciar pelo agente de IA",
+    descricao: "O agente de IA abre este fluxo no meio da conversa, na hora que você descrever.",
+    icone: "Sparkles",
+    cor: "text-violet-500",
     temEntrada: false,
   },
   {

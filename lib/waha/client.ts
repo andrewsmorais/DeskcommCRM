@@ -958,6 +958,33 @@ export class WahaClient {
   }
 
   /**
+   * `POST /api/sendPoll` — enquete de uma resposta só (o menu do chatbot).
+   * A sessão vai no CORPO, como em `sendText`. O voto volta pelo evento
+   * `poll.vote` (`lib/waha/ingest.ts`). Lança em resposta não-2xx: quem chama
+   * cai no texto numerado (`lib/channels/adapters/waha.ts`).
+   */
+  async sendPoll(
+    session: string,
+    chatId: string,
+    poll: { name: string; options: string[] },
+  ): Promise<unknown> {
+    const res = await this.fetchComTeto(`${this.baseUrl}/api/sendPoll`, {
+      method: "POST",
+      headers: {
+        "X-Api-Key": this.apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        session,
+        chatId,
+        poll: { name: poll.name, options: poll.options, multipleAnswers: false },
+      }),
+    });
+    if (!res.ok) throw new Error(`waha_poll_${res.status}`);
+    return res.json();
+  }
+
+  /**
    * O nome salvo na agenda do aparelho, e o apelido do perfil.
    *
    * `name` é o que a pessoa GRAVOU no celular. `pushname` é o que o contato

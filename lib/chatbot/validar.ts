@@ -24,21 +24,29 @@ export function problemasDoGrafo(grafo: Grafo): string[] {
   const ids = new Set(grafo.nodes.map((n) => n.id));
   const inicios = grafo.nodes.filter((n) => n.type === "inicio_canal");
   const porAutomacao = grafo.nodes.filter(
-    (n) => n.type === "inicio_automacao" || n.type === "inicio_manual",
+    (n) => n.type === "inicio_automacao" || n.type === "inicio_manual" || n.type === "inicio_agente",
   );
 
   if (inicios.length === 0 && porAutomacao.length === 0)
     problemas.push(
-      'coloque o passo "Iniciar por um canal", "Iniciar por automação" ou "Iniciar manualmente".',
+      'coloque o passo "Iniciar por um canal", "Iniciar por automação", "Iniciar manualmente" ou "Iniciar pelo agente de IA".',
     );
   for (const inicio of porAutomacao) {
     if (!grafo.edges.some((e) => e.source === inicio.id && ids.has(e.target)))
       problemas.push(
         inicio.type === "inicio_manual"
           ? 'ligue o "Iniciar manualmente" ao primeiro passo do fluxo.'
-          : 'ligue o "Iniciar por automação" ao primeiro passo do fluxo.',
+          : inicio.type === "inicio_agente"
+            ? 'ligue o "Iniciar pelo agente de IA" ao primeiro passo do fluxo.'
+            : 'ligue o "Iniciar por automação" ao primeiro passo do fluxo.',
       );
+    // Sem o "quando abrir" o agente não tem como decidir a hora: ele leria só o
+    // nome do fluxo, e nome de fluxo não é instrução.
+    if (inicio.type === "inicio_agente" && !lerConfig("inicio_agente", inicio.data).quando_usar)
+      problemas.push('no "Iniciar pelo agente de IA", escreva quando o agente deve abrir este fluxo.');
   }
+  if (grafo.nodes.filter((n) => n.type === "inicio_agente").length > 1)
+    problemas.push('use um só "Iniciar pelo agente de IA" por fluxo.');
   for (const inicio of inicios) {
     if (!grafo.edges.some((e) => e.source === inicio.id && ids.has(e.target)))
       problemas.push('ligue o "Iniciar por um canal" ao primeiro passo do fluxo.');

@@ -89,8 +89,10 @@ describe("dedup do ingest deixa rastro", () => {
       "utf8",
     );
     const trechos = fonte.split('if (insertErr?.code === "23505")');
-    // Sai um trecho antes + um por caminho de dedup (inbound e outbound).
-    expect(trechos.length, "esperado 2 caminhos de dedup no ingest").toBe(3);
+    // Sai um trecho antes + um por caminho de dedup: inbound, outbound e, desde
+    // 20/12/2026, o voto da enquete do menu (`handlePollVote`, `poll.vote`), que
+    // também grava mensagem do contato e também pode chegar duas vezes.
+    expect(trechos.length, "esperado 3 caminhos de dedup no ingest").toBe(4);
     for (const t of trechos.slice(1)) {
       // Janela larga o bastante para o comentário que explica o porquê: medido,
       // o do inbound sozinho passa de 500 chars e cortava o `logger.info` fora.

@@ -159,6 +159,12 @@ import {
 import { composeSystemPrompt, loadOrgMemory, renderOrgMemory } from './org-memory';
 import { matchesHandoffKeyword, type PublishedAgentConfig } from './agent-config';
 import { garantirPerguntaDoRoteiro, prepararRoteiroDoTurno } from './roteiro-no-turno';
+import {
+  abrirMenuPeloAgente,
+  blocoDosMenus,
+  menusQueOAgentePodeAbrir,
+  MOTIVO_PARA_O_AGENTE,
+} from '@/lib/chatbot/aberto-pelo-agente';
 import { validarRespostaDoFluxo } from './flow-validate';
 import { moduloLigadoComMemo } from '@/lib/instalacao/modulos';
 import { ferramentaDePassagemEntreAgentes } from './transferir-agente';
@@ -457,6 +463,20 @@ export const AGENT_TOOL_DEFS = {
                 .join('; ') +
               '. Na dúvida entre dois, escolha o que descreve o PEDIDO, não o obstáculo.',
           ),
+      })
+      .passthrough(),
+  },
+  open_chatbot_menu: {
+    description:
+      'Abre um MENU DA EMPRESA (um fluxo do chatbot) nesta conversa: o cliente recebe a pergunta com as ' +
+      'opções para tocar, e o chatbot conduz dali em diante. Use quando a conversa chegar à situação ' +
+      'descrita no menu (bloco MENUS DA EMPRESA). Depois de abrir, NÃO envie mais mensagem neste turno: o ' +
+      'menu já leva a pergunta. Só use um id da lista de menus.',
+    // Schema LARGO para o SDK; quem valida de verdade é `abrirMenuPeloAgente`,
+    // que só aceita um id da lista que o turno recebeu.
+    inputSchema: z
+      .object({
+        menu_id: z.string().describe('o id do menu, exatamente como aparece no bloco MENUS DA EMPRESA'),
       })
       .passthrough(),
   },
@@ -2382,6 +2402,22 @@ async function executarTurnoDoAgente(
   // testada (o bloco da cadeia nomeia `crm_list_event_types`, e nomear
   // ferramenta ausente faz o modelo tentar chamá-la).
   if (agentConfig !== null) blocosResidentes.push(...blocosDeAgendaResidentes(agentConfig.toolIds));
+  // MENUS DA EMPRESA ("Iniciar pelo agente de IA", lib/chatbot/aberto-pelo-agente.ts):
+  // os fluxos ligados que o agente pode abrir no meio da conversa. Só no turno
+  // de resposta (o menu é resposta ao cliente) e nunca na prévia, que não envia
+  // nada de verdade. Lista vazia = nem bloco nem ferramenta. Falha de leitura
+  // não derruba o turno: o agente só fica sem menu, como antes da feature.
+  const menusDoTurno =
+    !preview && job?.kind === 'inbound_turn'
+      ? await menusQueOAgentePodeAbrir(pool, tenantId).catch((err: unknown) => {
+          runLog.warn('menus do chatbot não lidos — turno segue sem menu', {
+            erro: err instanceof Error ? err.message.slice(0, 160) : 'unknown',
+          });
+          return [];
+        })
+      : [];
+  const blocoMenus = blocoDosMenus(menusDoTurno);
+  if (blocoMenus !== null) blocosResidentes.push(blocoMenus);
   if (preview)
     blocosResidentes.push(
       'MODO PRÉVIA: proponha a resposta com send_message. Operações são propostas separadas; nunca diga que executou uma proposta. Nenhum envio real acontece.',
@@ -4031,6 +4067,44 @@ async function executarTurnoDoAgente(
       .slice(-5)
       .map((m) => ({ direction: m.direction, body: m.body })),
   });
+
+  // MENU DA EMPRESA: o agente abre um fluxo do chatbot ("Iniciar pelo agente de
+  // IA"). Uma vez por turno: dois menus seguidos confundiriam o cliente, e o
+  // segundo encerraria o primeiro ("o fato mais novo vence" do executor).
+  if (menusDoTurno.length > 0) {
+    let menuAbertoNesteTurno = false;
+    rawTools.open_chatbot_menu = tool({
+      ...AGENT_TOOL_DEFS.open_chatbot_menu,
+      execute: async (raw) => {
+        const menuId =
+          raw && typeof raw === 'object' && typeof (raw as { menu_id?: unknown }).menu_id === 'string'
+            ? ((raw as { menu_id: string }).menu_id).trim()
+            : '';
+        if (menuAbertoNesteTurno) {
+          return { ok: false, error: { code: 'already_opened', message: 'um menu já foi aberto neste turno — encerre o turno.' } };
+        }
+        const res = await abrirMenuPeloAgente(pool, {
+          organizationId: tenantId,
+          conversationId: input.conversationId,
+          agentId: agentConfig?.agentId ?? null,
+          menuId,
+          boundary: currentExecutionBoundary(),
+          menusDoTurno,
+          jobId: job?.id ?? null,
+        });
+        if (!res.ok) {
+          runLog.info('agente tentou abrir menu do chatbot e foi recusado', { motivo: res.codigo });
+          return { ok: false, error: { code: res.codigo, message: MOTIVO_PARA_O_AGENTE[res.codigo] } };
+        }
+        menuAbertoNesteTurno = true;
+        runLog.info('agente abriu menu do chatbot', { flow_id: menuId });
+        return {
+          ok: true,
+          message: 'menu aberto: o cliente vai receber a pergunta com as opções. Não envie mais nada neste turno.',
+        };
+      },
+    });
+  }
 
   // Spec 15 (Wave 3a): tools de caso humano (open_human_case/provide_case_update) só
   // entram quando a tela habilita (cases_enabled) — mesmo padrão do handoff acima.

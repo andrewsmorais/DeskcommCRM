@@ -833,3 +833,28 @@ Branch `fix/auditoria-run7` (CRM) e PR #2 do Qwen (página de vendas, juntado em
 | Cartão recusado no checkout (auditoria 14/12 nº 7, página de vendas) | Confirmado: conta, empresa e cliente do Asaas com o e-mail digitado ficavam depois da recusa. Agora, se a conta nasceu naquele pedido, a recusa apaga tudo (inclusive o cliente no Asaas, `deleteCustomer`). Conta já existente não é tocada. `tests/checkout.test.ts` no Qwen. |
 | Cartão com zero na frente (14/12 nº 4) | O conserto estava pronto desde 14/12 no PR #2 do Qwen e nunca tinha sido juntado: juntado agora em `chataionline/escala-no-checkout`. **Falta subir a página na VPS.** |
 | Commit `57e7229` sem verificador | Revisado: sem defeito. Nota informativa: o gatilho do número aceita como atendente de reserva um membro já revogado, mas `fallback_user_id` não é usado para rotear ligação hoje. |
+
+## 20/12 — O agente abre o menu do chatbot (Opus 5.5 alto)
+
+Pedido do dono: "o agente, no meio da conversa, puxa um menu do chatbot" (barbearia como exemplo; serve a
+qualquer comércio). Desenho em `docs/chataionline/menu-de-cliques.md`. Branch `feat/menu-de-cliques`.
+
+- **Correção de rumo:** a primeira leitura olhou os "fluxos de atendimento" e os follow-ups, que não são
+  o chatbot. O Chatbot Builder (`lib/chatbot/`) já tinha menu, agendar com profissional, transferir para
+  agente escolhido (acima do roteador, sem exigir roteador) e transferir para pessoa.
+- **Passo novo `inicio_agente`** ("Iniciar pelo agente de IA", todos os planos), com `quando_usar`.
+  `lib/chatbot/aberto-pelo-agente.ts`: o agente só vê os fluxos LIGADOS com esse início (até 10) e só abre
+  um id da lista. A partida é a mesma porta do "Iniciar manualmente" (`chatbot.inicio_requested`, agora
+  com `pelo_agente`/`agente_id`). Recusa grupo, contato bloqueado, conversa com atendente e prévia.
+- **Ferramenta `open_chatbot_menu`** no turno do agente (`inbound-turn.ts`), com o bloco MENUS DA EMPRESA no
+  prompt; só em `inbound_turn`, uma vez por turno.
+- **Enquete:** opção "Mostrar como enquete" em "Pedir para escolher", "Agendar horário" e "Reagendar
+  horário" (desligada por padrão). `lib/channels/enquete.ts` decide; o adapter WAHA manda `sendPoll` e cai
+  no texto numerado só quando o WAHA RECUSA (tempo esgotado sobe o erro, para não duplicar o menu). O voto
+  (`poll.vote`, acrescentado aos 3 composes) vira mensagem do contato com o texto da opção, na conversa da
+  ENQUETE (nunca pelo remetente `@lid`); voto em enquete que não é nossa ou texto fora das opções é ignorado.
+- Provas: `tests/invariants/chatbot-aberto-pelo-agente.test.ts` (cadeia inteira com o banco real),
+  `lib/chatbot/aberto-pelo-agente.test.ts`, `lib/chatbot/menu-pelo-agente.test.ts`, `lib/channels/enquete.test.ts`,
+  `lib/channels/adapters/waha-enquete.test.ts`, `lib/waha/ingest-enquete.test.ts` (sabotagens conferidas).
+- **Não medido:** o voto chegando num número de WhatsApp de verdade (a doc do WAHA diz que o NOWEB recebe
+  `poll.vote`). Plano Essencial tem 1 chatbot ligado: quem usar o de entrada não liga um segundo para o agente.

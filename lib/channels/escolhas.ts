@@ -21,6 +21,12 @@ export const escolhasSchema = z.object({
   opcoes: z.array(z.string().min(1).max(80)).min(1).max(10),
   /** Rótulo do botão que abre a lista (quando são mais de 3 opções). */
   rotulo_da_lista: z.string().max(20).optional(),
+  /**
+   * Quem montou o fluxo pediu ENQUETE. Só o canal que não tem botão e tem
+   * enquete (o WAHA, número por QR Code) olha isto; o canal oficial segue com
+   * os botões dele. Ver `lib/channels/enquete.ts`.
+   */
+  enquete: z.boolean().optional(),
 });
 export type Escolhas = z.infer<typeof escolhasSchema>;
 

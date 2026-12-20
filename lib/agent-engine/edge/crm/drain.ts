@@ -683,6 +683,11 @@ const pedidoDeInicioSchema = z.object({
   // `fluxo_paralelo`): começa sem encerrar o fluxo que chamou.
   paralelo: z.boolean().optional(),
   paralelos: z.number().int().min(0).max(10).optional(),
+  // "Iniciar pelo agente de IA" (lib/chatbot/aberto-pelo-agente.ts). Fora
+  // daqui o Zod os descartaria e o pedido cairia no início por automação — o
+  // mesmo defeito que o `manual` já pagou.
+  pelo_agente: z.boolean().optional(),
+  agente_id: z.string().uuid().nullable().optional(),
 });
 
 /**

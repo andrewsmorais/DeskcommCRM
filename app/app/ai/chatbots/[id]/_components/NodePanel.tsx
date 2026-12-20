@@ -111,6 +111,40 @@ const SELECT =
   "h-9 w-full rounded-md border border-border bg-background px-2 text-sm outline-hidden focus:border-primary";
 
 /** Campo de texto que só aplica ao sair (ou Enter, se for uma linha). */
+/** "Iniciar pelo agente de IA": o texto que diz ao agente QUANDO abrir o fluxo. */
+function InicioPeloAgente({ dados, aplicar }: { dados: NodeData; aplicar: (p: Record<string, unknown>) => void }) {
+  const t = useT();
+  const c = lerConfig("inicio_agente", dados);
+  return (
+    <>
+      <div className="space-y-2 text-xs text-muted-foreground">
+        <p>
+          {t(
+            "O agente de IA abre este fluxo no meio da conversa, quando chegar a hora que você descrever abaixo. Enquanto o fluxo espera a resposta do contato, o agente fica calado.",
+          )}
+        </p>
+        <p>
+          {t(
+            'Para devolver a conversa ao agente no fim, use "Transferir p/ agentes de IA". O fluxo precisa estar ligado.',
+          )}
+        </p>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="quando-usar">{t("Quando o agente deve abrir")}</Label>
+        <Textarea
+          id="quando-usar"
+          data-testid="quando-usar"
+          rows={3}
+          maxLength={300}
+          defaultValue={c.quando_usar}
+          placeholder={t("Ex.: quando o cliente quiser marcar um horário")}
+          onBlur={(e) => aplicar({ quando_usar: e.target.value })}
+        />
+      </div>
+    </>
+  );
+}
+
 /** "Iniciar manualmente": não listado e perguntas ao atendente (paridade Umbler). */
 function InicioManual({ dados, aplicar }: { dados: NodeData; aplicar: (p: Record<string, unknown>) => void }) {
   const t = useT();
@@ -347,6 +381,8 @@ function Campos({
       );
     case "inicio_manual":
       return <InicioManual dados={dados} aplicar={aplicar} />;
+    case "inicio_agente":
+      return <InicioPeloAgente dados={dados} aplicar={aplicar} />;
     case "distribuir_fluxo":
       return <DistribuirFluxo dados={dados} aplicar={aplicar} />;
     case "contato_ativo": {
@@ -2043,7 +2079,7 @@ function PedirEscolher({
         </p>
         <p className="text-xs text-muted-foreground">
           {t(
-            "Em número da API oficial da Meta, até 3 opções de até 20 letras viram botões, e até 10 opções de até 24 letras viram lista. Em QR Code, vão numeradas.",
+            "Em número da API oficial da Meta, até 3 opções de até 20 letras viram botões, e até 10 opções de até 24 letras viram lista. Em QR Code, vão numeradas, ou como enquete se você ligar a opção abaixo.",
           )}
         </p>
       </div>
@@ -2081,7 +2117,45 @@ function PedirEscolher({
         )}
       />
       <PrazoDaResposta id="escolher-prazo" valor={c.prazo_minutos} aplicar={aplicar} />
+      <MostrarComoEnquete id="escolher-enquete" ligado={c.enquete} aplicar={aplicar} />
     </>
+  );
+}
+
+/**
+ * "Mostrar como enquete": no número por QR Code, as opções saem como enquete do
+ * WhatsApp e o contato só toca (`lib/channels/enquete.ts`). Desligado, saem
+ * numeradas, como sempre.
+ */
+function MostrarComoEnquete({
+  id,
+  ligado,
+  aplicar,
+}: {
+  id: string;
+  ligado: boolean;
+  aplicar: (p: Record<string, unknown>) => void;
+}) {
+  const t = useT();
+  return (
+    <label htmlFor={id} className="flex items-start gap-2 text-sm">
+      <input
+        id={id}
+        type="checkbox"
+        className="mt-0.5"
+        checked={ligado}
+        onChange={(e) => aplicar({ enquete: e.target.checked })}
+        data-testid="mostrar-como-enquete"
+      />
+      <span>
+        {t("Mostrar como enquete (o contato só toca na opção)")}
+        <span className="block text-xs text-muted-foreground">
+          {t(
+            "Vale para número conectado por QR Code. Se a enquete não puder sair (pergunta muito longa, opção repetida ou o WhatsApp recusar), as opções vão numeradas. Em número oficial da Meta, as opções já viram botões.",
+          )}
+        </span>
+      </span>
+    </label>
   );
 }
 
@@ -3432,6 +3506,7 @@ function AgendarHorario({
         </select>
       </div>
       <PrazoDaResposta id="agenda-prazo" valor={c.prazo_minutos} aplicar={aplicar} />
+      <MostrarComoEnquete id="agenda-enquete" ligado={c.enquete} aplicar={aplicar} />
       <p className="text-xs text-muted-foreground">
         {t(
           'Os horários respeitam a jornada, as folgas, o que já está marcado e a agenda do Google de quem atende — os mesmos que a tela da Agenda mostra. O compromisso aparece na Agenda e no negócio do contato. Sem horário livre (ou agenda não configurada), segue por "Sem horário livre".',
