@@ -399,14 +399,12 @@ export const lerUso = (p: Periodo, incluirTeste = false) =>
 
 /** Como o período volta para o dono: no horário de Brasília, legível. */
 export function periodoLegivel(p: Periodo): { desde: string; ate: string; fuso: string } {
-  const f = (d: Date) =>
-    new Intl.DateTimeFormat("pt-BR", {
-      timeZone: FUSO_DO_DONO,
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(d);
+  // Sem Intl com idioma fixo (cerca i18n-a-data-segue-o-idioma): é texto para o
+  // assistente do dono, montado à mão no horário de Brasília (-03:00 fixo).
+  const f = (d: Date) => {
+    const b = new Date(d.getTime() - 3 * 3_600_000);
+    const dois = (n: number) => String(n).padStart(2, "0");
+    return `${dois(b.getUTCDate())}/${dois(b.getUTCMonth() + 1)}/${b.getUTCFullYear()}, ${dois(b.getUTCHours())}:${dois(b.getUTCMinutes())}`;
+  };
   return { desde: f(p.desde), ate: f(p.ate), fuso: "horário de Brasília" };
 }
