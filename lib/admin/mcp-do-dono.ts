@@ -383,7 +383,7 @@ export function criarMcpDoDono(chave: ChaveValida, requestId: string): McpServer
           }
           return erro("O período ou o agrupamento não está certo.");
         }
-        const traduzir = (x: Record<string, number>) => {
+        const comDolares = (x: Record<string, number>) => {
           const { ia_usd_cents, ...resto } = x;
           return { ...resto, gasto_de_ia_dolares: Number(ia_usd_cents ?? 0) / 100 };
         };
@@ -391,8 +391,8 @@ export function criarMcpDoDono(chave: ChaveValida, requestId: string): McpServer
           periodo: periodoLegivel(p),
           agrupado_por: r.dados.agrupado_por,
           horarios_em: "horário de Brasília",
-          totais: traduzir(r.dados.totais),
-          serie: r.dados.serie.map(({ inicio, ...valores }) => ({ inicio, ...traduzir(valores) })),
+          totais: comDolares(r.dados.totais),
+          serie: r.dados.serie.map(({ inicio, ...valores }) => ({ inicio, ...comDolares(valores) })),
         });
       }),
   );
