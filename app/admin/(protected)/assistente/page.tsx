@@ -22,6 +22,16 @@ const O_QUE_ELE_FAZ: Record<(typeof FERRAMENTAS_DO_DONO)[number], string> = {
   resumo_da_plataforma: "Os números de hoje: quem está usando, assinaturas, atrasados, cancelados, reembolsos, planos, gasto de IA e pagamentos por mês.",
   buscar_pessoa: "Acha um cliente pelo nome, e-mail, telefone ou CPF/CNPJ (o CPF sai escondido no meio).",
   historico_da_pessoa: "O histórico de um cliente: plano, pagamentos, cancelamento, reembolso e uso do sistema.",
+  pessoas_online: "Quantas pessoas estão usando o sistema agora, nas últimas 24 horas e nos últimos 7 dias.",
+  clientes_no_periodo:
+    "Assinantes num período: quem entrou, assinou, cancelou ou foi reembolsado, por plano e por situação, com a lista se você pedir.",
+  linha_do_tempo:
+    "Números por hora, dia, semana ou mês: cadastros, assinaturas, cancelamentos, reembolsos, gasto de IA, mensagens e perguntas da Ajuda.",
+  gasto_de_ia: "Quanto a IA custou num período, por modelo e por empresa.",
+  uso_da_plataforma:
+    "O que aconteceu nas empresas num período: mensagens, contatos, vendas ganhas e perdidas, casos e números conectados. Só números.",
+  receita_e_lucro: "Receita mensal e anual, churn, custo de IA em reais, custos fixos e lucro líquido.",
+  origem_dos_clientes: "De onde vieram os clientes: Google, anúncio, WhatsApp, indicação ou direto.",
 };
 
 /**

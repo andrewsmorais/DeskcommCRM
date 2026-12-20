@@ -791,3 +791,29 @@ Pedido do dono: nada da auditoria para a próxima rodada. Branch `feat/auditoria
 | `requireRole({allowPlatformAdmin})` | coberto pela flag de escopo `full` + teste |
 
 **Fica de fora, com motivo:** (1) LER pela REST os campos técnicos (provedor/modelo das versões, `settings.llm`): o `settings` é um jsonb só — esconder um pedaço dele exige reorganizar onde a configuração mora; não dá capacidade nenhuma, só leitura. (2) Cobranças pendentes de um banco desconectado não têm como ser conferidas sem a chave antiga; não há ação automática correta.
+
+## 19/12 (noite) — Hermes lê todas as métricas, com filtro de data e hora (Opus 5.5 alto)
+
+Pedido do dono: "quero que o Hermes tenha total leitura de todas as métricas do sistema ...
+número de assinantes, pessoas online, reembolso, tudo com filtros de data, hora, cancelamento,
+gasto com a IA". Branch `feat/hermes-metricas` (sai da `feat/auditoria-run6-resto`).
+
+- **Sete ferramentas novas** no MCP do dono (`lib/admin/mcp-do-dono.ts`), todas só de leitura e
+  com auditoria `platform_admin.leitura_pelo_assistente` (com o período pedido):
+  `pessoas_online`, `clientes_no_periodo` (assinantes, cadastros, cancelamentos, reembolsos, filtro
+  por plano e situação, lista opcional até 100), `linha_do_tempo` (por hora/dia/semana/mês),
+  `gasto_de_ia` (por modelo, finalidade e as 20 empresas que mais gastam), `uso_da_plataforma`
+  (mensagens, contatos, conversas, vendas ganhas/perdidas, casos, perguntas da Ajuda, números
+  conectados, agentes publicados), `receita_e_lucro` e `origem_dos_clientes`.
+- **Período como o dono fala** (`periodoDoPedido`/`lerDataDoDono` em `lib/admin/metricas.ts`):
+  `2026-12-01` = o dia inteiro em Brasília; `2026-12-01T08:00` = hora de Brasília; `dias: 7` =
+  últimos 7 dias; sem nada = últimos 30. Teto de 1100 dias; por hora, até 1000 pontos.
+- Migration **0600**: `fn_admin_serie`, `fn_admin_metricas_ia_periodo`, `fn_admin_metricas_uso`
+  (só `service_role`, só contagens e somas — nenhum texto de conversa) e o índice
+  `idx_messages_created_at`.
+- Provas: `tests/invariants/metricas-do-hermes.test.ts` (10 casos; o cancelamento às 23:30 de
+  Brasília cai no dia certo; empresa de teste fica fora; o texto da conversa não sai; só
+  `service_role` executa), `lib/admin/periodo-do-dono.test.ts`, `lib/admin/mcp-do-dono-metricas.test.ts`.
+- A tela `/admin/assistente` lista as dez ferramentas em português.
+- **Não medido:** a conversa de verdade no Telegram com o Hermes — conferir depois da atualização
+  da VPS perguntando, por exemplo, "quantos cancelaram ontem entre 8h e 18h?".

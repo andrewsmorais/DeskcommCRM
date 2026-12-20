@@ -1,10 +1,16 @@
 /**
  * O servidor MCP do assistente do dono — SÓ LEITURA (pedido do dono, 15/12/2026).
  *
- * Três ferramentas, e nenhuma escreve:
+ * Nenhuma ferramenta escreve:
  *   · `resumo_da_plataforma` — os números da Visão geral do painel;
  *   · `buscar_pessoa` — a mesma busca da tela "Buscar pessoa";
- *   · `historico_da_pessoa` — o mesmo histórico da tela, mais os pagamentos.
+ *   · `historico_da_pessoa` — o mesmo histórico da tela, mais os pagamentos;
+ *   · as de MÉTRICA (pedido do dono, 19/12/2026: "total leitura de todas as
+ *     métricas ... com filtros de data, hora") — `pessoas_online`,
+ *     `clientes_no_periodo`, `linha_do_tempo`, `gasto_de_ia`,
+ *     `uso_da_plataforma`, `receita_e_lucro`, `origem_dos_clientes`. Todas
+ *     aceitam período por data e hora (horário de Brasília) e devolvem só
+ *     contagens e somas (funções da migration 0600 e anteriores).
  *
  * Não há ferramenta de enviar mensagem, reembolsar, cancelar, apagar ou mudar
  * plano — o dono decidiu que essas ações ficam MANUAIS, na tela ou no Asaas. Um
@@ -21,7 +27,25 @@ import { z } from "zod";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import type { ChaveValida } from "@/lib/admin/chave-de-leitura";
-import { ROTULO_DA_SITUACAO, ROTULO_DO_PLANO } from "@/lib/admin/metricas";
+import {
+  AGRUPAMENTOS,
+  lerAquisicao,
+  lerClientes,
+  lerGastoDeIA,
+  lerLucro,
+  lerReceita,
+  lerSerie,
+  lerUso,
+  lerUsuariosAtivos,
+  periodoDoPedido,
+  periodoLegivel,
+  ROTULO_DA_ORIGEM,
+  ROTULO_DA_SITUACAO,
+  ROTULO_DO_PLANO,
+  SITUACOES,
+  type PedidoDePeriodo,
+  type Periodo,
+} from "@/lib/admin/metricas";
 import {
   buscarPessoas,
   lerHistorico,
@@ -35,7 +59,18 @@ import {
 import { audit } from "@/lib/audit";
 
 /** A lista FECHADA de ferramentas. Toda ferramenta é leitura; o teste confere. */
-export const FERRAMENTAS_DO_DONO = ["resumo_da_plataforma", "buscar_pessoa", "historico_da_pessoa"] as const;
+export const FERRAMENTAS_DO_DONO = [
+  "resumo_da_plataforma",
+  "buscar_pessoa",
+  "historico_da_pessoa",
+  "pessoas_online",
+  "clientes_no_periodo",
+  "linha_do_tempo",
+  "gasto_de_ia",
+  "uso_da_plataforma",
+  "receita_e_lucro",
+  "origem_dos_clientes",
+] as const;
 export type FerramentaDoDono = (typeof FERRAMENTAS_DO_DONO)[number];
 
 /** Por chave: 60 chamadas por minuto. Um assistente conversando não chega perto. */
@@ -194,6 +229,293 @@ export function criarMcpDoDono(chave: ChaveValida, requestId: string): McpServer
           ...h.uso,
           ia_por_mes: h.uso.ia_por_mes.map((m) => ({ mes: m.mes, dolares: Number(m.usd_cents) / 100 })),
         },
+      });
+    },
+  );
+
+  // ---------------------------------------------------------------------------
+  // Métricas com filtro de data e hora (pedido do dono, 19/12/2026).
+  // ---------------------------------------------------------------------------
+
+  const DESCRICAO_DO_PERIODO =
+    "Período: use 'desde' e 'ate' (ex.: 2026-12-01, ou 2026-12-01T08:00 para hora exata, no horário de Brasília; 'ate' só com data vale o dia inteiro) ou 'dias' (últimos N dias). Sem nada: últimos 30 dias.";
+  const periodoNaEntrada = {
+    desde: z.string().max(40).optional().describe("Início do período. Ex.: 2026-12-01 ou 2026-12-01T08:00 (horário de Brasília)."),
+    ate: z.string().max(40).optional().describe("Fim do período. Ex.: 2026-12-31 (o dia inteiro) ou 2026-12-31T18:00."),
+    dias: z.number().int().min(1).max(1100).optional().describe("Últimos N dias até agora, no lugar de desde/ate."),
+    incluir_empresas_de_teste: z.boolean().optional().describe("Contar também as empresas marcadas como teste. Padrão: não."),
+  };
+
+  /** Teto, período e auditoria de toda ferramenta de métrica, num lugar só. */
+  const comPeriodo = async (
+    ferramenta: FerramentaDoDono,
+    pedido: PedidoDePeriodo,
+    ler: (p: Periodo) => Promise<Resposta>,
+  ): Promise<Resposta> => {
+    if (!(await dentroDoTeto(ferramenta))) return erro("Muitas consultas seguidas. Espere um minuto.");
+    const r = periodoDoPedido(pedido);
+    if (!r.ok) return erro(r.motivo);
+    const resposta = await ler(r.periodo);
+    await registrar(ferramenta, {
+      desde: r.periodo.desde.toISOString(),
+      ate: r.periodo.ate.toISOString(),
+      ok: !resposta.isError,
+    });
+    return resposta;
+  };
+
+  const reais = (cents: number | null | undefined) => (cents === null || cents === undefined ? null : Number(cents) / 100);
+
+  server.registerTool(
+    "pessoas_online",
+    {
+      description:
+        "Quantas pessoas estão usando o sistema: na última hora (online agora), nas últimas 24 horas e nos últimos 7 dias. Conta usuários das empresas clientes. Só leitura.",
+      inputSchema: { incluir_empresas_de_teste: periodoNaEntrada.incluir_empresas_de_teste },
+    },
+    async ({ incluir_empresas_de_teste }) => {
+      if (!(await dentroDoTeto("pessoas_online"))) return erro("Muitas consultas seguidas. Espere um minuto.");
+      const r = await lerUsuariosAtivos(incluir_empresas_de_teste === true);
+      await registrar("pessoas_online", { ok: r.ok });
+      if (!r.ok) return erro("Não consegui ler agora.");
+      return texto({
+        online_na_ultima_hora: r.dados?.agora ?? null,
+        nas_ultimas_24_horas: r.dados?.hoje ?? null,
+        nos_ultimos_7_dias: r.dados?.semana ?? null,
+        observacao: "Conta quem ficou com o sistema aberto: a sessão se renova sozinha a cada hora com a tela aberta.",
+      });
+    },
+  );
+
+  server.registerTool(
+    "clientes_no_periodo",
+    {
+      description:
+        "Assinantes e clientes num período: quantos se cadastraram, assinaram, cancelaram e foram reembolsados no período, a situação atual de todos (pagando, em teste, atrasado, cancelado, reembolsado...), a receita mensal e o gasto de IA do período. Filtra por plano e por situação, e pode listar os clientes (nome, e-mail, telefone, plano, situação, datas). " +
+        DESCRICAO_DO_PERIODO +
+        " Só leitura.",
+      inputSchema: {
+        ...periodoNaEntrada,
+        plano: z.string().max(40).optional().describe("Só um plano: essencial, impulso ou escala."),
+        situacao: z.enum(SITUACOES).optional().describe("Só uma situação. Com 'cancelado' ou 'reembolsado', a data que conta é a da saída."),
+        listar_clientes: z.boolean().optional().describe("Devolver também a lista de clientes. Padrão: não."),
+        limite: z.number().int().min(1).max(100).optional().describe("Quantos clientes listar (até 100). Padrão: 20."),
+      },
+    },
+    async (a) =>
+      comPeriodo("clientes_no_periodo", a, async (p) => {
+        const r = await lerClientes({
+          desde: p.desde,
+          ate: p.ate,
+          plano: a.plano?.trim() || null,
+          situacao: a.situacao ?? null,
+          incluirTeste: a.incluir_empresas_de_teste === true,
+          limite: a.listar_clientes ? (a.limite ?? 20) : 1,
+        });
+        if (!r.ok) return erro("Não consegui ler os clientes agora.");
+        const m = r.dados;
+        const { mrr_cents, total, ...situacoes } = m.resumo_atual;
+        return texto({
+          periodo: periodoLegivel(p),
+          filtros: { plano: a.plano ?? "todos", situacao: a.situacao ? rotuloDaSituacao(a.situacao) : "todas" },
+          no_periodo: {
+            cadastros: m.no_periodo.cadastros,
+            assinaturas_novas: m.no_periodo.assinaturas,
+            cancelamentos: m.no_periodo.cancelamentos,
+            reembolsos: m.no_periodo.reembolsos,
+            gasto_de_ia_dolares: m.no_periodo.ia_usd_cents / 100,
+          },
+          situacao_hoje: {
+            total_de_empresas: total,
+            por_situacao: Object.fromEntries(Object.entries(situacoes).map(([k, n]) => [rotuloDaSituacao(k), n])),
+            receita_mensal_reais: reais(mrr_cents),
+          },
+          por_plano: m.por_plano.map((x) => ({
+            plano: rotuloDoPlano(x.plano),
+            total: x.total,
+            pagando: x.pagando,
+            em_teste: x.teste,
+            atrasado: x.atrasado,
+            cancelado: x.cancelado,
+            reembolsado: x.reembolsado,
+            receita_mensal_reais: x.mrr_cents / 100,
+          })),
+          clientes_que_batem_com_o_filtro: m.clientes_total,
+          clientes: a.listar_clientes
+            ? m.clientes.map((c) => ({
+                organization_id: c.organization_id,
+                empresa: c.empresa,
+                nome: c.nome,
+                email: c.email,
+                telefone: c.telefone,
+                plano: rotuloDoPlano(c.plano),
+                situacao: rotuloDaSituacao(c.situacao),
+                mensal_reais: c.mensal_cents / 100,
+                entrou_em: c.entrou_em,
+                cancelou_em: c.cancelou_em,
+                reembolsado_em: c.reembolsado_em,
+                gasto_de_ia_no_periodo_dolares: c.ia_usd_cents / 100,
+              }))
+            : undefined,
+        });
+      }),
+  );
+
+  server.registerTool(
+    "linha_do_tempo",
+    {
+      description:
+        "Linha do tempo por hora, dia, semana ou mês: cadastros, assinaturas novas, cancelamentos, reembolsos, chamadas e gasto de IA, mensagens recebidas e enviadas, e perguntas feitas no botão Ajuda — com o total do período. Bom para 'quantos cancelaram por dia esta semana' ou 'a que horas mais chegam mensagens'. " +
+        DESCRICAO_DO_PERIODO +
+        " No máximo 1000 pontos (ex.: por hora, até uns 40 dias). Só leitura.",
+      inputSchema: {
+        ...periodoNaEntrada,
+        agrupar_por: z.enum(AGRUPAMENTOS).optional().describe("hora, dia, semana ou mes. Padrão: dia."),
+      },
+    },
+    async (a) =>
+      comPeriodo("linha_do_tempo", a, async (p) => {
+        const r = await lerSerie(p, a.agrupar_por ?? "dia", a.incluir_empresas_de_teste === true);
+        if (!r.ok) return erro("Não consegui montar a linha do tempo agora.");
+        if ("erro" in r.dados) {
+          if (r.dados.erro === "pontos_demais") {
+            return erro("São pontos demais para esse período. Agrupe por um intervalo maior (dia, semana ou mês) ou encurte o período.");
+          }
+          return erro("O período ou o agrupamento não está certo.");
+        }
+        const comDolares = (x: Record<string, number>) => {
+          const { ia_usd_cents, ...resto } = x;
+          return { ...resto, gasto_de_ia_dolares: Number(ia_usd_cents ?? 0) / 100 };
+        };
+        return texto({
+          periodo: periodoLegivel(p),
+          agrupado_por: r.dados.agrupado_por,
+          horarios_em: "horário de Brasília",
+          totais: comDolares(r.dados.totais),
+          serie: r.dados.serie.map(({ inicio, ...valores }) => ({ inicio, ...comDolares(valores) })),
+        });
+      }),
+  );
+
+  server.registerTool(
+    "gasto_de_ia",
+    {
+      description:
+        "Quanto a plataforma gastou com IA no período (em dólares, o que a OpenAI cobra): total, chamadas, tokens, chamadas com erro, gasto por modelo, por finalidade e as 20 empresas que mais gastaram. " +
+        DESCRICAO_DO_PERIODO +
+        " Só leitura.",
+      inputSchema: periodoNaEntrada,
+    },
+    async (a) =>
+      comPeriodo("gasto_de_ia", a, async (p) => {
+        const r = await lerGastoDeIA(p, a.incluir_empresas_de_teste === true);
+        if (!r.ok || !r.dados) return erro("Não consegui ler o gasto de IA agora.");
+        const g = r.dados;
+        const dolares = (c: number) => Number(c) / 100;
+        return texto({
+          periodo: periodoLegivel(p),
+          gasto_total_dolares: dolares(g.custo_usd_cents),
+          chamadas: g.chamadas,
+          chamadas_sem_preco_conhecido: g.chamadas_sem_preco,
+          chamadas_com_erro: g.chamadas_com_erro,
+          tokens: { entrada: g.tokens_entrada, saida: g.tokens_saida, cache: g.tokens_cache },
+          por_modelo: g.por_modelo.map((x) => ({ modelo: x.modelo, chamadas: x.chamadas, dolares: dolares(x.custo_usd_cents) })),
+          por_finalidade: g.por_finalidade.map((x) => ({
+            finalidade: x.finalidade,
+            chamadas: x.chamadas,
+            dolares: dolares(x.custo_usd_cents),
+          })),
+          empresas_que_mais_gastaram: g.por_empresa.map((x) => ({
+            organization_id: x.organization_id,
+            empresa: x.empresa,
+            chamadas: x.chamadas,
+            dolares: dolares(x.custo_usd_cents),
+          })),
+        });
+      }),
+  );
+
+  server.registerTool(
+    "uso_da_plataforma",
+    {
+      description:
+        "O que aconteceu dentro das empresas clientes no período, somando todas: mensagens recebidas e enviadas (pela IA e por pessoas), empresas com conversa, contatos e conversas novos, vendas ganhas e perdidas no funil (e o valor ganho), casos abertos e fechados, perguntas no botão Ajuda (e quantas pediram humano), e agora: casos esperando, números de WhatsApp conectados e agentes publicados. Só números, nunca o texto das conversas. " +
+        DESCRICAO_DO_PERIODO +
+        " Só leitura.",
+      inputSchema: periodoNaEntrada,
+    },
+    async (a) =>
+      comPeriodo("uso_da_plataforma", a, async (p) => {
+        const r = await lerUso(p, a.incluir_empresas_de_teste === true);
+        if (!r.ok || !r.dados) return erro("Não consegui ler o uso agora.");
+        const { valor_ganho_cents, ...u } = r.dados;
+        return texto({ periodo: periodoLegivel(p), ...u, valor_ganho_reais: reais(valor_ganho_cents) });
+      }),
+  );
+
+  server.registerTool(
+    "receita_e_lucro",
+    {
+      description:
+        "Receita e lucro de hoje: receita mensal (MRR) e anual, quantos pagam, ticket médio, novas e cancelamentos dos últimos 30 dias, churn, receita por plano e por ciclo, custo de IA convertido em reais, custos fixos, taxas e lucro líquido com margem. Só leitura.",
+      inputSchema: { incluir_empresas_de_teste: periodoNaEntrada.incluir_empresas_de_teste },
+    },
+    async ({ incluir_empresas_de_teste }) => {
+      if (!(await dentroDoTeto("receita_e_lucro"))) return erro("Muitas consultas seguidas. Espere um minuto.");
+      const [receita, lucro] = await Promise.all([lerReceita(incluir_empresas_de_teste === true), lerLucro()]);
+      await registrar("receita_e_lucro", { ok: receita.ok && lucro.ok });
+      if (!receita.ok && !lucro.ok) return erro("Não consegui ler a receita agora.");
+      const rc = receita.ok ? receita.dados : null;
+      const lc = lucro.ok ? lucro.dados : null;
+      return texto({
+        receita: rc
+          ? {
+              receita_mensal_reais: reais(rc.mrr_cents),
+              receita_anual_reais: reais(rc.arr_cents),
+              empresas_pagando: rc.pagantes,
+              atendentes_pagos: rc.atendentes_pagos,
+              ticket_medio_reais: reais(rc.ticket_medio_cents),
+              assinaturas_novas_30_dias: rc.novas_30d,
+              cancelamentos_30_dias: rc.cancelamentos_30d,
+              churn_30_dias_porcento: rc.churn_30d_pct,
+              por_plano: rc.por_plano.map((x) => ({
+                plano: rotuloDoPlano(x.plano),
+                empresas: x.empresas,
+                atendentes: x.atendentes,
+                receita_mensal_reais: reais(x.mrr_cents),
+              })),
+              por_ciclo: rc.por_ciclo.map((x) => ({ ciclo: x.ciclo, empresas: x.empresas, receita_mensal_reais: reais(x.mrr_cents) })),
+            }
+          : "indisponível agora",
+        lucro_do_mes: lc
+          ? {
+              receita_mensal_reais: reais(lc.mrr_cents),
+              custo_de_ia_reais: reais(lc.custo_ia_cents_brl),
+              cambio_usado: lc.cambio_usd_brl,
+              custos_fixos_reais: reais(lc.custos_fixos_cents),
+              taxas_reais: reais(lc.taxas_percentuais_cents),
+              lucro_liquido_reais: reais(lc.lucro_liquido_cents),
+              margem_porcento: lc.margem_pct,
+            }
+          : "indisponível agora",
+      });
+    },
+  );
+
+  server.registerTool(
+    "origem_dos_clientes",
+    {
+      description:
+        "De onde vieram os clientes (como chegaram): Google, anúncio, WhatsApp, indicação, direto ou não informado, com quantas empresas em cada. Só leitura.",
+      inputSchema: { incluir_empresas_de_teste: periodoNaEntrada.incluir_empresas_de_teste },
+    },
+    async ({ incluir_empresas_de_teste }) => {
+      if (!(await dentroDoTeto("origem_dos_clientes"))) return erro("Muitas consultas seguidas. Espere um minuto.");
+      const r = await lerAquisicao(incluir_empresas_de_teste === true);
+      await registrar("origem_dos_clientes", { ok: r.ok });
+      if (!r.ok) return erro("Não consegui ler agora.");
+      return texto({
+        origens: (r.dados ?? []).map((x) => ({ origem: ROTULO_DA_ORIGEM[x.origem] ?? x.origem, empresas: x.empresas })),
       });
     },
   );

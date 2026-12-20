@@ -247,3 +247,164 @@ export const ROTULO_DO_PLANO: Record<string, string> = {
   escala: "Escala",
   desconhecido: "Sem plano",
 };
+
+// ---------------------------------------------------------------------------
+// Métricas com período exato (migration 0600) — pedido do dono, 19/12/2026:
+// "tudo com filtros de data, hora". Lidas pelo Hermes (lib/admin/mcp-do-dono.ts).
+// ---------------------------------------------------------------------------
+
+/** O fuso do dono. O Brasil não tem horário de verão desde 2019: -03:00 fixo. */
+export const FUSO_DO_DONO = "America/Sao_Paulo";
+const DESLOCAMENTO_DO_DONO = "-03:00";
+/** O mesmo teto da função do banco: um pouco mais de 3 anos. */
+export const PERIODO_MAXIMO_DIAS = 1100;
+
+export type Periodo = { desde: Date; ate: Date };
+export type PedidoDePeriodo = { desde?: string | null; ate?: string | null; dias?: number | null };
+
+const SO_DATA = /^\d{4}-\d{2}-\d{2}$/;
+const DATA_E_HORA_SEM_FUSO = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
+const COM_FUSO = /(Z|[+-]\d{2}:?\d{2})$/i;
+
+/**
+ * Lê uma data como o dono escreve: "2026-12-01" (o dia inteiro, no horário de
+ * Brasília), "2026-12-01T08:30" (hora de Brasília) ou com fuso explícito.
+ * `fimDoDia` faz "2026-12-01" como FIM valer até a meia-noite seguinte.
+ */
+export function lerDataDoDono(bruto: string, fimDoDia = false): Date | null {
+  const t = bruto.trim();
+  let iso: string;
+  if (SO_DATA.test(t)) {
+    iso = `${t}T00:00:00${DESLOCAMENTO_DO_DONO}`;
+  } else if (DATA_E_HORA_SEM_FUSO.test(t)) {
+    iso = `${t.replace(" ", "T")}${t.length === 16 ? ":00" : ""}${DESLOCAMENTO_DO_DONO}`;
+  } else if (COM_FUSO.test(t) && /^\d{4}-\d{2}-\d{2}T/.test(t)) {
+    iso = t;
+  } else {
+    return null;
+  }
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  if (fimDoDia && SO_DATA.test(t)) return new Date(d.getTime() + 86_400_000);
+  return d;
+}
+
+/**
+ * O período que o dono pediu. Sem nada: últimos 30 dias. Com `dias`: os últimos
+ * N dias até agora. Com `desde`/`ate`: exatamente isso, o início entra e o fim
+ * não ("ate" só com data vale o dia inteiro). Devolve o motivo em português
+ * quando o pedido não fecha.
+ */
+export function periodoDoPedido(
+  pedido: PedidoDePeriodo,
+  agora = new Date(),
+): { ok: true; periodo: Periodo } | { ok: false; motivo: string } {
+  const temDatas = Boolean(pedido.desde || pedido.ate);
+  if (!temDatas) {
+    const dias = Math.trunc(Number(pedido.dias ?? 30));
+    if (!Number.isFinite(dias) || dias < 1 || dias > PERIODO_MAXIMO_DIAS) {
+      return { ok: false, motivo: `Peça entre 1 e ${PERIODO_MAXIMO_DIAS} dias.` };
+    }
+    return { ok: true, periodo: { desde: new Date(agora.getTime() - dias * 86_400_000), ate: agora } };
+  }
+  const desde = pedido.desde ? lerDataDoDono(pedido.desde) : null;
+  if (pedido.desde && !desde) return { ok: false, motivo: "Não entendi a data de início. Use 2026-12-01 ou 2026-12-01T08:00." };
+  const ate = pedido.ate ? lerDataDoDono(pedido.ate, true) : agora;
+  if (!ate) return { ok: false, motivo: "Não entendi a data de fim. Use 2026-12-31 ou 2026-12-31T18:00." };
+  const inicio = desde ?? new Date(ate.getTime() - 30 * 86_400_000);
+  if (ate.getTime() <= inicio.getTime()) return { ok: false, motivo: "A data de fim precisa ser depois da data de início." };
+  if (ate.getTime() - inicio.getTime() > PERIODO_MAXIMO_DIAS * 86_400_000) {
+    return { ok: false, motivo: `O período pode ter no máximo ${PERIODO_MAXIMO_DIAS} dias.` };
+  }
+  return { ok: true, periodo: { desde: inicio, ate } };
+}
+
+export const AGRUPAMENTOS = ["hora", "dia", "semana", "mes"] as const;
+export type Agrupamento = (typeof AGRUPAMENTOS)[number];
+
+export const CHAVES_DA_SERIE = [
+  "cadastros",
+  "assinaturas",
+  "cancelamentos",
+  "reembolsos",
+  "ia_chamadas",
+  "ia_usd_cents",
+  "mensagens_recebidas",
+  "mensagens_enviadas",
+  "perguntas_da_ajuda",
+] as const;
+export type ChaveDaSerie = (typeof CHAVES_DA_SERIE)[number];
+
+export type PontoDaSerie = { inicio: string } & Record<ChaveDaSerie, number>;
+export type SerieNoTempo =
+  | { fuso: string; agrupado_por: Agrupamento; totais: Record<ChaveDaSerie, number>; serie: PontoDaSerie[] }
+  | { erro: string; maximo?: number };
+
+export const lerSerie = (p: Periodo, agruparPor: Agrupamento, incluirTeste = false) =>
+  chamar<SerieNoTempo>("fn_admin_serie", {
+    p_desde: p.desde.toISOString(),
+    p_ate: p.ate.toISOString(),
+    p_agrupar_por: agruparPor,
+    p_fuso: FUSO_DO_DONO,
+    p_incluir_teste: incluirTeste,
+  });
+
+export interface GastoDeIANoPeriodo {
+  chamadas: number;
+  custo_usd_cents: number;
+  chamadas_sem_preco: number;
+  chamadas_com_erro: number;
+  tokens_entrada: number;
+  tokens_saida: number;
+  tokens_cache: number;
+  por_modelo: { modelo: string; chamadas: number; custo_usd_cents: number }[];
+  por_finalidade: { finalidade: string; chamadas: number; custo_usd_cents: number }[];
+  por_empresa: { organization_id: string; empresa: string | null; chamadas: number; custo_usd_cents: number }[];
+}
+
+export const lerGastoDeIA = (p: Periodo, incluirTeste = false) =>
+  chamar<GastoDeIANoPeriodo | null>("fn_admin_metricas_ia_periodo", {
+    p_desde: p.desde.toISOString(),
+    p_ate: p.ate.toISOString(),
+    p_incluir_teste: incluirTeste,
+  });
+
+export interface UsoNoPeriodo {
+  empresas_com_conversa: number;
+  mensagens_recebidas: number;
+  mensagens_enviadas: number;
+  mensagens_enviadas_pela_ia: number;
+  mensagens_enviadas_por_pessoas: number;
+  contatos_novos: number;
+  conversas_novas: number;
+  leads_novos: number;
+  leads_ganhos: number;
+  leads_perdidos: number;
+  valor_ganho_cents: number;
+  casos_abertos: number;
+  casos_fechados: number;
+  casos_esperando_agora: number;
+  perguntas_da_ajuda: number;
+  perguntas_da_ajuda_que_pediram_humano: number;
+  numeros_whatsapp_conectados_agora: number;
+  agentes_publicados_agora: number;
+}
+
+export const lerUso = (p: Periodo, incluirTeste = false) =>
+  chamar<UsoNoPeriodo | null>("fn_admin_metricas_uso", {
+    p_desde: p.desde.toISOString(),
+    p_ate: p.ate.toISOString(),
+    p_incluir_teste: incluirTeste,
+  });
+
+/** Como o período volta para o dono: no horário de Brasília, legível. */
+export function periodoLegivel(p: Periodo): { desde: string; ate: string; fuso: string } {
+  // Sem Intl com idioma fixo (cerca i18n-a-data-segue-o-idioma): é texto para o
+  // assistente do dono, montado à mão no horário de Brasília (-03:00 fixo).
+  const f = (d: Date) => {
+    const b = new Date(d.getTime() - 3 * 3_600_000);
+    const dois = (n: number) => String(n).padStart(2, "0");
+    return `${dois(b.getUTCDate())}/${dois(b.getUTCMonth() + 1)}/${b.getUTCFullYear()}, ${dois(b.getUTCHours())}:${dois(b.getUTCMinutes())}`;
+  };
+  return { desde: f(p.desde), ate: f(p.ate), fuso: "horário de Brasília" };
+}
