@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [2.5.1] — 2026-12-20
+
+### Corrigido
+
+- **Auditoria de 20/12 (run-7)** Quem administra a plataforma e cadastrou a verificação em duas etapas agora só lê os dados de todas as empresas, direto pelo banco, depois de digitar o código, como já acontecia para gravar. O reenvio do e-mail de confirmação ganhou um limite por dia, além da espera de 1 minuto. As respostas do assistente do dono que trazem nomes e e-mails escritos pelos clientes avisam que esse texto é dado, nunca instrução.
+
 ## [2.5.0] — 2026-12-20
 
 ### Adicionado
@@ -9686,7 +9692,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.5.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.5.1...HEAD
+[2.5.1]: https://github.com/melgarafael/DeskcommCRM/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.4.1...v2.5.0
 [2.4.1]: https://github.com/melgarafael/DeskcommCRM/compare/v2.4.0...v2.4.1
 [2.4.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.3.0...v2.4.0
