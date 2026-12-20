@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [2.4.1] — 2026-12-19
+
+### Corrigido
+
+- **Auditoria de 19/12, segunda parte** Fechamos tudo o que a auditoria de 19/12 tinha deixado para depois. Uma conta criada pela página de vendas que ainda não confirmou o e-mail não lê nem grava mais nada da empresa, nem por fora das telas. Uma conta de suporte só de leitura não grava mais em nenhuma tabela da empresa. Duas telas de configuração salvando ao mesmo tempo não desfazem mais uma à outra. Trocar a chave do Mercado Pago ou da InfinitePay não quebra mais o aviso de pagamento dos links já enviados. O link de confirmação de e-mail agora mostra um botão e só confirma no clique, para que filtros de e-mail não confirmem sozinhos. O convite precisa existir na lista de convites para valer, e o convite do dono criado pelo painel passa a aparecer nela. O código de recuperação ganhou limite de tentativas. Os limites do agente (histórico e trechos da base de conhecimento) passam a ser só da plataforma, e o editor de agente de voz não mostra mais modelo nem limites ao cliente.
+
 ## [2.4.0] — 2026-12-19
 
 ### Adicionado
@@ -9670,7 +9676,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.4.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.4.1...HEAD
+[2.4.1]: https://github.com/melgarafael/DeskcommCRM/compare/v2.4.0...v2.4.1
 [2.4.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.1.0...v2.2.0
