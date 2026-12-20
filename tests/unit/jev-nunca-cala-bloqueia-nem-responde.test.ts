@@ -193,6 +193,18 @@ function modulosImportados(texto: string): string[] {
 const TABELA_DESCONHECIDA = "<tabela que não é texto fixo>";
 
 /**
+ * As únicas funções do banco que o Jev pode chamar por `.rpc()`, com o porquê.
+ * Cada uma é conferida contra a ÚLTIMA definição no baseline (a que o banco
+ * instala): o corpo não pode citar tabela da conversa. Lista que só cresce com
+ * a conferência junto — nunca por nome solto.
+ */
+const RPCS_FORA_DA_CONVERSA: Record<string, string> = {
+  // A troca de interruptor do Jev grava em `organizations.settings` pela mescla
+  // atômica (migration 0598) — e só ali.
+  fn_mesclar_settings_da_organizacao: "update em organizations.settings, e em nada mais",
+};
+
+/**
  * `x.from("messages")….update(…)` e afins: a tabela é a do `.from` mais perto
  * na cadeia — seguindo a variável que guarda a consulta (`const q =
  * admin.from(…)`), no mesmo arquivo. `.from(tabela)` com uma variável vale
@@ -237,7 +249,9 @@ function escritasNaConversa(texto: string): string[] {
     if (ts.isCallExpression(no) && ts.isPropertyAccessExpression(no.expression)) {
       const metodo = no.expression.name.text;
       if (metodo === "rpc") {
-        achadas.push(`rpc (linha ${linhaDe(no)}): a cerca não vê o que a função escreve`);
+        const nome = no.arguments[0];
+        const conhecida = nome && ts.isStringLiteralLike(nome) && nome.text in RPCS_FORA_DA_CONVERSA;
+        if (!conhecida) achadas.push(`rpc (linha ${linhaDe(no)}): a cerca não vê o que a função escreve`);
       } else if (ESCRITAS.has(metodo)) {
         const tabela = tabelaDaCadeia(no.expression.expression, new Set());
         if (tabela !== null && (TABELAS_DA_CONVERSA.has(tabela) || tabela === TABELA_DESCONHECIDA)) {
@@ -409,6 +423,18 @@ describe("o Jev nunca cala, bloqueia nem responde o cliente", () => {
 
   it("nada que o Jev executa importa quem envia mensagem ou passa a conversa", () => {
     expect(violacoesDeEnvio(alcanceDoJev), "o Jev nunca fala com o cliente nem chama uma pessoa por conta própria").toEqual([]);
+  });
+
+  it("toda rpc liberada para o Jev, na definição que o banco instala, não cita tabela da conversa", () => {
+    const baseline = readFileSync(path.join(process.cwd(), "supabase", "baseline.sql"), "utf8");
+    for (const nome of Object.keys(RPCS_FORA_DA_CONVERSA)) {
+      const inicio = baseline.lastIndexOf(`create or replace function public.${nome}(`);
+      expect(inicio, `${nome} existe no baseline`).toBeGreaterThan(-1);
+      const corpo = baseline.slice(inicio, baseline.indexOf("$$;", baseline.indexOf("$$", inicio) + 2) + 3);
+      for (const tabela of TABELAS_DA_CONVERSA) {
+        expect(new RegExp(`\\b${tabela}\\b`).test(corpo), `${nome} cita ${tabela}`).toBe(false);
+      }
+    }
   });
 
   it("nada que o Jev executa escreve na mensagem, na conversa ou no contato", () => {

@@ -11,7 +11,7 @@ const mocks: Record<string, any> = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/organizacoes/mesclar-settings", async () => {
-  const { mesclarSettingsNoDuble } = await import("../../../../../tests/unit/helpers/mesclar-settings-no-dublê");
+  const { mesclarSettingsNoDuble } = await import("../../../../../tests/unit/helpers/mesclar-settings-no-duble");
   return { mesclarSettingsDaOrganizacao: mesclarSettingsNoDuble };
 });
 vi.mock("@/lib/propostas/porta", () => ({ sePropostasDesligadas: vi.fn(async () => null) }));

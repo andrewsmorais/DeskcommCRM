@@ -54,6 +54,10 @@ let escritas: { orgId: string; settings: Record<string, unknown> }[] = [];
 /** O org id que o `.eq("id", …)` do UPDATE recebeu. */
 let orgIdAtualizado: string | null = null;
 
+vi.mock("@/lib/organizacoes/mesclar-settings", async () => {
+  const { mesclarSettingsNoDuble } = await import("./helpers/mesclar-settings-no-duble");
+  return { mesclarSettingsDaOrganizacao: mesclarSettingsNoDuble };
+});
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/auth/server", () => ({

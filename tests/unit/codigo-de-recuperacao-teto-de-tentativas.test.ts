@@ -14,7 +14,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ auth: { admin: { listUsers: estado.listUsers } } }),
 }));
 
-import { useRecoveryCode } from "@/app/actions/auth/useRecoveryCode";
+import { useRecoveryCode as usarCodigoDeRecuperacao } from "@/app/actions/auth/useRecoveryCode";
 
 beforeEach(() => estado.listUsers.mockClear());
 
@@ -22,11 +22,11 @@ describe("teto de tentativas do código de recuperação", () => {
   it("depois de 5 tentativas com o mesmo e-mail, recusa sem consultar o Auth", async () => {
     const email = `teto-${Date.now()}@exemplo.com`;
     for (let i = 0; i < 5; i++) {
-      expect(await useRecoveryCode({ email, code: "ABCD2345" })).toEqual({ ok: false, error: "invalid_or_used" });
+      expect(await usarCodigoDeRecuperacao({ email, code: "ABCD2345" })).toEqual({ ok: false, error: "invalid_or_used" });
     }
     const chamadasAntes = estado.listUsers.mock.calls.length;
     expect(chamadasAntes).toBeGreaterThan(0);
-    expect(await useRecoveryCode({ email, code: "ABCD2345" })).toEqual({ ok: false, error: "invalid_or_used" });
+    expect(await usarCodigoDeRecuperacao({ email, code: "ABCD2345" })).toEqual({ ok: false, error: "invalid_or_used" });
     expect(estado.listUsers.mock.calls.length).toBe(chamadasAntes);
   });
 });
