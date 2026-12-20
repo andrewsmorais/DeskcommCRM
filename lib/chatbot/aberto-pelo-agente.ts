@@ -87,7 +87,10 @@ export async function menusQueOAgentePodeAbrir(
  */
 export function blocoDosMenus(menus: readonly MenuParaOAgente[]): string | null {
   if (menus.length === 0) return null;
-  const linhas = menus.map((m) => `- id ${m.id} — "${m.nome}": abrir ${m.quandoUsar}`);
+  // Uma linha por menu: quebra de linha no texto do dono viraria uma "linha"
+  // nova no bloco, com cara de instrução solta fora da lista.
+  const umaLinha = (t: string) => t.replace(/\s+/g, " ").trim();
+  const linhas = menus.map((m) => `- id ${m.id} — "${umaLinha(m.nome)}": abrir ${umaLinha(m.quandoUsar)}`);
   return (
     "MENUS DA EMPRESA (chatbot): você pode abrir um destes menus com a ferramenta `open_chatbot_menu`, " +
     "quando a conversa chegar à situação descrita. O menu leva a própria pergunta e as opções para o " +

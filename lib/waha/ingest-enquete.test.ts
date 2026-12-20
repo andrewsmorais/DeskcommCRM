@@ -32,10 +32,25 @@ import { dispatchWahaEvent, type WahaEnvelope } from "@/lib/waha/ingest";
 
 type Linha = Record<string, unknown>;
 
-function banco(linhas: Linha[]) {
+function banco(linhas: Linha[], sessoesDoChatbot: Linha[] = [SESSAO_ESPERANDO]) {
   const inseridas: Linha[] = [];
   const admin = {
     from(tabela: string) {
+      if (tabela === "chatbot_sessions") {
+        const filtros: Array<[string, unknown]> = [];
+        const cadeia = {
+          select: () => cadeia,
+          eq(c: string, v: unknown) {
+            filtros.push([c, v]);
+            return cadeia;
+          },
+          limit: () => cadeia,
+          async maybeSingle() {
+            return { data: sessoesDoChatbot.find((l) => filtros.every(([c, v]) => l[c] === v)) ?? null, error: null };
+          },
+        };
+        return cadeia;
+      }
       if (tabela !== "messages") throw new Error(`tabela inesperada: ${tabela}`);
       return {
         select() {
@@ -78,9 +93,17 @@ function banco(linhas: Linha[]) {
   return { admin, inseridas };
 }
 
+const SESSAO_ESPERANDO: Linha = {
+  id: "sessao-do-chatbot",
+  organization_id: "org-1",
+  conversation_id: "conversa-1",
+  status: "waiting_input",
+};
+
 const ENQUETE: Linha = {
   id: "msg-enquete",
   organization_id: "org-1",
+  channel_session_id: "sessao-1",
   conversation_id: "conversa-1",
   contact_id: "contato-1",
   direction: "outbound",
@@ -128,7 +151,13 @@ describe("poll.vote: o voto vira a resposta do cliente", () => {
     });
     expect(carimbos.marcadas).toHaveLength(1);
     expect(carimbos.efeitos).toEqual([
-      expect.objectContaining({ conversationId: "conversa-1", contactId: "contato-1", texto: "Vinícius" }),
+      // `escolhaDeMenu`: o toque na opção não passa pela detecção de pedido de saída.
+      expect.objectContaining({
+        conversationId: "conversa-1",
+        contactId: "contato-1",
+        texto: "Vinícius",
+        escolhaDeMenu: true,
+      }),
     ]);
   });
 
@@ -150,6 +179,21 @@ describe("poll.vote: o voto vira a resposta do cliente", () => {
     await dispatchWahaEvent(admin as never, sessao, voto(extra), "req-1");
     expect(inseridas).toHaveLength(0);
     expect(carimbos.efeitos).toHaveLength(0);
+  });
+
+  it("chatbot que não espera mais resposta: o toque na enquete antiga é ignorado", async () => {
+    for (const sessoes of [[], [{ ...SESSAO_ESPERANDO, status: "completed" }], [{ ...SESSAO_ESPERANDO, conversation_id: "outra" }]]) {
+      const { admin, inseridas } = banco([ENQUETE], sessoes);
+      await dispatchWahaEvent(admin as never, sessao, voto(), "req-1");
+      expect(inseridas).toHaveLength(0);
+    }
+    expect(carimbos.efeitos).toHaveLength(0);
+  });
+
+  it("enquete mandada por outro número da empresa não serve de ponte", async () => {
+    const { admin, inseridas } = banco([{ ...ENQUETE, channel_session_id: "outro-numero" }]);
+    await dispatchWahaEvent(admin as never, sessao, voto(), "req-1");
+    expect(inseridas).toHaveLength(0);
   });
 
   it("enquete de outra organização não serve de ponte", async () => {
