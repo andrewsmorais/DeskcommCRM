@@ -36,6 +36,7 @@ import { normalizarTags, TAMANHO_MAXIMO_DA_TAG } from "@/lib/contacts/tag-normal
 import { supportWriteError } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { mesclarSettingsDaOrganizacao } from "@/lib/organizacoes/mesclar-settings";
 
 /** Teto da lista. Etiquetas são vocabulário, não uma planilha; 50 é folgado. */
 const TETO_DE_TAGS = 50;
@@ -78,31 +79,13 @@ export async function definirTagsDeContatoInterno(
   const tags = normalizarTags(entrada.data.tags);
 
   const admin = createAdminClient();
-  const { data: atual, error: erroLeitura } = await admin
-    .from("organizations")
-    .select("settings")
-    .eq("id", org.orgId)
-    .maybeSingle();
-  if (erroLeitura) {
-    logger.error("[tags-internas] leitura da organização falhou", {
-      organization_id: org.orgId,
-      code: erroLeitura.code,
-      error: erroLeitura.message,
-    });
-    return { ok: false, error: "erro_ao_gravar" };
-  }
 
-  // `settings` é jsonb compartilhado: ler, mesclar e gravar preserva o que não é nosso.
-  const settings = (atual?.settings ?? {}) as Record<string, unknown>;
-  const crm = (settings.crm ?? {}) as Record<string, unknown>;
-  const novo = { ...settings, crm: { ...crm, internal_contact_tags: tags } };
-
-  const { error } = await admin.from("organizations").update({ settings: novo }).eq("id", org.orgId);
-  if (error) {
+  // Só o campo, dentro do bloco (auditoria run-6, 0598).
+  const gravado = await mesclarSettingsDaOrganizacao(admin, org.orgId, { internal_contact_tags: tags }, "crm");
+  if (!gravado) {
     logger.error("[tags-internas] gravação falhou", {
       organization_id: org.orgId,
-      code: error.code,
-      error: error.message,
+      error: "fn_mesclar_settings_da_organizacao falhou",
     });
     return { ok: false, error: "erro_ao_gravar" };
   }

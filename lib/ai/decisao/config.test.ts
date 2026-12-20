@@ -2,7 +2,7 @@
  * O INTERRUPTOR DO JEV: ler nunca lança e falha DESLIGADO; gravar não apaga o
  * resto de `settings` e só alcança a própria organização.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import {
@@ -13,6 +13,11 @@ import {
   type MudancaDaConfig,
   type TarefaGravada,
 } from "@/lib/ai/decisao/config";
+
+vi.mock("@/lib/organizacoes/mesclar-settings", async () => {
+  const { mesclarSettingsNoDuble } = await import("../../../tests/unit/helpers/mesclar-settings-no-duble");
+  return { mesclarSettingsDaOrganizacao: mesclarSettingsNoDuble };
+});
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ADMIN = "22222222-2222-4222-8222-222222222222";
@@ -114,10 +119,10 @@ describe("gravarConfigDoJev", () => {
   it("toda leitura e escrita é cercada pela organização da sessão", async () => {
     const f = adminFalso({ settings: {} });
     await gravarConfigDoJev({ admin: f.admin, orgId: ORG, actorUserId: ADMIN, mudanca: { modo: "decide" } });
-    expect(f.filtros).toEqual([
-      ["id", ORG],
-      ["id", ORG],
-    ]);
+    // Leitura e escrita (a escrita mora em `mesclarSettingsDaOrganizacao`, 0598):
+    // TODAS presas à organização da sessão, e ao menos uma de cada.
+    expect(f.filtros.length).toBeGreaterThanOrEqual(2);
+    expect(f.filtros.every(([coluna, valor]) => coluna === "id" && valor === ORG)).toBe(true);
   });
 
   it("recusa ligar sem aceite, e não grava nada", async () => {

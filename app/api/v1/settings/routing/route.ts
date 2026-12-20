@@ -41,6 +41,7 @@ import { DEFAULT_VISIBILITY_MODE, type VisibilityMode } from "@/lib/auth/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { exigirRecursoDoPlano } from "@/lib/billing/acesso";
+import { mesclarSettingsDaOrganizacao } from "@/lib/organizacoes/mesclar-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -133,11 +134,14 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     if (recusado) return recusado;
   }
 
-  const { error: updErr } = await supabase
-    .from("organizations")
-    .update({ settings: nextSettings })
-    .eq("id", activeOrg.orgId);
-  if (updErr) return fail("internal_error", updErr.message, 500, { requestId });
+  // Só `routing` (e `visibility_mode`, se veio), numa instrução: regravar o
+  // objeto inteiro podia desfazer outra tela — e `visibility_mode` é lido pela
+  // RLS (auditoria run-6, 0598).
+  const gravado = await mesclarSettingsDaOrganizacao(supabase, activeOrg.orgId, {
+    routing: nextSettings.routing,
+    ...(visibility_mode !== undefined ? { visibility_mode } : {}),
+  });
+  if (!gravado) return fail("internal_error", "Falha ao salvar.", 500, { requestId });
 
   void audit({
     action: "routing.config_changed",

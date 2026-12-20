@@ -30,6 +30,7 @@ import {
   type VozDoProvedor,
 } from "@/lib/ai/voz/catalogo-do-provedor";
 import { PADRAO_VOICE_ID } from "@/lib/ai/voz/voice-id";
+import { mesclarSettingsDaOrganizacao } from "@/lib/organizacoes/mesclar-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -181,14 +182,10 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   // admin escrever com o client de sessão — o `.eq("id", org.orgId)` aqui é
   // a única coisa que impede isto de ser um escritor cross-tenant, porque o
   // service role passa por cima da RLS.
-  const { data: gravado, error } = await admin
-    .from("organizations")
-    .update({ settings })
-    .eq("id", org.orgId)
-    .select("settings")
-    .maybeSingle();
+  // Só a chave `voz`, numa instrução (auditoria run-6, 0598).
+  const gravado = await mesclarSettingsDaOrganizacao(admin, org.orgId, { voz: settings.voz });
 
-  if (error || !gravado) {
+  if (!gravado) {
     return fail("internal_error", t("Erro ao salvar a voz."), 500, { requestId });
   }
 

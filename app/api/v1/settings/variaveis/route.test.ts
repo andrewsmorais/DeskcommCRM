@@ -8,6 +8,10 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PATCH } from "./route";
 
+vi.mock("@/lib/organizacoes/mesclar-settings", async () => {
+  const { mesclarSettingsNoDuble } = await import("../../../../../tests/unit/helpers/mesclar-settings-no-duble");
+  return { mesclarSettingsDaOrganizacao: mesclarSettingsNoDuble };
+});
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));

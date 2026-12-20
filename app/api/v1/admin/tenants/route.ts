@@ -1,6 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createTenantSchema } from "@/lib/schemas/tenant-creation";
 import { issueInvite } from "@/lib/auth/issue-invite";
+import { INVITE_TTL_SECONDS } from "@/lib/auth/invite-token";
 import { mfaEmDivida } from "@/lib/auth/server";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -224,8 +225,35 @@ export async function POST(req: NextRequest) {
       },
     });
   }
+  const convidaDono = request.owner_email !== adminCtx.user.email?.trim().toLowerCase();
+  // O convite do dono ganha a LINHA de `team_invites` ANTES do envio (auditoria
+  // run-6, reforço): sem linha, ele não aparecia na aba Equipe, não podia ser
+  // revogado nas 24 h, e era o último motivo de `aplicarConvite` aceitar token
+  // sem linha. Repetir a criação (idempotente) reaproveita a mesma linha.
+  if (convidaDono) {
+    const nomeDeQuemConvida =
+      adminCtx.user.user_metadata?.full_name ?? adminCtx.user.email ?? "Administrador";
+    const { error: erroDaLinha } = await admin.from("team_invites").upsert(
+      {
+        id: org.invite_id,
+        organization_id: org.id,
+        email: request.owner_email,
+        role: "admin",
+        interface_settings: request.owner_interface_settings ?? null,
+        invited_by: adminCtx.user.id,
+        inviter_name: nomeDeQuemConvida,
+        email_dispatched: false,
+        last_sent_at: new Date().toISOString(),
+        expires_at: new Date((org.issued_at + INVITE_TTL_SECONDS) * 1000).toISOString(),
+      },
+      { onConflict: "id", ignoreDuplicates: true },
+    );
+    if (erroDaLinha) {
+      return fail("internal_error", "Não foi possível registrar o convite do dono", 500, { requestId });
+    }
+  }
   const ownerInvitation =
-    request.owner_email === adminCtx.user.email?.trim().toLowerCase()
+    !convidaDono
       ? null
       : await issueInvite({
           email: request.owner_email,
@@ -241,6 +269,13 @@ export async function POST(req: NextRequest) {
           issuedAt: org.issued_at,
           dispatch: org.created,
         });
+  if (ownerInvitation) {
+    await admin
+      .from("team_invites")
+      .update({ email_dispatched: ownerInvitation.email_dispatched })
+      .eq("id", org.invite_id)
+      .eq("organization_id", org.id);
+  }
   return ok(
     {
       id: org.id,

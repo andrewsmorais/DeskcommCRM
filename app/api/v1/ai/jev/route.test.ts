@@ -29,6 +29,10 @@ import { GET, PATCH } from "./route";
 
 import type * as Credenciais from "@/lib/agent-engine/edge/llm/credentials";
 
+vi.mock("@/lib/organizacoes/mesclar-settings", async () => {
+  const { mesclarSettingsNoDuble } = await import("../../../../../tests/unit/helpers/mesclar-settings-no-duble");
+  return { mesclarSettingsDaOrganizacao: mesclarSettingsNoDuble };
+});
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));

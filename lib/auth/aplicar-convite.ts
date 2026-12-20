@@ -39,9 +39,8 @@ import { precisaConfirmarEmail } from "@/lib/auth/email-a-confirmar";
  *   e-mail fica listado como **Pendente para sempre** na aba Membros, e o
  *   administrador reenvia ou revoga um convite que já foi aceito.
  *
- * Convite sem linha (emitido antes desta migration, ou instalação cujo envio
- * não tinha service-role) segue o fluxo: a checagem de revogação de MEMBERSHIP
- * dentro de `fn_accept_team_invite` continua valendo.
+ * Convite sem linha é RECUSADO desde a auditoria run-6: o token vive 24 h, e
+ * toda emissão grava a linha (o convite do dono criado pelo painel também).
  */
 
 export type ResultadoDoConvite =
@@ -74,7 +73,7 @@ export async function aplicarConvite(params: {
       payload.organization_id,
       { userId, email: payload.email },
       async () => {
-        // Convite REVOGADO na tela de Equipe. Sem linha, segue — ver o cabeçalho.
+        // Convite REVOGADO na tela de Equipe. Sem linha, recusa — ver abaixo.
         // A linha é procurada só pelo id — e, se existe, tem de dizer o MESMO que o
         // token: organização, papel e e-mail (auditoria de 14/12/2026). Antes a
         // busca filtrava pela organização do próprio token, e um token assinado com
@@ -82,16 +81,30 @@ export async function aplicarConvite(params: {
         // seguia como convite antigo.
         const { data: linhaDoConvite } = await admin
           .from("team_invites")
-          .select("revoked_at, organization_id, role, email")
+          .select("revoked_at, organization_id, role, email, accepted_by")
           .eq("id", payload.invite_id)
           .maybeSingle();
-        if (linhaDoConvite) {
+        // SEM LINHA, NÃO HÁ CONVITE (auditoria run-6, reforço). O token vive 24 h e
+        // toda emissão grava a linha desde a 0238 (o convite do dono, criado pelo
+        // painel, também, desde esta rodada): um token sem linha hoje só sai de
+        // linha APAGADA ou de gravação que falhou depois do envio — e aceitá-lo
+        // "como convite antigo" fazia apagar a linha virar desfazer a revogação.
+        if (!linhaDoConvite) return { ok: false, motivo: "invalid_or_expired" };
+        {
           const confere =
             linhaDoConvite.organization_id === payload.organization_id &&
             linhaDoConvite.role === payload.role &&
             String(linhaDoConvite.email).trim().toLowerCase() ===
               payload.email.trim().toLowerCase();
           if (!confere || linhaDoConvite.revoked_at) {
+            return { ok: false, motivo: "invalid_or_expired" };
+          }
+          // Convite já ACEITO por outra conta não vale de novo (auditoria run-6,
+          // reforço): nas 24 h do token, outra conta com o mesmo e-mail (e-mail
+          // trocado, conta recriada) entrava pelo mesmo link. Quem aceitou pode
+          // repetir — clicar duas vezes não é motivo de recusa.
+          const aceitoPor = (linhaDoConvite as { accepted_by?: string | null }).accepted_by;
+          if (aceitoPor && aceitoPor !== userId) {
             return { ok: false, motivo: "invalid_or_expired" };
           }
         }

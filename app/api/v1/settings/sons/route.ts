@@ -27,6 +27,7 @@ import {
   type TipoDeSom,
 } from "@/lib/notifications/sons-da-org";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { mesclarSettingsDaOrganizacao } from "@/lib/organizacoes/mesclar-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -72,11 +73,8 @@ async function gravarSons(orgId: string, settings: Record<string, unknown>, sons
   // Cliente admin: a RLS de `organizations` só deixa platform admin escrever, e
   // com o cliente de sessão isto casaria zero linhas dizendo "sucesso".
   const admin = createAdminClient();
-  const { error } = await admin
-    .from("organizations")
-    .update({ settings: { ...settings, sons_de_aviso: sons } })
-    .eq("id", orgId);
-  return !error;
+  // Só a chave `sons_de_aviso`, numa instrução (auditoria run-6, 0598).
+  return (await mesclarSettingsDaOrganizacao(admin, orgId, { sons_de_aviso: sons })) !== null;
 }
 
 export async function GET(): Promise<Response> {

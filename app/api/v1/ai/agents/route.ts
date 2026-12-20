@@ -21,7 +21,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { mcpAgentDraftRecords } from "@/lib/ai/agents/create-draft";
-import { ocultarConfigTecnica, podeEditarConfigTecnica, preencherConfigTecnica, travarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
+import { ocultarConfigTecnica, podeEditarConfigTecnica, preencherConfigTecnica, travarConfigTecnica, configTecnicaDaPlataforma } from "@/lib/ai/agents/config-tecnica";
 import { criarDentroDaCotaDeAgentes } from "@/lib/billing/cota-de-agentes";
 import { mensagemDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
 import { agentCreateSchema } from "@/lib/ai/guardrails-schema";
@@ -217,7 +217,11 @@ export async function POST(req: NextRequest): Promise<Response> {
         organization_id: activeOrg.orgId,
         name: input.name,
         description: input.description ?? null,
-        model: input.model ?? "anthropic/claude-sonnet-5",
+        // O modelo é da plataforma para quem não é o dono (DECISOES-DO-DONO): o
+        // caminho legado gravava o do corpo sem trava (auditoria run-6, reforço).
+        model: podeEditarConfigTecnica(authUser)
+          ? (input.model ?? "anthropic/claude-sonnet-5")
+          : `${configTecnicaDaPlataforma().provider}/${configTecnicaDaPlataforma().model}`,
         system_prompt: input.system_prompt,
         is_active: true,
         is_default: false,

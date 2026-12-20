@@ -18,6 +18,7 @@ import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { mesclarSettingsDaOrganizacao } from "@/lib/organizacoes/mesclar-settings";
 
 export type ResultadoVendaPeloCanal =
   | { ok: true }
@@ -43,20 +44,15 @@ export async function definirVendaPeloCanal(ligar: boolean): Promise<ResultadoVe
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
-  const { data: atual, error: erroLeitura } = await admin
-    .from("organizations")
-    .select("settings")
-    .eq("id", org.orgId)
-    .maybeSingle();
-  if (erroLeitura) return { ok: false, error: "erro_ao_gravar" };
 
-  // `settings` é jsonb compartilhado: ler, mesclar e gravar preserva o que não é nosso.
-  const settings = (atual?.settings ?? {}) as Record<string, unknown>;
-  const conversions = (settings.conversions ?? {}) as Record<string, unknown>;
-  const novo = { ...settings, conversions: { ...conversions, report_via_channel: entrada.data } };
-
-  const { error } = await admin.from("organizations").update({ settings: novo }).eq("id", org.orgId);
-  if (error) return { ok: false, error: "erro_ao_gravar" };
+  // Só o campo, dentro do bloco (auditoria run-6, 0598).
+  const gravado = await mesclarSettingsDaOrganizacao(
+    admin,
+    org.orgId,
+    { report_via_channel: entrada.data },
+    "conversions",
+  );
+  if (!gravado) return { ok: false, error: "erro_ao_gravar" };
 
   await audit({
     action: "conversions.report_via_channel_updated",

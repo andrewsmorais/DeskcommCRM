@@ -1,12 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 const h = vi.hoisted(() => ({
-  guard: vi.fn(), mfa: vi.fn(), rpc: vi.fn(), audit: vi.fn(), invite: vi.fn(),
+  guard: vi.fn(), mfa: vi.fn(), rpc: vi.fn(), audit: vi.fn(), invite: vi.fn(), convites: [] as unknown[],
   user: vi.fn(), query: vi.fn(), cookie: vi.fn(), getCookie: vi.fn(),
 }));
 vi.mock("@/lib/auth/requirePlatformAdmin", () => ({ requirePlatformAdmin: h.guard }));
 vi.mock("@/lib/auth/server", () => ({ mfaEmDivida: h.mfa, loadAuthUser: h.user }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc: h.rpc }) }));
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => ({
+    rpc: h.rpc,
+    // A linha do convite do dono (auditoria run-6): gravada antes do envio.
+    from: () => {
+      const b: Record<string, unknown> = {};
+      b.upsert = (linha: unknown) => {
+        h.convites.push(linha);
+        return Promise.resolve({ error: null });
+      };
+      b.update = () => b;
+      b.eq = () => b;
+      b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ error: null }).then(ok);
+      return b;
+    },
+  }),
+}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ from: h.query }) }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/auth/issue-invite", () => ({ issueInvite: h.invite }));
@@ -23,6 +39,7 @@ function request(email = "owner@example.test", key = "a2180000-0000-4000-8000-00
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  h.convites.length = 0;
   h.guard.mockResolvedValue({ user: { id: actor, email: "owner@example.test", user_metadata: {} }, platformAdmin: { scope: "full" } });
   h.user.mockResolvedValue({ id: actor, is_platform_admin: true, organizations: [] });
   h.mfa.mockResolvedValue(false);
@@ -52,6 +69,10 @@ describe("criação administrativa", () => {
     expect((await response.json()).data.owner_invitation.email_dispatched).toBe(false);
     expect(h.rpc.mock.invocationCallOrder[0]).toBeLessThan(h.invite.mock.invocationCallOrder[0]!);
     expect(h.invite).toHaveBeenCalledWith(expect.objectContaining({ organizationId: org, inviterId: actor, role: "admin" }));
+    // A linha do convite (auditoria run-6) existe com o MESMO id que o token carrega.
+    expect(h.convites).toEqual([
+      expect.objectContaining({ id: actor, organization_id: org, email: "guest@example.test", role: "admin" }),
+    ]);
   });
   it("recusa chave inválida; falha SQL não convida", async () => {
     expect((await POST(request("guest@example.test", "bad"))).status).toBe(400);

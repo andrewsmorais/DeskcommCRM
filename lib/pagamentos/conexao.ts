@@ -164,15 +164,19 @@ export async function credencialDaConexao(
 ): Promise<CredencialDoBanco | null> {
   const { data, error } = await admin
     .from("payment_connections")
-    .select("api_key_encrypted")
+    // Chave e ambiente lidos JUNTOS (auditoria run-6, reforço): com o ambiente
+    // vindo de uma leitura anterior, uma troca de chave/ambiente no meio parava
+    // a chave nova no ambiente velho, e o 401 marcava a conexão nova como erro.
+    .select("api_key_encrypted, environment")
     .eq("organization_id", conexao.organizationId)
     .eq("id", conexao.id)
     .maybeSingle();
   if (error || !data) return null;
-  const cifrada = (data as { api_key_encrypted: string | null }).api_key_encrypted;
+  const linha = data as { api_key_encrypted: string | null; environment?: AmbienteDePagamento | null };
+  const cifrada = linha.api_key_encrypted;
   if (!cifrada) return null;
   const chave = await decryptWebhookSecret(admin, cifrada);
-  return chave ? { chave, ambiente: conexao.ambiente } : null;
+  return chave ? { chave, ambiente: linha.environment ?? conexao.ambiente, versao: cifrada } : null;
 }
 
 /** O token que o banco manda no cabeçalho do aviso, decifrado. */

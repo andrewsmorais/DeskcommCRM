@@ -6,8 +6,16 @@ interface Props {
   agentId: string;
   initialData: AgentRow;
   readOnly?: boolean;
+  mostrarConfigTecnica?: boolean;
 }
 
-export function AgentEditorClient({ agentId, initialData, readOnly }: Props) {
-  return <AgentEditor agentId={agentId} initialData={initialData} readOnly={readOnly} />;
+export function AgentEditorClient({ agentId, initialData, readOnly, mostrarConfigTecnica }: Props) {
+  return (
+    <AgentEditor
+      agentId={agentId}
+      initialData={initialData}
+      readOnly={readOnly}
+      mostrarConfigTecnica={mostrarConfigTecnica}
+    />
+  );
 }

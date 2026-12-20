@@ -9,6 +9,7 @@ import {
   columnExists,
   countAs,
   indexExists,
+  lastLine,
   seedGov,
   sql,
   writeCountAs,
@@ -295,9 +296,10 @@ describe("0181 — o papel mais fraco não apaga a base de conhecimento", () => 
   });
 
   it("viewer NÃO apaga trecho indexado", () => {
-    expect(
+    // Desde a 0597 a recusa é de GRANT (o login não grava `ai_chunks`), não só de RLS.
+    expect(() =>
       writeCountAs(GOV_VIEWER, `delete from public.ai_chunks where organization_id='${GOV_ORG}'`),
-    ).toBe(0);
+    ).toThrow(/permission denied/);
   });
 
   it("manager EDITA o acervo — o par positivo do gate", () => {
@@ -311,13 +313,25 @@ describe("0181 — o papel mais fraco não apaga a base de conhecimento", () => 
     ).toBe(1);
   });
 
-  it("admin apaga trecho indexado — o par positivo do gate de escrita do motor", () => {
-    expect(
+  // Até a 0597 o admin gravava trechos pela REST (e podia trocar
+  // `ai_knowledge_versions.embedding_model`, forçando reindexação na chave da
+  // instalação). Agora `ai_chunks` e `ai_knowledge_versions` são só do servidor.
+  it("admin também NÃO grava trecho pela REST (0597): só o servidor", () => {
+    expect(() =>
       writeCountAs(
         GOV_ADMIN,
         `update public.ai_chunks set content = content where organization_id='${GOV_ORG}'`,
       ),
-    ).toBeGreaterThan(0);
+    ).toThrow(/permission denied/);
+  });
+
+  it("o par positivo: o servidor (dono do banco) segue gravando trecho", () => {
+    expect(
+      lastLine(
+        sql(`with u as (update public.ai_chunks set content = content where organization_id='${GOV_ORG}' returning 1)
+             select count(*) from u;`),
+      ),
+    ).not.toBe("0");
   });
 
   it("`anon` não tem GRANT nenhum nas quatro tabelas do acervo", () => {

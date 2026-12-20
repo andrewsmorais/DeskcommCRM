@@ -50319,6 +50319,10 @@ begin
   delete from auth.mfa_factors where user_id = p_user_id;
   get diagnostics v_fatores = row_count;
 
+  -- Desde a 0596 (auditoria run-6): os códigos de recuperação que o comprador
+  -- gerou caem junto com os fatores — senão sobreviviam à reivindicação.
+  delete from public.user_recovery_codes where user_id = p_user_id;
+
   update public.team_invites
      set revoked_at = now()
    where invited_by = p_user_id
@@ -50365,10 +50369,29 @@ $$;
 revoke execute on function public.fn_sessao_do_jwt_viva() from public, anon, authenticated;
 grant  execute on function public.fn_sessao_do_jwt_viva() to service_role;
 
+-- Desde a 0596 (auditoria run-6): a conta da página de vendas com o e-mail AINDA
+-- NÃO provado (`app_metadata.email_a_confirmar = true`) não vê nem grava dado de
+-- organização pela REST. A parede morava só no app (`proxy.ts`, `requireRole`);
+-- com o próprio JWT e a anon key, essa conta lia e gravava a organização dela.
+-- Lê `auth.users` agora (e não o JWT, que segue com a marca velha até renovar),
+-- então confirmar o e-mail libera na hora. Sem `auth.uid()` (servidor), passa.
+create or replace function public.fn_conta_com_email_provado()
+returns boolean language sql stable security definer set search_path = '' as $f$
+  select not exists (
+    select 1 from auth.users u
+    where u.id = auth.uid()
+      and u.raw_app_meta_data -> 'email_a_confirmar' = 'true'::jsonb
+  );
+$f$;
+
+revoke execute on function public.fn_conta_com_email_provado() from public, anon;
+grant execute on function public.fn_conta_com_email_provado() to authenticated, service_role;
+
 create or replace function public.fn_user_org_ids()
 returns setof uuid language sql stable security definer set search_path = public as $f$
  select organization_id from public.user_organizations
   where user_id=auth.uid() and revoked_at is null and public.fn_sessao_do_jwt_viva()
+    and public.fn_conta_com_email_provado()
  union select (s->>'organization_id')::uuid from (select public.fn_support_context() s) c
   where s->>'status'='active' and public.fn_sessao_do_jwt_viva();
 $f$;
@@ -50378,6 +50401,7 @@ returns text language sql stable security definer set search_path = public as $f
  select case when not public.fn_sessao_do_jwt_viva() then null
  when s->>'status'='active' and (s->>'organization_id')::uuid=p_org
  then case when s->>'access_mode'='full' then 'admin' else 'viewer' end
+ when not public.fn_conta_com_email_provado() then null
  else (select role from public.user_organizations where user_id=auth.uid() and organization_id=p_org and revoked_at is null limit 1) end
  from (select public.fn_support_context() s) c;
 $f$;
@@ -50729,7 +50753,8 @@ grant execute on function public.fn_eu_oculto_telefone(uuid) to authenticated, s
 -- ---- plataforma com escopo full: quem ESCREVE no que é só da plataforma (migration 0595) ----
 -- Ver o cabeçalho da migration 0595 (auditoria run-6, C8 e C10). Fica ANTES da
 -- varredura de anon porque cria função; as políticas que a usam (0588 e
--- api_tokens) foram corrigidas no próprio lugar delas, mais abaixo.
+-- api_tokens) foram corrigidas no próprio lugar delas, mais abaixo. Desde a 0597
+-- exige também a sessão viva, como `fn_is_platform_admin()` (0587).
 create or replace function public.fn_is_platform_admin_full()
 returns boolean
 language sql
@@ -50737,7 +50762,7 @@ stable
 security definer
 set search_path = ''
 as $f$
-  select exists (
+  select public.fn_sessao_do_jwt_viva() and exists (
     select 1 from public.platform_admins
     where user_id = auth.uid() and revoked_at is null and scope = 'full'
   );
@@ -50745,6 +50770,38 @@ $f$;
 
 revoke execute on function public.fn_is_platform_admin_full() from public, anon;
 grant execute on function public.fn_is_platform_admin_full() to authenticated, service_role;
+
+-- ---- gravar um pedaço de organizations.settings, atômico (migration 0598) ----
+-- Ver o cabeçalho da migration 0598 (auditoria run-6). Antes da varredura porque cria função.
+create or replace function public.fn_mesclar_settings_da_organizacao(
+  p_org uuid,
+  p_parcial jsonb,
+  p_bloco text default null
+)
+returns jsonb
+language sql
+volatile
+security definer
+set search_path = ''
+as $f$
+  update public.organizations
+     set settings = case
+       when p_bloco is null then coalesce(settings, '{}'::jsonb) || p_parcial
+       else jsonb_set(
+         coalesce(settings, '{}'::jsonb),
+         array[p_bloco],
+         case when jsonb_typeof(settings -> p_bloco) = 'object' then settings -> p_bloco else '{}'::jsonb end
+           || p_parcial,
+         true
+       )
+     end
+   where id = p_org
+     and jsonb_typeof(p_parcial) = 'object'
+  returning settings;
+$f$;
+
+revoke execute on function public.fn_mesclar_settings_da_organizacao(uuid, jsonb, text) from public, anon, authenticated;
+grant execute on function public.fn_mesclar_settings_da_organizacao(uuid, jsonb, text) to service_role;
 
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
@@ -54455,6 +54512,66 @@ comment on table public.payment_product_links is
 -- no bloco da 0588 e no das chaves de API).
 revoke insert, update, delete, truncate on public.ai_routers from anon, authenticated;
 revoke insert, update, delete, truncate on public.ai_router_members from anon, authenticated;
+do $f$ begin perform public.fn_aplicar_travas_de_suporte(); end $f$;
+
+-- ---- escrita pela plataforma só com escopo full; acervo só pelo servidor (migration 0597) ----
+-- Ver o cabeçalho da migration 0597 (auditoria run-6). A sessão viva em
+-- `fn_is_platform_admin_full()` foi corrigida no lugar da função (antes da varredura).
+-- 2) Acervo de conhecimento: pela REST o cliente só LÊ. Todo gravador real de
+--    `ai_chunks` e `ai_knowledge_versions` é o servidor (indexador e
+--    `lib/ai/rag/version.ts`, com a service role). Pela REST, o admin gravava
+--    `embedding_model` e forçava a reindexação do acervo inteiro na chave da
+--    instalação, ou plantava trechos.
+revoke insert, update, delete, truncate on public.ai_chunks from anon, authenticated;
+revoke insert, update, delete, truncate on public.ai_knowledge_versions from anon, authenticated;
+
+-- 3) Toda política de ESCRITA com o ramo `or fn_is_platform_admin()` passa a
+--    exigir escopo `full`. Esse ramo aceitava qualquer linha de plataforma: uma
+--    linha `support_readonly` que fosse membro de uma organização gravava ali
+--    como dona (a trava de suporte isenta as organizações de que a pessoa é
+--    membro) — contatos, conversas, funis, campanhas, financeiro, a própria
+--    `organizations` (configurações, teto de IA)... A mesma classe da C5/C8.
+--    LER segue igual: só as políticas INSERT/UPDATE/DELETE/ALL são reescritas.
+--    Fica no FIM: os blocos anteriores recriam as políticas a cada update.sh, e
+--    quem vale é a última reescrita.
+do $$
+declare
+  p record;
+  papeis text;
+  usar text;
+  checar text;
+begin
+  for p in
+    select schemaname, tablename, policyname, cmd, roles, qual, with_check
+      from pg_policies
+     where schemaname = 'public'
+       and permissive = 'PERMISSIVE'
+       and cmd in ('INSERT', 'UPDATE', 'DELETE', 'ALL')
+       and (coalesce(qual, '') || ' ' || coalesce(with_check, '')) ~ 'fn_is_platform_admin\(\)'
+  loop
+    select string_agg(case when r = 'public' then 'public' else quote_ident(r) end, ', ')
+      into papeis from unnest(p.roles) r;
+    usar := replace(p.qual, 'fn_is_platform_admin()', 'fn_is_platform_admin_full()');
+    checar := replace(p.with_check, 'fn_is_platform_admin()', 'fn_is_platform_admin_full()');
+    execute format('drop policy %I on public.%I', p.policyname, p.tablename);
+    execute format(
+      'create policy %I on public.%I as permissive for %s to %s%s%s',
+      p.policyname, p.tablename, p.cmd, papeis,
+      case when usar is not null and p.cmd <> 'INSERT' then ' using (' || usar || ')' else '' end,
+      case when checar is not null and p.cmd <> 'DELETE' then ' with check (' || checar || ')' else '' end
+    );
+  end loop;
+end $$;
+
+do $f$ begin perform public.fn_aplicar_travas_de_suporte(); end $f$;
+
+-- ---- convites: pelo login só ler e revogar (migration 0599) ----
+-- Convites: pelo login, só LER e REVOGAR (UPDATE de `revoked_at`, na rota de
+-- revogação). Emitir e reenviar são do servidor (service role). Apagar a linha
+-- pela REST fazia o token dela valer como "convite antigo, sem linha"; desde a
+-- auditoria run-6 o aceite recusa token sem linha, e aqui a escrita que não tem
+-- dono pelo login sai.
+revoke insert, delete, truncate on public.team_invites from anon, authenticated;
 do $f$ begin perform public.fn_aplicar_travas_de_suporte(); end $f$;
 
 notify pgrst, 'reload schema';

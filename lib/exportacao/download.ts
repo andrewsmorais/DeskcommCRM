@@ -17,6 +17,7 @@
  */
 import { logger } from "@/lib/logger";
 import type { createAdminClient } from "@/lib/supabase/admin";
+import { mesclarSettingsDaOrganizacao } from "@/lib/organizacoes/mesclar-settings";
 
 /** Só o cliente admin grava em `organizations` (a RLS recusa o de sessão em silêncio). */
 type ClienteAdmin = ReturnType<typeof createAdminClient>;
@@ -44,19 +45,14 @@ export async function registrarDownload(db: ClienteAdmin, orgId: string, quando:
     logger.warn("exportacao_download_nao_registrado", { orgId, etapa: "leitura" });
     return;
   }
-  const atual =
-    data.settings && typeof data.settings === "object" && !Array.isArray(data.settings)
-      ? (data.settings as Record<string, unknown>)
-      : {};
-  const bloco =
-    atual.exportacao && typeof atual.exportacao === "object" && !Array.isArray(atual.exportacao)
-      ? (atual.exportacao as Record<string, unknown>)
-      : {};
-  const { error } = await db
-    .from("organizations")
-    .update({ settings: { ...atual, exportacao: { ...bloco, ultimo_download_em: quando.toISOString() } } } as never)
-    .eq("id", orgId);
-  if (error) logger.warn("exportacao_download_nao_registrado", { orgId, etapa: "escrita" });
+  // Só o campo, dentro do bloco `exportacao` (auditoria run-6, 0598).
+  const gravado = await mesclarSettingsDaOrganizacao(
+    db as never,
+    orgId,
+    { ultimo_download_em: quando.toISOString() },
+    "exportacao",
+  );
+  if (!gravado) logger.warn("exportacao_download_nao_registrado", { orgId, etapa: "escrita" });
 }
 
 /** Repassa a stream e chama `aoTerminar` só quando ela foi entregue inteira. */

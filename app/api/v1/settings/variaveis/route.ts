@@ -22,6 +22,7 @@ import { lerVariaveisDaEmpresa, variaveisDaEmpresaSchema } from "@/lib/empresa/v
 import { validateRequest } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { mesclarSettingsDaOrganizacao } from "@/lib/organizacoes/mesclar-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -78,11 +79,9 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const atuais = ((orgRow?.settings as Record<string, unknown> | null) ?? {}) as Record<string, unknown>;
   const anteriores = lerVariaveisDaEmpresa(atuais);
 
-  const { error: updErr } = await admin
-    .from("organizations")
-    .update({ settings: { ...atuais, variaveis: input.variaveis } })
-    .eq("id", authz.org.orgId);
-  if (updErr) return fail("internal_error", updErr.message, 500, { requestId });
+  // Só a chave `variaveis`, numa instrução (auditoria run-6, 0598).
+  const gravado = await mesclarSettingsDaOrganizacao(admin, authz.org.orgId, { variaveis: input.variaveis });
+  if (!gravado) return fail("internal_error", "Falha ao salvar.", 500, { requestId });
 
   const antes = new Map(anteriores.map((v) => [v.chave, v.valor]));
   const depois = new Map(input.variaveis.map((v) => [v.chave, v.valor]));

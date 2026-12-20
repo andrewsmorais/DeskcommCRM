@@ -312,6 +312,9 @@ create table if not exists auth.users (
   id uuid primary key default gen_random_uuid(),
   email text unique,
   raw_user_meta_data jsonb not null default '{}'::jsonb,
+  -- `raw_app_meta_data` entrou com a migration 0596: `fn_conta_com_email_provado`
+  -- lê `email_a_confirmar` dela dentro da definer. Nome real da coluna no GoTrue.
+  raw_app_meta_data jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
 

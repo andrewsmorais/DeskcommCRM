@@ -303,7 +303,10 @@ export async function criarCobrancaParaConversa(
                 : "A chave não tem permissão para criar cobrança.",
           })
           .eq("organization_id", p.organizationId)
-          .eq("id", conexao.id);
+          .eq("id", conexao.id)
+          // Só se a chave ainda é a que foi usada: trocada no meio, a recusa
+          // era da antiga, e a conexão nova não pode virar "com problema".
+          .eq("api_key_encrypted", cred.versao ?? "");
         throw new CobrancaRecusada("banco_com_problema", err.detalhe);
       }
       if (err.codigo === "indisponivel") throw new CobrancaRecusada("banco_indisponivel");

@@ -109,6 +109,12 @@ export const CHAVES_TECNICAS_DO_CONFIG = [
   "voice_model",
   "model",
   "provider",
+  // Limites do agente (auditoria run-6, reforço): quantas mensagens de histórico
+  // e quantos trechos do acervo entram no prompt pesam na conta de IA da
+  // instalação — e o cliente nunca vê nem escolhe limite (DECISOES-DO-DONO).
+  "context_message_window",
+  "rag_top_k",
+  "rag_similarity_threshold",
 ] as const;
 
 export function semChavesTecnicasDoConfig(config: Record<string, unknown>): Record<string, unknown> {

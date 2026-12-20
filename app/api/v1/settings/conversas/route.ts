@@ -24,6 +24,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { validateRequest } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { mesclarSettingsDaOrganizacao } from "@/lib/organizacoes/mesclar-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -143,11 +144,9 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const atuais = ((orgRow?.settings as Record<string, unknown> | null) ?? {}) as Record<string, unknown>;
   const anterior = lerPreferenciasDeConversa(atuais);
 
-  const { error: updErr } = await admin
-    .from("organizations")
-    .update({ settings: { ...atuais, conversas: input } })
-    .eq("id", authz.org.orgId);
-  if (updErr) return fail("internal_error", updErr.message, 500, { requestId });
+  // Só a chave `conversas`, numa instrução (auditoria run-6, 0598).
+  const gravado = await mesclarSettingsDaOrganizacao(admin, authz.org.orgId, { conversas: input });
+  if (!gravado) return fail("internal_error", "Falha ao salvar.", 500, { requestId });
 
   void audit({
     action: "conversation_settings.changed",

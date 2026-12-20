@@ -162,12 +162,23 @@ test("⭐ quem se cadastra POR UM CONVITE vai aceitá-lo, não abrir empresa pr�
   // O mesmo token que o convite real emite — assinado com o INTERNAL_SECRET do
   // `.env.e2e`, que o runner publica no ambiente deste processo.
   const { signInviteToken } = await import("@/lib/auth/invite-token");
+  // Como o convite real: a linha existe (a 0599 recusa token sem linha).
+  const inviteId = randomUUID();
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const { error: erroDaLinha } = await svc.from("team_invites").insert({
+    id: inviteId,
+    organization_id: org.id as string,
+    email,
+    role: "agent",
+    expires_at: new Date(exp * 1000).toISOString(),
+  });
+  if (erroDaLinha) throw erroDaLinha;
   const token = signInviteToken({
-    invite_id: randomUUID(),
+    invite_id: inviteId,
     email,
     organization_id: org.id as string,
     role: "agent",
-    exp: Math.floor(Date.now() / 1000) + 3600,
+    exp,
   });
 
   await page.goto(`/signup?invite=${encodeURIComponent(token)}`);
