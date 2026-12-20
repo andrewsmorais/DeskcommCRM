@@ -193,7 +193,9 @@ export async function proxy(request: NextRequest) {
   // check is server-side in `requirePlatformAdmin`). Skip the RPC for
   // `/admin/forbidden` (rendered to non-admins, would otherwise loop).
   if (isAdminSurface && pathname.startsWith("/admin") && pathname !== "/admin/forbidden") {
-    const { data: isAdmin, error } = await supabase.rpc("fn_is_platform_admin");
+    // 0601: "há linha viva?" — o código de duas etapas é pedido pelo requirePlatformAdmin;
+    // `fn_is_platform_admin()` já exige o código provado e mandaria a /admin/forbidden.
+    const { data: isAdmin, error } = await supabase.rpc("fn_tem_linha_de_plataforma");
     if (error || !isAdmin) {
       return NextResponse.redirect(new URL("/admin/forbidden", request.url));
     }

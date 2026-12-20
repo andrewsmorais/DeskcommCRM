@@ -10694,6 +10694,7 @@ export const DICIONARIO: Traducoes = {
   "Não achou? Olhe também a caixa de spam e a aba Promoções.": { es: "¿No lo encuentras? Revisa también la carpeta de spam y la pestaña Promociones." },
   "Pronto! Enviamos o link. Ele vale por 48 horas.": { es: "¡Listo! Enviamos el enlace. Es válido por 48 horas." },
   "Acabamos de enviar um link. Espere um minuto antes de pedir outro.": { es: "Acabamos de enviar un enlace. Espera un minuto antes de pedir otro." },
+  "Já enviamos o link várias vezes hoje. Procure na caixa de spam ou tente de novo amanhã.": { es: "Ya enviamos el enlace varias veces hoy. Busca en la carpeta de spam o inténtalo de nuevo mañana." },
   "O envio de e-mails ainda não está ligado nesta instalação. Fale com o suporte.": { es: "El envío de correos todavía no está activado en esta instalación. Habla con el soporte." },
   "Não conseguimos enviar agora. Tente de novo em alguns minutos.": { es: "No pudimos enviarlo ahora. Inténtalo de nuevo en unos minutos." },
   "Sua sessão terminou. Entre de novo.": { es: "Tu sesión terminó. Vuelve a entrar." },
