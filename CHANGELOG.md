@@ -8,6 +8,14 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [2.6.0] — 2026-12-20
+
+### Adicionado
+
+- **O agente de IA abre um menu do chatbot no meio da conversa** O chatbot ganhou o passo de início "Iniciar pelo agente de IA". Nele, você escreve quando o agente deve abrir o fluxo (por exemplo, "quando o cliente quiser marcar um horário"). O agente conversa normalmente e, nessa hora, abre o menu: o cliente escolhe o profissional, marca o horário, fala com vendas ou com o suporte. Enquanto o menu espera a resposta, quem responde é o chatbot. Para devolver a conversa ao agente, use "Transferir p/ agentes de IA".
+
+  Os passos "Pedir para escolher", "Agendar horário" e "Reagendar horário" ganharam a opção "Mostrar como enquete". Em número conectado por QR Code, as opções saem como enquete do WhatsApp e o cliente só toca. Se a enquete não puder sair, as opções vão numeradas, como antes. A opção vem desligada: os fluxos que já existem não mudam. Tocar numa opção da enquete nunca conta como pedido para parar de receber mensagens, mesmo que a opção se chame "Cancelar" ou "Sair". O toque só vale enquanto o chatbot espera a resposta. Para receber o voto da enquete, a atualização acrescenta o evento `poll.vote` à conexão do WhatsApp. A atualização faz isso sozinha, sem você editar arquivo nenhum.
+
 ## [2.5.1] — 2026-12-20
 
 ### Corrigido
@@ -9692,7 +9700,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.5.1...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.6.0...HEAD
+[2.6.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.5.1...v2.6.0
 [2.5.1]: https://github.com/melgarafael/DeskcommCRM/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.4.1...v2.5.0
 [2.4.1]: https://github.com/melgarafael/DeskcommCRM/compare/v2.4.0...v2.4.1
