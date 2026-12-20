@@ -10,6 +10,8 @@ import { enviarLinkDeNovo } from "./acoes";
 const MENSAGEM: Record<string, string> = {
   enviado: "Pronto! Enviamos o link. Ele vale por 48 horas.",
   aguarde: "Acabamos de enviar um link. Espere um minuto antes de pedir outro.",
+  limite_do_dia:
+    "Já enviamos o link várias vezes hoje. Procure na caixa de spam ou tente de novo amanhã.",
   email_nao_configurado:
     "O envio de e-mails ainda não está ligado nesta instalação. Fale com o suporte.",
   falha_no_envio: "Não conseguimos enviar agora. Tente de novo em alguns minutos.",

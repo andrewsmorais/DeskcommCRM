@@ -104,7 +104,7 @@ vi.mock("@/lib/admin/metricas", async (original) => {
   };
 });
 
-import { criarMcpDoDono } from "./mcp-do-dono";
+import { AVISO_DE_TEXTO_DE_CLIENTE, criarMcpDoDono } from "./mcp-do-dono";
 
 async function conectar() {
   const server = criarMcpDoDono({ id: "chave-1", criadaPor: "dono-1" }, "req-1");
@@ -182,5 +182,17 @@ describe("métricas do Hermes com filtro de data e hora", () => {
     );
     expect(com.clientes[0]).toMatchObject({ empresa: "Sorriso", mensal_reais: 199 });
     expect((chamadas[1]!.args[0] as { limite: number }).limite).toBe(5);
+  });
+
+  it("texto escrito por cliente sai marcado como dado, e o servidor avisa nas instruções (auditoria run-7)", async () => {
+    const client = await conectar();
+    expect(client.getInstructions()).toContain(AVISO_DE_TEXTO_DE_CLIENTE);
+    const clientes = corpo(await client.callTool({ name: "clientes_no_periodo", arguments: { listar_clientes: true } }));
+    expect(clientes.aviso).toBe(AVISO_DE_TEXTO_DE_CLIENTE);
+    const gasto = corpo(await client.callTool({ name: "gasto_de_ia", arguments: { dias: 7 } }));
+    expect(gasto.aviso).toBe(AVISO_DE_TEXTO_DE_CLIENTE);
+    // Só números: sem aviso, para não poluir.
+    const uso = corpo(await client.callTool({ name: "uso_da_plataforma", arguments: { dias: 7 } }));
+    expect(uso.aviso).toBeUndefined();
   });
 });

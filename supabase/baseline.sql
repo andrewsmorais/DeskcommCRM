@@ -50416,7 +50416,8 @@ grant execute on function public.fn_user_role_in_org(uuid) to authenticated, ser
 -- da 2ª rodada: o JWT de uma sessão de super-admin apagada seguia nesse ramo.
 create or replace function public.fn_is_platform_admin()
 returns boolean language sql stable security definer set search_path = public as $f$
-  select public.fn_sessao_do_jwt_viva() and exists (
+  -- 0601 (auditoria run-7): com fator TOTP verificado, só lê/grava com sessão aal2.
+  select public.fn_sessao_do_jwt_viva() and public.fn_session_mfa_proven() and exists (
     select 1 from public.platform_admins
     where user_id = auth.uid() and revoked_at is null
   );
@@ -50762,7 +50763,8 @@ stable
 security definer
 set search_path = ''
 as $f$
-  select public.fn_sessao_do_jwt_viva() and exists (
+  -- 0601 (auditoria run-7): com fator TOTP verificado, só com sessão aal2.
+  select public.fn_sessao_do_jwt_viva() and public.fn_session_mfa_proven() and exists (
     select 1 from public.platform_admins
     where user_id = auth.uid() and revoked_at is null and scope = 'full'
   );
@@ -50770,6 +50772,24 @@ $f$;
 
 revoke execute on function public.fn_is_platform_admin_full() from public, anon;
 grant execute on function public.fn_is_platform_admin_full() to authenticated, service_role;
+
+-- 0601: a pergunta do proxy ("há linha de plataforma viva?"), sem exigir o código —
+-- quem pede o código é o `requirePlatformAdmin`. Não abre dado nenhum.
+create or replace function public.fn_tem_linha_de_plataforma()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $f$
+  select public.fn_sessao_do_jwt_viva() and exists (
+    select 1 from public.platform_admins
+    where user_id = auth.uid() and revoked_at is null
+  );
+$f$;
+
+revoke execute on function public.fn_tem_linha_de_plataforma() from public, anon;
+grant execute on function public.fn_tem_linha_de_plataforma() to authenticated, service_role;
 
 -- ---- gravar um pedaço de organizations.settings, atômico (migration 0598) ----
 -- Ver o cabeçalho da migration 0598 (auditoria run-6). Antes da varredura porque cria função.

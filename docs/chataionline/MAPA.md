@@ -817,3 +817,19 @@ gasto com a IA". Branch `feat/hermes-metricas` (sai da `feat/auditoria-run6-rest
 - A tela `/admin/assistente` lista as dez ferramentas em português.
 - **Não medido:** a conversa de verdade no Telegram com o Hermes — conferir depois da atualização
   da VPS perguntando, por exemplo, "quantos cancelaram ontem entre 8h e 18h?".
+
+## 20/12 — Auditoria run-7: o que a planilha mostrava sem auditoria (Opus 5.5 alto)
+
+Pedido do dono: "dá uma olhada na planilha, aquilo que ainda não passou pela auditoria". A planilha
+"Plano ChatAI por modelo" estava parada desde 14/12 e foi atualizada (abas Auditorias e Pendências 14/12).
+Branch `fix/auditoria-run7` (CRM) e PR #2 do Qwen (página de vendas, juntado em
+`chataionline/escala-no-checkout`).
+
+| O quê | Resultado |
+|---|---|
+| Hermes com métricas (2.5.0, migration 0600) | Funções só do `service_role`, sem SQL dinâmico, fuso conferido, períodos com teto. **1 achado baixo:** nome de empresa, nome de pessoa e e-mail são escritos pelos clientes e iam crus para o assistente, que pode ter outras ferramentas. Agora as 4 ferramentas com texto de cliente levam `aviso` e o servidor MCP diz o mesmo nas `instructions` (`AVISO_DE_TEXTO_DE_CLIENTE`). |
+| Leitura do super-admin sem o código de duas etapas (pendência da seção 5) | Migration **0601**: `fn_is_platform_admin()` e `fn_is_platform_admin_full()` exigem `fn_session_mfa_proven()` (com fator verificado, só `aal2`; sem fator nada muda). O `proxy.ts` pergunta `fn_tem_linha_de_plataforma()` para o painel pedir o código em vez de mandar a /admin/forbidden. Prova: `tests/invariants/plataforma-le-so-com-a-verificacao-provada.test.ts` (sabotagem conferida). |
+| Reenvio do e-mail de confirmação sem teto (auditoria 14/12 nº 8) | Confirmado: só havia a espera de 1 minuto (até 1.440 e-mails/dia por conta, para um e-mail escolhido no checkout). Teto de 5 por dia (UTC) em `enviarLinkDeConfirmacao`, motivo `limite_do_dia` na tela. `tests/unit/confirmacao-de-email-teto-do-dia.test.ts`. |
+| Cartão recusado no checkout (auditoria 14/12 nº 7, página de vendas) | Confirmado: conta, empresa e cliente do Asaas com o e-mail digitado ficavam depois da recusa. Agora, se a conta nasceu naquele pedido, a recusa apaga tudo (inclusive o cliente no Asaas, `deleteCustomer`). Conta já existente não é tocada. `tests/checkout.test.ts` no Qwen. |
+| Cartão com zero na frente (14/12 nº 4) | O conserto estava pronto desde 14/12 no PR #2 do Qwen e nunca tinha sido juntado: juntado agora em `chataionline/escala-no-checkout`. **Falta subir a página na VPS.** |
+| Commit `57e7229` sem verificador | Revisado: sem defeito. Nota informativa: o gatilho do número aceita como atendente de reserva um membro já revogado, mas `fallback_user_id` não é usado para rotear ligação hoje. |

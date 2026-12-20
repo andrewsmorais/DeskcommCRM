@@ -28,6 +28,20 @@ import { MARCA_EMAIL_A_CONFIRMAR, precisaConfirmarEmail } from "@/lib/auth/email
 export const VALIDADE_DO_LINK_MS = 48 * 60 * 60 * 1000;
 /** Intervalo mínimo entre dois envios para a mesma conta. */
 export const ESPERA_ENTRE_ENVIOS_MS = 60 * 1000;
+/**
+ * Teto de envios por conta num dia (UTC). Auditoria run-7 (20/12/2026): só havia
+ * a espera de 1 minuto, e uma conta criada no checkout com o e-mail de OUTRA
+ * pessoa podia mandar até 1.440 e-mails por dia a ela, pelo nosso domínio.
+ */
+export const TETO_DE_ENVIOS_POR_DIA = 5;
+
+/** Quantos envios esta conta já fez hoje (UTC), lido do `app_metadata`. */
+export function enviosDeHoje(appMetadata: Record<string, unknown> | undefined, agora: number): number {
+  const bruto = appMetadata?.confirmacao_envios_no_dia;
+  if (!bruto || typeof bruto !== "object") return 0;
+  const { dia, n } = bruto as { dia?: unknown; n?: unknown };
+  return dia === new Date(agora).toISOString().slice(0, 10) && typeof n === "number" && n > 0 ? n : 0;
+}
 
 /** A chave tem 64 caracteres hex; menos que isso é raiz ausente ou curta. */
 function segredo(): string {
@@ -69,7 +83,10 @@ export function tokenConfere(
 
 export type ResultadoDoEnvio =
   | { ok: true; ja_confirmado?: true }
-  | { ok: false; motivo: "aguarde" | "sem_conta" | "email_nao_configurado" | "falha_no_envio" };
+  | {
+      ok: false;
+      motivo: "aguarde" | "limite_do_dia" | "sem_conta" | "email_nao_configurado" | "falha_no_envio";
+    };
 
 /**
  * Manda o link para o e-mail da conta. Quem chama passa o id da SESSÃO, nunca
@@ -89,6 +106,8 @@ export async function enviarLinkDeConfirmacao(
   if (!Number.isNaN(ultimo) && agora - ultimo < ESPERA_ENTRE_ENVIOS_MS) {
     return { ok: false, motivo: "aguarde" };
   }
+  const jaHoje = enviosDeHoje(user.app_metadata, agora);
+  if (jaHoje >= TETO_DE_ENVIOS_POR_DIA) return { ok: false, motivo: "limite_do_dia" };
 
   const { data: vinculo } = await admin
     .from("user_organizations")
@@ -119,7 +138,11 @@ export async function enviarLinkDeConfirmacao(
   }
 
   await admin.auth.admin.updateUserById(userId, {
-    app_metadata: { ...user.app_metadata, confirmacao_enviada_em: new Date(agora).toISOString() },
+    app_metadata: {
+      ...user.app_metadata,
+      confirmacao_enviada_em: new Date(agora).toISOString(),
+      confirmacao_envios_no_dia: { dia: new Date(agora).toISOString().slice(0, 10), n: jaHoje + 1 },
+    },
   });
   return { ok: true };
 }
