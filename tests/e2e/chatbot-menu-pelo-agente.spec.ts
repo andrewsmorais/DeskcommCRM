@@ -103,7 +103,7 @@ test("o dono monta o menu da barbearia e o agente consegue abri-lo", async ({ pa
   await expect(passoNovo).toContainText("Iniciar pelo agente de IA");
   await expect(passoNovo).not.toHaveAttribute("data-trancado", "sim");
   await page.screenshot({ path: evidencia("1-passo-novo-no-menu.png") });
-  await page.getByTestId("chatbot-menu-de-passos").getByRole("button", { name: /fechar/i }).click();
+  await page.getByTestId("chatbot-menu-de-passos").getByRole("button", { name: "Fechar", exact: true }).click();
 
   // 2. O passo mostra o "quando abrir" que o dono escreveu.
   await page.locator('.react-flow__node[data-id="ini"]').click();
