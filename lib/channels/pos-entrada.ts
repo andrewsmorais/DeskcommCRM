@@ -128,6 +128,14 @@ export interface EntradaDeMensagem {
    * lendo o `event_log` meses depois, se saiba por onde a mensagem entrou.
    */
   origem: string;
+  /**
+   * A mensagem é o TOQUE numa opção de menu que a própria empresa escreveu (o
+   * voto da enquete do chatbot, `lib/waha/ingest.ts`), e não um texto livre.
+   * Pula SÓ a detecção de pedido de saída: um menu de confirmação com a opção
+   * "Cancelar" ou "Sair" bloquearia como opt-out quem apenas escolheu a opção.
+   * Quem quer oferecer "parar de receber" no menu usa o passo "Bloquear contato".
+   */
+  escolhaDeMenu?: boolean;
 }
 
 /**
@@ -376,6 +384,7 @@ async function aplicarSemInteresseDaProspeccao(admin: Admin, entrada: EntradaDeM
  * é justamente o que prova, depois, que o pedido chegou e foi respeitado.
  */
 async function aplicarOptOut(admin: Admin, entrada: EntradaDeMensagem): Promise<void> {
+  if (entrada.escolhaDeMenu === true) return;
   if (!ehPedidoDeOptOut(entrada.texto)) return;
 
   try {

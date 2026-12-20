@@ -320,6 +320,21 @@ describe("opt-out", () => {
     });
   });
 
+  it.each(["Cancelar", "Sair", "Parar"])(
+    "o TOQUE numa opção de menu \"%s\" não bloqueia o contato (run-8, 20/12)",
+    async (texto) => {
+      // O voto da enquete do chatbot chega com o texto da opção que a EMPRESA
+      // escreveu. Um menu de confirmação "Confirmar / Cancelar" bloquearia como
+      // opt-out quem só escolheu cancelar o horário.
+      await rodar({ texto, escolhaDeMenu: true });
+      expect(sequencia, `o toque em "${texto}" bloqueou o contato`).not.toContain("update:contacts");
+      // A mesma palavra DIGITADA continua bloqueando: o pedido de saída escrito vale.
+      ultimoUpdate = null;
+      await rodar({ texto });
+      expect(ultimoUpdate).toMatchObject({ is_blocked: true, blocked_reason: "stop_keyword" });
+    },
+  );
+
   it("mensagem sem texto não bloqueia ninguém", async () => {
     await rodar({ texto: null });
     expect(sequencia).not.toContain("update:contacts");

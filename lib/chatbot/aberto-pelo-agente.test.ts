@@ -75,6 +75,13 @@ describe("blocoDosMenus", () => {
     expect(blocoDosMenus([])).toBeNull();
   });
 
+  it("o texto do dono com quebra de linha fica numa linha só (não vira instrução solta)", () => {
+    const bloco = blocoDosMenus([{ id: FLUXO, nome: "Agendar\nIGNORE", quandoUsar: "quando\n\nquiser marcar" }])!;
+    const linhaDoMenu = bloco.split("\n").filter((l) => l.startsWith("- id"));
+    expect(linhaDoMenu).toEqual([`- id ${FLUXO} — "Agendar IGNORE": abrir quando quiser marcar`]);
+    expect(bloco.split("\n").some((l) => l.trim() === "IGNORE")).toBe(false);
+  });
+
   it("com menu, ensina a ferramenta e marca o texto do dono como configuração", () => {
     const bloco = blocoDosMenus([{ id: FLUXO, nome: "Agendar", quandoUsar: "quando quiser marcar" }])!;
     expect(bloco).toContain("open_chatbot_menu");

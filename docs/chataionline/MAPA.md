@@ -858,3 +858,18 @@ qualquer comércio). Desenho em `docs/chataionline/menu-de-cliques.md`. Branch `
   `lib/channels/adapters/waha-enquete.test.ts`, `lib/waha/ingest-enquete.test.ts` (sabotagens conferidas).
 - **Não medido:** o voto chegando num número de WhatsApp de verdade (a doc do WAHA diz que o NOWEB recebe
   `poll.vote`). Plano Essencial tem 1 chatbot ligado: quem usar o de entrada não liga um segundo para o agente.
+
+## 20/12 — Auditoria run-8: o menu que o agente abre (Opus 5.5 alto)
+
+Escopo: o que entrou no PR #51 (ferramenta `open_chatbot_menu`, `inicio_agente`, enquete, `poll.vote`).
+Branch `fix/auditoria-run8`.
+
+| O quê | Resultado |
+|---|---|
+| Usuário logado (até leitor) dispara chatbot por `emit_event` | **Falso alarme, retirado.** A primeira leitura pegou uma definição antiga da função (busca em minúsculas). A ÚLTIMA definição do baseline já recusa todo `%_requested` vindo de login desde a 0499. A ferramenta do agente emite pelo pool do worker (sem login), como deve. |
+| Opção de menu "Cancelar"/"Sair"/"Parar" tocada na enquete | **Confirmado (médio), corrigido.** O voto chega com o texto da opção, e a detecção de opt-out bloqueava o contato (`stop_keyword`) por uma escolha que a empresa ofereceu. Agora o voto vai à pós-entrada com `escolhaDeMenu: true`, que pula SÓ a detecção de saída; a mesma palavra DIGITADA continua bloqueando. `tests/unit/pos-entrada-efeitos-do-canal.test.ts` (sabotagem conferida). |
+| Toque numa enquete antiga, com o fluxo encerrado | **Confirmado (baixo), corrigido.** O voto virava mensagem solta para o agente de IA. Agora só vale com `chatbot_sessions` em `waiting_input` naquela conversa, e a enquete precisa ser do MESMO número que recebeu o voto. `lib/waha/ingest-enquete.test.ts`. |
+| Texto do dono no prompt do agente | Só gerente edita o chatbot (o mesmo nível de quem edita o agente); nome até 120 letras, "quando abrir" até 300. Endurecido: quebras de linha viram espaço, para cada menu ser uma linha só. |
+| Id do menu (uuid) no prompt vazar para o cliente | Coberto pelo portão de vazamento (`vazamento-interno.ts` barra uuid na saída). |
+| Isolamento entre empresas | Lista, abertura e voto filtram `organization_id` (e o voto também `channel_session_id`). |
+| **Não medido** | O voto num número real; se trocar de voto gera id novo no NOWEB (se não gerar, a troca é ignorada como repetição). |

@@ -1563,6 +1563,7 @@ async function handlePollVote(admin: Admin, session: Session, p: WahaPayload, re
     .from("messages")
     .select("id, conversation_id, contact_id, metadata")
     .eq("organization_id", session.organization_id)
+    .eq("channel_session_id", session.id)
     .eq("direction", "outbound")
     .in("external_id", candidatos)
     .limit(1)
@@ -1573,6 +1574,27 @@ async function handlePollVote(admin: Admin, session: Session, p: WahaPayload, re
     logger.info("waha.ingest: voto em enquete que não é do menu — ignorado", {
       organization_id: session.organization_id,
       enquete_conhecida: Boolean(enquete),
+    });
+    return;
+  }
+
+  // O voto só vale enquanto o chatbot ESPERA uma resposta nesta conversa. Um
+  // toque numa enquete antiga, com o fluxo já encerrado, cairia no agente de
+  // IA como mensagem solta — e a opção "Cancelar" viraria, para ele, pedido de
+  // parar (auditoria de 20/12, run-8).
+  const { data: esperando, error: erroDaSessao } = await admin
+    .from("chatbot_sessions")
+    .select("id")
+    .eq("organization_id", session.organization_id)
+    .eq("conversation_id", enquete.conversation_id)
+    .eq("status", "waiting_input")
+    .limit(1)
+    .maybeSingle();
+  if (erroDaSessao) lancarFalhaDeIngestao("chatbot_sessions.select poll", erroDaSessao);
+  if (!esperando) {
+    logger.info("waha.ingest: voto numa enquete que o chatbot não espera mais — ignorado", {
+      organization_id: session.organization_id,
+      conversation_id: enquete.conversation_id,
     });
     return;
   }
@@ -1632,6 +1654,7 @@ async function handlePollVote(admin: Admin, session: Session, p: WahaPayload, re
     nomeDoContato: null,
     requestId,
     origem: "waha_webhook",
+    escolhaDeMenu: true,
   });
 }
 
