@@ -90,7 +90,7 @@ export type Efeito =
        * envio como `metadata.escolhas`; o canal que sabe desenhar botão ou
        * lista desenha, o que não sabe manda o texto (lib/channels/escolhas.ts).
        */
-      escolhas?: { pergunta: string; opcoes: string[] };
+      escolhas?: { pergunta: string; opcoes: string[]; enquete?: boolean };
     }
   | { tipo: "midia"; storage_path: string; midia: TipoDeMidia; mime: string; legenda: string }
   | { tipo: "negocio"; pipeline_id: string; stage_id: string; titulo: string }
@@ -627,6 +627,7 @@ function andar(
       }
       case "inicio_automacao":
       case "inicio_manual":
+      case "inicio_agente":
         break;
       case "distribuir_fluxo": {
         const c = lerConfig("distribuir_fluxo", no.data);
@@ -774,7 +775,11 @@ function andar(
           efeitos.push({
             tipo: "enviar",
             texto: textoDasOpcoes(preencher(c.pergunta, sessao.dados), c.opcoes),
-            escolhas: { pergunta: preencher(c.pergunta, sessao.dados).trim(), opcoes: c.opcoes },
+            escolhas: {
+              pergunta: preencher(c.pergunta, sessao.dados).trim(),
+              opcoes: c.opcoes,
+              ...(c.enquete ? { enquete: true } : {}),
+            },
           });
           sessao.tentativas = 0;
           return esperarResposta(no.id, c.prazo_minutos);
@@ -792,7 +797,7 @@ function andar(
           efeitos.push({
             tipo: "enviar",
             texto: `${c.mensagem_invalida}\n\n${textoDasOpcoes("", c.opcoes)}`,
-            escolhas: { pergunta: c.mensagem_invalida, opcoes: c.opcoes },
+            escolhas: { pergunta: c.mensagem_invalida, opcoes: c.opcoes, ...(c.enquete ? { enquete: true } : {}) },
           });
           return esperarResposta(no.id, c.prazo_minutos);
         }
@@ -1083,7 +1088,11 @@ function andar(
           efeitos.push({
             tipo: "enviar",
             texto: `${c.mensagem_invalida}\n\n${textoDasOpcoes("", ofertas.map((o) => o.quando))}`,
-            escolhas: { pergunta: c.mensagem_invalida, opcoes: ofertas.map((o) => o.quando) },
+            escolhas: {
+              pergunta: c.mensagem_invalida,
+              opcoes: ofertas.map((o) => o.quando),
+              ...(c.enquete ? { enquete: true } : {}),
+            },
           });
           return esperarResposta(no.id, c.prazo_minutos);
         }
@@ -1335,6 +1344,11 @@ export function inicioManual(grafo: Grafo): string | null {
   return grafo.nodes.find((n) => n.type === "inicio_manual")?.id ?? null;
 }
 
+/** O passo "Iniciar pelo agente de IA" do desenho, se houver. */
+export function inicioPeloAgente(grafo: Grafo): string | null {
+  return grafo.nodes.find((n) => n.type === "inicio_agente")?.id ?? null;
+}
+
 /** O passo "Iniciar por automação" do desenho, se houver. */
 export function inicioPorAutomacao(grafo: Grafo): string | null {
   return grafo.nodes.find((n) => n.type === "inicio_automacao")?.id ?? null;
@@ -1499,6 +1513,7 @@ export function continuarComHorarios(
         escolhas: {
           pergunta: preencher(c.pergunta, dados).trim(),
           opcoes: ofertas.map((o) => o.quando),
+          ...(c.enquete ? { enquete: true } : {}),
         },
       },
     ],
@@ -1642,6 +1657,7 @@ export function inicioParaAcionar(grafo: Grafo): string | null {
   return (
     grafo.nodes.find((n) => n.type === "inicio_automacao")?.id ??
     grafo.nodes.find((n) => n.type === "inicio_manual")?.id ??
+    grafo.nodes.find((n) => n.type === "inicio_agente")?.id ??
     grafo.nodes.find((n) => n.type === "inicio_canal")?.id ??
     null
   );

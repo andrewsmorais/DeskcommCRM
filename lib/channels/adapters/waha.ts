@@ -8,6 +8,8 @@
 import { wahaContactPayload } from "@/lib/waha/contact-card";
 import { fetchWahaMedia } from "@/lib/messaging/media/waha-source";
 import { getWahaClient } from "@/lib/waha/client";
+import { logger } from "@/lib/logger";
+import { planoDaEnquete } from "../enquete";
 import { wahaSendPlanFor } from "@/lib/waha/media-send";
 import {
   resolveCanonicalCusChatId,
@@ -339,6 +341,24 @@ export const wahaAdapter: ChannelAdapter = {
         to,
         wahaSendPlanFor(envelope.kind, envelope.media),
       );
+    } else if (envelope.kind === "text" && planoDaEnquete(envelope.escolhas) !== null) {
+      // MENU DO CHATBOT COMO ENQUETE (`lib/channels/enquete.ts`): o contato só
+      // toca. Se a enquete falhar, sai o texto numerado de sempre (o `body` já
+      // traz as opções) — o menu chega de um jeito ou de outro, nunca some.
+      const plano = planoDaEnquete(envelope.escolhas)!;
+      await envelope.beforeSend?.();
+      try {
+        res = await client.sendPoll(envelope.sessionRef, to, { name: plano.pergunta, options: plano.opcoes });
+      } catch (err) {
+        // Só a RECUSA do WAHA (resposta com status) garante que a enquete não
+        // saiu. Tempo esgotado ou conexão caída pode ter entregado a enquete, e
+        // o texto por cima mandaria o menu duas vezes: aí o erro sobe, e o
+        // envio segue o caminho de falha de sempre.
+        const mensagem = err instanceof Error ? err.message : "";
+        if (!/^waha_poll_\d{3}$/.test(mensagem)) throw err;
+        logger.warn("[waha] o WAHA recusou a enquete; mandando as opções numeradas", { erro: mensagem });
+        res = await client.sendMessage(envelope.sessionRef, to, envelope.body ?? "", null);
+      }
     } else {
       await envelope.beforeSend?.();
       res = await client.sendMessage(

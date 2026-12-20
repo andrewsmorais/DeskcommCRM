@@ -60,6 +60,7 @@ import {
   iniciarFluxo,
   inicioParaAcionar,
   inicioManual,
+  inicioPeloAgente,
   inicioPorAutomacao,
   inicioQueAtende,
   pontoDePartida,
@@ -1613,6 +1614,13 @@ export type PedidoDeInicio = {
   paralelo?: boolean;
   /** Quantos paralelos encadeados já houve (trava de laço). */
   paralelos?: number;
+  /**
+   * Aberto pelo AGENTE DE IA no meio da conversa ("Iniciar pelo agente de IA",
+   * `lib/chatbot/aberto-pelo-agente.ts`).
+   */
+  pelo_agente?: boolean;
+  /** O agente que abriu (null = o agente genérico). Só vai na referência e no log. */
+  agente_id?: string | null;
 };
 
 export type DesfechoDoInicio = "iniciou" | "descartado" | { adiarAte: string };
@@ -1641,7 +1649,9 @@ export async function iniciarChatbotPorAutomacao(
   const fluxo = fluxos[0];
   const g = grafoSchema.safeParse(fluxo?.grafo);
   const inicio = g.success
-    ? pedido.manual
+    ? pedido.pelo_agente
+      ? inicioPeloAgente(g.data)
+      : pedido.manual
       ? inicioManual(g.data)
       : pedido.paralelo
         ? inicioParaAcionar(g.data)
@@ -1719,7 +1729,9 @@ export async function iniciarChatbotPorAutomacao(
     inboundMessageId: null,
     boundary: pedido.boundary,
     proativo: true,
-    referencia: pedido.manual
+    referencia: pedido.pelo_agente
+      ? `agente:${pedido.agente_id ?? "?"}`
+      : pedido.manual
       ? `manual:${pedido.iniciado_por ?? "?"}`
       : pedido.paralelo
         ? `paralelo:${pedido.flow_id}`
@@ -1742,7 +1754,9 @@ export async function iniciarChatbotPorAutomacao(
   // já tenha rodado nesta conversa (a avaliação de cada rodada fica separada).
   await conduzir(pool, admin, e, fluxo.id, g.data, null, resultado, ctx, log);
   log.info(
-    pedido.manual
+    pedido.pelo_agente
+      ? "chatbot: fluxo aberto pelo agente de IA"
+      : pedido.manual
       ? "chatbot: fluxo iniciado por atendente"
       : "chatbot: fluxo iniciado por automação",
     {

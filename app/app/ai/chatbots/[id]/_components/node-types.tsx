@@ -46,6 +46,8 @@ function resumo(tipo: string, dados: unknown, t: (s: string) => string): string 
       return t("Quando uma automação mandar");
     case "inicio_manual":
       return t("Quando um atendente acionar na conversa");
+    case "inicio_agente":
+      return lerConfig("inicio_agente", dados).quando_usar || t("Quando o agente de IA abrir");
     case "distribuir_fluxo":
       return "";
     case "contato_ativo":

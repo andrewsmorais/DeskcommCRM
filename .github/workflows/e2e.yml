@@ -1128,6 +1128,7 @@ jobs:
         planos-pela-tela.spec.ts
         telas-novas-pela-tela.spec.ts
         confirmar-email-pela-tela.spec.ts
+        chatbot-menu-pelo-agente.spec.ts
 
       # ─── FORA_DO_CI — as que ficaram fora, e o motivo de cada uma ───
       #

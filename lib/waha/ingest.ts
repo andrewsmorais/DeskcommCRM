@@ -39,6 +39,8 @@ import { ackToStatus } from "@/lib/types/messaging";
 import type { WahaEnvelope, WahaPayload } from "@/lib/waha/envelope";
 import { bareWaMessageId, chatIdFromWaMessageId, wahaEchoExternalIds } from "@/lib/waha/message-id";
 import { logger } from "@/lib/logger";
+import { escolhasDoEnvio } from "@/lib/channels/escolhas";
+import { z } from "zod";
 import {
   ehNumeroInternoDeAviso,
   registrarMensagemIgnorada,
@@ -1521,6 +1523,119 @@ async function handleReaction(admin: Admin, session: Session, p: WahaPayload): P
 }
 
 /**
+ * O VOTO NUMA ENQUETE do menu do chatbot (`poll.vote`, `lib/channels/enquete.ts`).
+ *
+ * O voto vira uma mensagem do contato com o TEXTO da opção tocada: o chatbot já
+ * reconhece opção pelo texto, e a equipe vê na conversa o que o cliente
+ * escolheu. A partir do INSERT, tudo é o caminho de uma mensagem comum (o banco
+ * emite `message.received`, e o drain entrega ao chatbot antes da IA).
+ *
+ * ─── A conversa vem da ENQUETE, não do remetente ────────────────────────────
+ *
+ * Quem votou pode chegar como `@lid` sem o telefone ao lado, e resolver o
+ * contato por aí arriscaria criar um contato repetido. A enquete foi enviada
+ * POR NÓS: a linha dela em `messages` já sabe a conversa e o contato. Voto em
+ * enquete que não está lá (mandada pelo celular, de outra conversa) é ignorado
+ * — e o texto só vale se for uma das opções que aquela enquete ofereceu.
+ */
+const votoDeEnqueteSchema = z.looseObject({
+  vote: z.looseObject({
+    id: z.string().min(1),
+    fromMe: z.boolean().nullish(),
+    selectedOptions: z.array(z.string()).nullish(),
+    timestamp: z.number().nullish(),
+  }),
+  poll: z.looseObject({ id: z.string().min(1) }),
+});
+
+async function handlePollVote(admin: Admin, session: Session, p: WahaPayload, requestId: string): Promise<void> {
+  const lido = votoDeEnqueteSchema.safeParse(p);
+  if (!lido.success) return;
+  const { vote, poll } = lido.data;
+  // Nosso próprio voto (o dono tocou no celular) não é resposta do cliente.
+  if (vote.fromMe === true) return;
+  // Enquete de uma resposta só: o primeiro é o voto. Vazio = o contato DESMARCOU.
+  const escolha = (vote.selectedOptions ?? [])[0]?.trim() ?? "";
+  if (!escolha) return;
+
+  const candidatos = [...new Set([poll.id, bareWaMessageId(poll.id)])];
+  const { data: enquete, error: erroDaEnquete } = await admin
+    .from("messages")
+    .select("id, conversation_id, contact_id, metadata")
+    .eq("organization_id", session.organization_id)
+    .eq("direction", "outbound")
+    .in("external_id", candidatos)
+    .limit(1)
+    .maybeSingle();
+  if (erroDaEnquete) lancarFalhaDeIngestao("messages.select poll", erroDaEnquete);
+  const opcoes = escolhasDoEnvio(enquete?.metadata)?.opcoes ?? [];
+  if (!enquete?.conversation_id || !enquete.contact_id || !opcoes.some((o) => o.trim() === escolha)) {
+    logger.info("waha.ingest: voto em enquete que não é do menu — ignorado", {
+      organization_id: session.organization_id,
+      enquete_conhecida: Boolean(enquete),
+    });
+    return;
+  }
+
+  const now = new Date().toISOString();
+  const quando = dataDoTimestamp(vote.timestamp ?? null, now);
+  const { data: inserida, error: insertErr } = await admin
+    .from("messages")
+    .insert({
+      organization_id: session.organization_id,
+      conversation_id: enquete.conversation_id,
+      channel_session_id: session.id,
+      contact_id: enquete.contact_id,
+      // O id do VOTO, que é uma mensagem própria do WhatsApp: trocar de voto
+      // gera outro id (outra resposta), e a reentrega do mesmo voto deduplica.
+      external_id: vote.id,
+      type: "text",
+      direction: "inbound",
+      status: "delivered",
+      body: escolha,
+      sent_via: "external_device",
+      sent_at: quando,
+      delivered_at: now,
+      metadata: { raw_type: "poll_vote", voto_da_enquete: { mensagem_id: enquete.id } },
+    })
+    .select("id")
+    .maybeSingle();
+  if (insertErr?.code === "23505") {
+    // A reentrega do MESMO voto: não duplica a resposta nem acorda o chatbot de
+    // novo. Sai com registro, como os outros caminhos de dedup deste arquivo —
+    // silêncio aqui teria a mesma cara de um voto perdido.
+    logger.info("waha.ingest: voto da enquete ja ingerido, dedup por external_id", {
+      organization_id: session.organization_id,
+      conversation_id: enquete.conversation_id,
+      external_id: vote.id,
+      direcao: "inbound",
+    });
+    return;
+  }
+  if (insertErr) lancarFalhaDeIngestao("messages.insert poll vote", insertErr);
+
+  await markConversation(admin, session.organization_id, enquete.conversation_id, "inbound", escolha, quando);
+  await audit({
+    action: "message.received",
+    organizationId: session.organization_id,
+    resourceType: "message",
+    requestId,
+    metadata: { conversation_id: enquete.conversation_id, type: "poll_vote", external_id: vote.id },
+  });
+  await aplicarEfeitosPosEntrada(admin, {
+    organizationId: session.organization_id,
+    contactId: enquete.contact_id,
+    conversationId: enquete.conversation_id,
+    messageId: inserida?.id ?? null,
+    channelSessionId: session.id,
+    texto: escolha,
+    nomeDoContato: null,
+    requestId,
+    origem: "waha_webhook",
+  });
+}
+
+/**
  * Roteador único de eventos WAHA. Os dois route handlers convergem aqui após
  * resolver a sessão e validar HMAC.
  */
@@ -1547,6 +1662,8 @@ export async function dispatchWahaEvent(
     await handleMessageRevoked(admin, session, payload);
   } else if (eventType === "message.reaction") {
     await handleReaction(admin, session, payload);
+  } else if (eventType === "poll.vote") {
+    await handlePollVote(admin, session, payload, requestId);
   } else if (eventType === "session.status" || eventType === "state.change") {
     await handleSessionStatus(admin, session, payload);
   }

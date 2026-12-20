@@ -25,7 +25,7 @@ const LARGURA_PADRAO = 260;
 const ALTURA_PADRAO = 140;
 const ESPACO_X = 70;
 const ESPACO_Y = 90;
-const INICIOS = new Set(["inicio_canal", "inicio_automacao", "inicio_manual"]);
+const INICIOS = new Set(["inicio_canal", "inicio_automacao", "inicio_manual", "inicio_agente"]);
 
 export function organizarBlocos(
   nodes: NoParaOrganizar[],
