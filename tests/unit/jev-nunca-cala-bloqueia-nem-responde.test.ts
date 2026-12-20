@@ -430,7 +430,13 @@ describe("o Jev nunca cala, bloqueia nem responde o cliente", () => {
     for (const nome of Object.keys(RPCS_FORA_DA_CONVERSA)) {
       const inicio = baseline.lastIndexOf(`create or replace function public.${nome}(`);
       expect(inicio, `${nome} existe no baseline`).toBeGreaterThan(-1);
-      const corpo = baseline.slice(inicio, baseline.indexOf("$$;", baseline.indexOf("$$", inicio) + 2) + 3);
+      // O corpo vai até o fecho do MESMO marcador de aspas ($$, $f$, $fn$…).
+      const abertura = /\bas\s+(\$[A-Za-z_]*\$)/.exec(baseline.slice(inicio));
+      expect(abertura, `${nome}: corpo com aspas de dólar`).not.toBeNull();
+      const marca = abertura![1]!;
+      const comeco = inicio + abertura!.index + abertura![0].length;
+      const corpo = baseline.slice(comeco, baseline.indexOf(marca, comeco));
+      expect(corpo, `${nome}: corpo lido`).toMatch(/organizations/);
       for (const tabela of TABELAS_DA_CONVERSA) {
         expect(new RegExp(`\\b${tabela}\\b`).test(corpo), `${nome} cita ${tabela}`).toBe(false);
       }
