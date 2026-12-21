@@ -873,3 +873,33 @@ Branch `fix/auditoria-run8`.
 | Id do menu (uuid) no prompt vazar para o cliente | Coberto pelo portão de vazamento (`vazamento-interno.ts` barra uuid na saída). |
 | Isolamento entre empresas | Lista, abertura e voto filtram `organization_id` (e o voto também `channel_session_id`). |
 | **Não medido** | O voto num número real; se trocar de voto gera id novo no NOWEB (se não gerar, a troca é ignorada como repetição). |
+
+## 21/12 — Auditoria run-9: o resto da página de vendas (Opus 5.5 alto)
+
+Escopo: o que nenhuma rodada tinha olhado na página de vendas (repositório `andrewsmorais/Qwen`, ramo
+`chataionline/escala-no-checkout`): consulta de pagamento, rotas estáticas (`/ai/*.json`, `llms*.txt`),
+busca, páginas legais, `proxy.ts`, cabeçalhos de segurança e dependências. Correção entrou pelo PR #3 da
+página (`4306be0`).
+
+| O quê | Resultado |
+|---|---|
+| Next 16.3.6 na página, com falhas públicas conhecidas (uma crítica, que roda código no servidor) | **Confirmado (alto), corrigido.** Subiu para 16.4.6 (a mesma do CRM); `npm audit --omit=dev` foi de 3 avisos para 0. |
+| Consulta do Pix sem limite: a tela perguntava ao Asaas a cada 5 s e a rota repassava cada pergunta. A cota do Asaas é 25.000 pedidos por 12 h para a conta INTEIRA (página + CRM) | **Confirmado (médio), corrigido.** Pagamento já gravado responde do nosso banco, sem chamar o Asaas; fora disso, 12 consultas por pessoa e 100 pela página a cada 10 min (depois, 429 com `Retry-After`); a tela pergunta de 10 em 10 s e desiste após 30 min. Provado nos dois sentidos (sem a resposta do banco, 2 testes caem; sem os limites, 2 testes caem). |
+| Busca, JSON-LD, rotas estáticas, `proxy.ts`, aviso do Asaas (token em tempo constante, escrita condicional), `org_id` na URL | Sem defeito. |
+| **Não medido** | O `next build` com as fontes reais do Google (o ambiente da auditoria não alcança o Google; foi provado com fontes simuladas, e a VPS busca as de verdade). O captcha segue desligado até `TURNSTILE_SECRET_KEY` entrar no `.env` da página. |
+
+## 21/12 — Um chatbot só com os dois inícios (Sonnet 5.5 médio)
+
+Pergunta do dono: o mesmo desenho pode ter "Iniciar por um canal" E "Iniciar pelo agente de IA"? Se pode,
+o plano com 1 chatbot ativo (Essencial) atende quem chega e o menu que o agente abre sem precisar de dois.
+
+**Pode, e está provado.** O `quem` (menu) recebe as duas ligações; a boas-vindas só fica no caminho do canal.
+
+- Cliente que chega: boas-vindas e depois o menu (enquete). Agente que abre: só o menu, sem repetir a boas-vindas.
+- O voto ("Vinícius", "Pedro") segue o mesmo caminho nos dois casos, e **não reinicia** o fluxo pelo início de
+  canal (não aparece boas-vindas no meio da conversa).
+- Início por palavra-chave convive com o início do agente; o agente continua enxergando UM menu.
+- Provas: `lib/chatbot/menu-pelo-agente.test.ts` (4 casos novos, motor puro) e
+  `tests/invariants/chatbot-dois-inicios.test.ts` (5 casos com o Postgres real, `atenderPeloChatbot` e
+  `abrirMenuPeloAgente` de verdade). Sabotagem: sem a ligação `agente → quem`, 4 casos caem no motor e 2 no banco.
+- **Não medido:** WhatsApp de verdade (a enquete aparecendo no celular, troca de voto). Os planos não mudam.

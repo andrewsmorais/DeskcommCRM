@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { continuarFluxo, inicioParaAcionar, inicioPeloAgente, iniciarFluxo, type ContextoDoTurno } from "./motor";
+import {
+  continuarFluxo,
+  inicioParaAcionar,
+  inicioPeloAgente,
+  inicioQueAtende,
+  iniciarFluxo,
+  respondeMensagens,
+  type ContextoDoTurno,
+} from "./motor";
 import { PASSOS, saidasDoPasso, type Grafo } from "./passos";
 import { problemasDoGrafo } from "./validar";
 import { AJUDA_DOS_PASSOS } from "./ajuda-dos-passos";
@@ -113,5 +121,81 @@ describe("'Mostrar como enquete' desligado não muda nada", () => {
       texto: "Com quem?\n\n1. Vinícius\n2. Pedro",
       escolhas: { pergunta: "Com quem?", opcoes: ["Vinícius", "Pedro"] },
     });
+  });
+});
+
+/**
+ * UM CHATBOT SÓ COM OS DOIS INÍCIOS (teste de 21/12/2026): o dono quer que o
+ * mesmo desenho sirva ao cliente que chega e ao agente que abre o menu no meio
+ * da conversa — assim o plano com 1 chatbot ativo (Essencial) não precisa de 2.
+ * A boas-vindas só roda na chegada; quando o agente abre, vai direto ao menu.
+ */
+describe("um chatbot só com 'Iniciar por um canal' e 'Iniciar pelo agente de IA'", () => {
+  const comOsDoisInicios: Grafo = {
+    nodes: [
+      no("canal", "inicio_canal", {}),
+      no("agente", "inicio_agente", { quando_usar: "quando o cliente quiser marcar um horário" }),
+      no("oi", "enviar_mensagem", { texto: "Oi! Bem-vindo à barbearia." }),
+      no("quem", "pedir_escolher", {
+        pergunta: "Com quem você quer cortar?",
+        opcoes: ["Vinícius", "Pedro"],
+        enquete: true,
+      }),
+      no("vini", "enviar_mensagem", { texto: "Ótimo, com o Vinícius!" }),
+      no("pedro", "enviar_mensagem", { texto: "Ótimo, com o Pedro!" }),
+    ],
+    edges: [
+      liga("canal", "oi"),
+      liga("oi", "quem"),
+      liga("agente", "quem"),
+      liga("quem", "vini", "opcao-0"),
+      liga("quem", "pedro", "opcao-1"),
+    ],
+  };
+  const entrada = { channelSessionId: null, mensagem: "oi" };
+
+  it("a validação aceita os dois inícios no mesmo desenho", () => {
+    expect(problemasDoGrafo(comOsDoisInicios)).toEqual([]);
+    expect(respondeMensagens(comOsDoisInicios)).toBe(true);
+    expect(inicioPeloAgente(comOsDoisInicios)).toBe("agente");
+  });
+
+  it("quando o cliente chega, vem a boas-vindas e depois o menu", () => {
+    const atende = inicioQueAtende(comOsDoisInicios, entrada);
+    expect(atende?.id).toBe("canal");
+    const r = iniciarFluxo(comOsDoisInicios, atende!.id, ctx("oi"));
+    expect(r.efeitos.map((e) => (e.tipo === "enviar" ? e.texto : e.tipo))).toEqual([
+      "Oi! Bem-vindo à barbearia.",
+      "Com quem você quer cortar?\n\n1. Vinícius\n2. Pedro",
+    ]);
+    expect(r.sessao.status).toBe("waiting_input");
+  });
+
+  it("quando o agente abre, vai direto ao menu, sem repetir a boas-vindas", () => {
+    const r = iniciarFluxo(comOsDoisInicios, inicioPeloAgente(comOsDoisInicios)!, ctx(null));
+    expect(r.efeitos.map((e) => (e.tipo === "enviar" ? e.texto : e.tipo))).toEqual([
+      "Com quem você quer cortar?\n\n1. Vinícius\n2. Pedro",
+    ]);
+  });
+
+  it("o voto em 'Vinícius' segue pelo mesmo caminho, tenha o menu vindo de um início ou do outro", () => {
+    for (const inicio of ["canal", "agente"]) {
+      const parado = iniciarFluxo(comOsDoisInicios, inicio, ctx(inicio === "canal" ? "oi" : null)).sessao;
+      const r = continuarFluxo(comOsDoisInicios, parado, ctx("Vinícius"));
+      expect(r.efeitos).toEqual([{ tipo: "enviar", texto: "Ótimo, com o Vinícius!" }]);
+    }
+  });
+
+  it("um início por palavra-chave convive com o início do agente", () => {
+    const comPalavra: Grafo = {
+      ...comOsDoisInicios,
+      nodes: comOsDoisInicios.nodes.map((n) =>
+        n.id === "canal" ? { ...n, data: { gatilho: "palavra_chave", palavras: ["agendar"] } } : n,
+      ),
+    };
+    expect(problemasDoGrafo(comPalavra)).toEqual([]);
+    expect(inicioQueAtende(comPalavra, { channelSessionId: null, mensagem: "quero agendar" })?.id).toBe("canal");
+    expect(inicioQueAtende(comPalavra, entrada)).toBeNull();
+    expect(inicioPeloAgente(comPalavra)).toBe("agente");
   });
 });
