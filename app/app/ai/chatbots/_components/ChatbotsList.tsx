@@ -31,6 +31,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { MODELOS_POR_NEGOCIO, montarIdeia } from "@/lib/chatbot/ideias";
+import { randomId } from "@/lib/random-id";
 import { useT } from "@/hooks/i18n/useT";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 
@@ -76,6 +78,18 @@ export function ChatbotsList({
   const [nome, setNome] = useState("");
   const [descricao, setDescricao] = useState("");
   const [criando, setCriando] = useState(false);
+  /** Modelo escolhido para começar já montado (null = em branco). */
+  const [modeloId, setModeloId] = useState<string | null>(null);
+
+  function escolherModelo(id: string | null) {
+    const anterior = MODELOS_POR_NEGOCIO.find((m) => m.id === modeloId);
+    const escolhido = MODELOS_POR_NEGOCIO.find((m) => m.id === id);
+    setModeloId(id);
+    // O nome acompanha o modelo enquanto a pessoa não escreveu o dela.
+    if (!nome.trim() || nome === (anterior ? t(anterior.nome) : "")) {
+      setNome(escolhido ? t(escolhido.nome) : "");
+    }
+  }
 
   async function criarFluxo() {
     if (!nome.trim()) return;
@@ -88,9 +102,26 @@ export function ChatbotsList({
       });
       const json = await res.json();
       if (res.ok && json.data) {
+        const modelo = MODELOS_POR_NEGOCIO.find((m) => m.id === modeloId);
+        if (modelo) {
+          // O fluxo nasce desligado: salvar grava o desenho direto, sem publicar nada.
+          const aplicou = await fetch(`/api/v1/chatbot-flows/${json.data.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ grafo: montarIdeia(modelo, randomId) }),
+          }).catch(() => null);
+          if (!aplicou?.ok) {
+            toast.error(
+              t(
+                'O chatbot foi criado, mas não deu para aplicar o modelo. No editor, use a lâmpada "Ver ideias de bot".',
+              ),
+            );
+          }
+        }
         setOpen(false);
         setNome("");
         setDescricao("");
+        setModeloId(null);
         router.push(`/app/ai/chatbots/${json.data.id}`);
       }
     } finally {
@@ -146,6 +177,38 @@ export function ChatbotsList({
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-2">
+              <div className="space-y-1.5">
+                <Label>{t("Começar de um modelo (opcional)")}</Label>
+                <div
+                  role="radiogroup"
+                  aria-label={t("Começar de um modelo (opcional)")}
+                  className="grid max-h-56 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2"
+                >
+                  {[{ id: null as string | null, nome: "Em branco" }, ...MODELOS_POR_NEGOCIO].map(
+                    (m) => (
+                      <button
+                        key={m.id ?? "branco"}
+                        type="button"
+                        role="radio"
+                        aria-checked={modeloId === m.id}
+                        onClick={() => escolherModelo(m.id)}
+                        className={`rounded-md border px-3 py-2 text-left text-sm transition-colors ${
+                          modeloId === m.id
+                            ? "border-primary bg-primary/5 font-medium"
+                            : "hover:border-primary/50"
+                        }`}
+                      >
+                        {t(m.nome)}
+                      </button>
+                    ),
+                  )}
+                </div>
+                {modeloId && (
+                  <p className="text-xs text-muted-foreground">
+                    {t(MODELOS_POR_NEGOCIO.find((m) => m.id === modeloId)?.descricao ?? "")}
+                  </p>
+                )}
+              </div>
               <div className="space-y-1.5">
                 <Label htmlFor="nome">Nome</Label>
                 <Input

@@ -6747,6 +6747,31 @@ export const DICIONARIO: Traducoes = {
   "O código de resposta do endereço chamado (200, 404…).": {
     es: "El código de respuesta de la dirección llamada (200, 404…).",
   },
+  "Cabeleireira: marcar horário": { es: "Peluquería: reservar turno" },
+  "Boas-vindas, escolha da profissional, do serviço (corte, escova, coloração) e do horário; a equipe confirma. O agente também pode abrir o menu. Troque os nomes das opções.": {
+    es: "Bienvenida, elección de la profesional, del servicio (corte, cepillado, coloración) y del horario; el equipo confirma. El agente también puede abrir el menú. Cambie los nombres de las opciones.",
+  },
+  "Dentista: marcar consulta": { es: "Dentista: reservar consulta" },
+  "Boas-vindas, o que o paciente precisa (avaliação, limpeza, aparelho, urgência), primeira consulta ou retorno, e o horário; a equipe confirma. Não dá orientação de saúde.": {
+    es: "Bienvenida, qué necesita el paciente (evaluación, limpieza, aparato, urgencia), primera consulta o seguimiento, y el horario; el equipo confirma. No da orientación de salud.",
+  },
+  "Pet shop: banho, tosa e veterinário": { es: "Pet shop: baño, peluquería y veterinario" },
+  "Boas-vindas, o que o pet precisa, o porte, o nome e a raça, e o horário; a equipe confirma. O agente também pode abrir o menu.": {
+    es: "Bienvenida, qué necesita la mascota, el tamaño, el nombre y la raza, y el horario; el equipo confirma. El agente también puede abrir el menú.",
+  },
+  "Estética e depilação: marcar horário": { es: "Estética y depilación: reservar turno" },
+  "Boas-vindas, escolha da profissional, do serviço (limpeza de pele, massagem, depilação) e do horário; a equipe confirma. Troque os nomes das opções.": {
+    es: "Bienvenida, elección de la profesional, del servicio (limpieza facial, masaje, depilación) y del horario; el equipo confirma. Cambie los nombres de las opciones.",
+  },
+  "Tatuagem e piercing: marcar horário": { es: "Tatuaje y piercing: reservar turno" },
+  "Boas-vindas, escolha do tatuador, do tipo de trabalho, a ideia da arte e o horário; a equipe confirma e combina o valor. Troque os nomes das opções.": {
+    es: "Bienvenida, elección del tatuador, del tipo de trabajo, la idea del arte y el horario; el equipo confirma y acuerda el valor. Cambie los nombres de las opciones.",
+  },
+  "Começar de um modelo (opcional)": { es: "Empezar desde un modelo (opcional)" },
+  "Em branco": { es: "En blanco" },
+  'O chatbot foi criado, mas não deu para aplicar o modelo. No editor, use a lâmpada "Ver ideias de bot".': {
+    es: 'El chatbot fue creado, pero no se pudo aplicar el modelo. En el editor, use la bombilla "Ver ideias de bot".',
+  },
   "Barbearia: marcar horário": { es: "Barbería: reservar turno" },
   "Boas-vindas, escolha do profissional, do serviço e do horário; a equipe confirma. O agente também pode abrir o menu. Troque os nomes das opções.": {
     es: "Bienvenida, elección del profesional, del servicio y del horario; el equipo confirma. El agente también puede abrir el menú. Cambie los nombres de las opciones.",

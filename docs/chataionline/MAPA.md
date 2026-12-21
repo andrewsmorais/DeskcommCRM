@@ -921,3 +921,17 @@ clínica, farmácia e imobiliária** (`MODELOS_POR_NEGOCIO` em `lib/chatbot/idei
   equipe; sabotagem conferida) e o `it.each` já existente de `organizar-e-ideias.test.ts`. Traduções em espanhol
   no dicionário. Fragmento `.changes/chatai-online-modelos-de-menu.md` (capacidade nova → próxima versão 2.7.0).
 - **Não medido:** a lâmpada vista pela tela (nenhum teste de tela conta as ideias) e o uso real no WhatsApp.
+
+## 21/12 (noite) — Mais cinco modelos e "Começar de um modelo" ao criar o chatbot (Sonnet 5.5 médio)
+
+- Entram **cabeleireira, dentista, pet shop, estética e tatuagem** (somam 10 modelos em `MODELOS_POR_NEGOCIO`).
+  Pet shop e tatuagem têm uma pergunta de texto a mais antes do horário (nome e raça do pet; ideia da arte,
+  tamanho e local do corpo) — parâmetro `extra` de `modeloDeHorario`.
+- O diálogo **Novo chatbot** (`ChatbotsList.tsx`) ganhou "Começar de um modelo (opcional)": escolher um modelo
+  preenche o nome (sem trocar um nome que a pessoa já escreveu) e, depois de criar, grava o desenho pelo
+  `PATCH /api/v1/chatbot-flows/{id}` com `{ grafo }`. O fluxo nasce **desligado**, então isso grava o desenho
+  direto e não publica nada; sem API nova. Se a gravação falhar, avisa e abre o chatbot mesmo assim.
+- Provas: `lib/chatbot/modelos-por-negocio.test.ts` (10 modelos; trava se um modelo novo ficar sem teste) e
+  `ChatbotsList.modelos.test.tsx` (5 casos de componente com a rede simulada). Sabotagem: sem o `extra` caem 2
+  casos; trocando o `PATCH` cai o caso da tela.
+- **Não medido:** o diálogo visto no navegador (sem Docker/Supabase local aqui); uso real no WhatsApp.
