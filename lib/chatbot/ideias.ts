@@ -43,6 +43,8 @@ function modeloDeHorario(m: {
   quem: string[];
   servicoPergunta: string;
   servicos: string[];
+  /** Pergunta de texto livre entre o serviço e o horário (nome do pet, ideia da arte). */
+  extra?: { pergunta: string; variavel: string };
 }): Ideia {
   return {
     id: m.id,
@@ -66,6 +68,15 @@ function modeloDeHorario(m: {
         tipo: "pedir_escolher",
         dados: { pergunta: m.servicoPergunta, opcoes: m.servicos },
       },
+      ...(m.extra
+        ? [
+            {
+              chave: "extra",
+              tipo: "pedir_digitar" as const,
+              dados: { pergunta: m.extra.pergunta, variavel: m.extra.variavel },
+            },
+          ]
+        : []),
       {
         chave: "quando",
         tipo: "pedir_digitar",
@@ -83,14 +94,19 @@ function modeloDeHorario(m: {
       ["agente", "quem"],
       ...m.quem.map((_, i): [string, string, string] => ["quem", "servico", `opcao-${i}`]),
       ["quem", "equipe", "invalida"],
-      ...m.servicos.map((_, i): [string, string, string] => ["servico", "quando", `opcao-${i}`]),
+      ...m.servicos.map((_, i): [string, string, string] => [
+        "servico",
+        m.extra ? "extra" : "quando",
+        `opcao-${i}`,
+      ]),
       ["servico", "equipe", "invalida"],
+      ...(m.extra ? [["extra", "quando"] as [string, string]] : []),
       ["quando", "equipe"],
     ],
   };
 }
 
-const MODELOS_POR_NEGOCIO: Ideia[] = [
+export const MODELOS_POR_NEGOCIO: Ideia[] = [
   modeloDeHorario({
     id: "barbearia",
     nome: "Barbearia: marcar horário",
@@ -123,6 +139,67 @@ const MODELOS_POR_NEGOCIO: Ideia[] = [
     quem: ["Especialidade 1", "Especialidade 2", "Não sei qual"],
     servicoPergunta: "É a primeira consulta ou um retorno?",
     servicos: ["Primeira consulta", "Retorno"],
+  }),
+  modeloDeHorario({
+    id: "cabeleireira",
+    nome: "Cabeleireira: marcar horário",
+    descricao:
+      "Boas-vindas, escolha da profissional, do serviço (corte, escova, coloração) e do horário; a equipe confirma. O agente também pode abrir o menu. Troque os nomes das opções.",
+    boasVindas: "Oi! Que bom ter você por aqui ✂️ Vamos marcar o seu horário?",
+    quemPergunta: "Com quem você quer fazer?",
+    quem: ["Profissional 1", "Profissional 2", "Tanto faz"],
+    servicoPergunta: "Qual serviço você quer?",
+    servicos: ["Corte", "Escova", "Coloração", "Outro serviço"],
+  }),
+  modeloDeHorario({
+    id: "dentista",
+    nome: "Dentista: marcar consulta",
+    descricao:
+      "Boas-vindas, o que o paciente precisa (avaliação, limpeza, aparelho, urgência), primeira consulta ou retorno, e o horário; a equipe confirma. Não dá orientação de saúde.",
+    boasVindas: "Olá! Você está falando com o consultório. Vamos marcar a sua consulta?",
+    quemPergunta: "O que você precisa?",
+    quem: ["Avaliação", "Limpeza", "Aparelho", "Urgência (dor)"],
+    servicoPergunta: "É a primeira consulta ou um retorno?",
+    servicos: ["Primeira consulta", "Retorno"],
+  }),
+  modeloDeHorario({
+    id: "petshop",
+    nome: "Pet shop: banho, tosa e veterinário",
+    descricao:
+      "Boas-vindas, o que o pet precisa, o porte, o nome e a raça, e o horário; a equipe confirma. O agente também pode abrir o menu.",
+    boasVindas: "Oi! Bem-vindo ao pet shop 🐾 Vamos marcar o horário do seu pet?",
+    quemPergunta: "O que o seu pet precisa?",
+    quem: ["Banho", "Tosa", "Banho e tosa", "Veterinário"],
+    servicoPergunta: "Qual o porte do seu pet?",
+    servicos: ["Pequeno", "Médio", "Grande"],
+    extra: { pergunta: "Qual o nome e a raça do seu pet?", variavel: "pet" },
+  }),
+  modeloDeHorario({
+    id: "estetica",
+    nome: "Estética e depilação: marcar horário",
+    descricao:
+      "Boas-vindas, escolha da profissional, do serviço (limpeza de pele, massagem, depilação) e do horário; a equipe confirma. Troque os nomes das opções.",
+    boasVindas: "Oi! Que bom ter você por aqui ✨ Vamos marcar o seu horário?",
+    quemPergunta: "Com quem você quer fazer?",
+    quem: ["Profissional 1", "Profissional 2", "Tanto faz"],
+    servicoPergunta: "Qual serviço você quer?",
+    servicos: ["Limpeza de pele", "Massagem", "Depilação", "Outro serviço"],
+  }),
+  modeloDeHorario({
+    id: "tatuagem",
+    nome: "Tatuagem e piercing: marcar horário",
+    descricao:
+      "Boas-vindas, escolha do tatuador, do tipo de trabalho, a ideia da arte e o horário; a equipe confirma e combina o valor. Troque os nomes das opções.",
+    boasVindas: "Oi! Bem-vindo ao estúdio 🖤 Vamos marcar o seu horário?",
+    quemPergunta: "Com qual tatuador você quer fazer?",
+    quem: ["Tatuador 1", "Tatuador 2", "Tanto faz"],
+    servicoPergunta: "O que você quer fazer?",
+    servicos: ["Tatuagem nova", "Retoque", "Piercing", "Só um orçamento"],
+    extra: {
+      pergunta:
+        "Conta a ideia da arte: tamanho, onde no corpo e estilo. A equipe te pede fotos de referência depois.",
+      variavel: "ideia_da_arte",
+    },
   }),
   {
     id: "farmacia",

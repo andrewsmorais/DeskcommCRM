@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { IDEIAS_DE_BOT, montarIdeia, passosDaIdeia } from "./ideias";
+import { IDEIAS_DE_BOT, MODELOS_POR_NEGOCIO, montarIdeia, passosDaIdeia } from "./ideias";
 import {
   continuarFluxo,
   inicioPeloAgente,
@@ -18,7 +18,18 @@ import { problemasDoGrafo } from "./validar";
  * e usa só passos de todos os planos.
  */
 
-const IDS = ["barbearia", "manicure", "clinica", "farmacia", "imobiliaria"] as const;
+const IDS = [
+  "barbearia",
+  "manicure",
+  "clinica",
+  "cabeleireira",
+  "dentista",
+  "petshop",
+  "estetica",
+  "tatuagem",
+  "farmacia",
+  "imobiliaria",
+] as const;
 
 let n = 0;
 const montar = (id: string): Grafo =>
@@ -52,7 +63,11 @@ function conversar(g: Grafo, inicio: "canal" | "agente", respostas: string[]) {
 }
 
 describe("modelos por tipo de negócio", () => {
-  it("os cinco existem na lista de ideias", () => {
+  it("a lista de modelos e a dos testes são a mesma (modelo novo sem teste reprova aqui)", () => {
+    expect(MODELOS_POR_NEGOCIO.map((m) => m.id).sort()).toEqual([...IDS].sort());
+  });
+
+  it("os dez existem na lista de ideias", () => {
     const ids = IDEIAS_DE_BOT.map((i) => i.id);
     for (const id of IDS) expect(ids).toContain(id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -83,6 +98,9 @@ describe("modelos por tipo de negócio", () => {
     ["barbearia", ["Profissional 1", "Corte", "sábado às 10h"]],
     ["manicure", ["Profissional 2", "Mão e pé", "sexta à tarde"]],
     ["clinica", ["Especialidade 1", "Retorno", "terça de manhã"]],
+    ["cabeleireira", ["Profissional 1", "Coloração", "sexta às 15h"]],
+    ["dentista", ["Urgência (dor)", "Primeira consulta", "hoje à tarde"]],
+    ["estetica", ["Profissional 2", "Massagem", "sábado de manhã"]],
   ] as const)("%s: do menu até passar para a equipe, pelos dois inícios", (id, respostas) => {
     for (const inicio of ["canal", "agente"] as const) {
       const r = conversar(montar(id), inicio, [...respostas]);
@@ -91,6 +109,25 @@ describe("modelos por tipo de negócio", () => {
       expect(r.sessao.dados).toMatchObject({ dia_horario: respostas[2] });
     }
   });
+
+  it.each([
+    ["petshop", ["Banho e tosa", "Pequeno", "Thor, golden", "sábado às 9h"], "pet", "Thor, golden"],
+    [
+      "tatuagem",
+      ["Tatuador 1", "Tatuagem nova", "Leão no braço, médio", "domingo"],
+      "ideia_da_arte",
+      "Leão no braço, médio",
+    ],
+  ] as const)(
+    "%s: pergunta o dado extra antes do horário, pelos dois inícios",
+    (id, respostas, variavel, valor) => {
+      for (const inicio of ["canal", "agente"] as const) {
+        const r = conversar(montar(id), inicio, [...respostas]);
+        expect(r.sessao.dados).toMatchObject({ [variavel]: valor, dia_horario: respostas[3] });
+        expect(r.efeitos.some((e) => e.tipo === "transferir_equipe")).toBe(true);
+      }
+    },
+  );
 
   it("farmácia: entrega pede o pedido e o endereço; o farmacêutico vai direto à equipe", () => {
     for (const inicio of ["canal", "agente"] as const) {
