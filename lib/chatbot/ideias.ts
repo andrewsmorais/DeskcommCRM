@@ -24,6 +24,269 @@ export type Ideia = {
   ligacoes: LigacaoDaIdeia[];
 };
 
+/**
+ * MODELOS POR TIPO DE NEGÓCIO (passo 3 do menu que o agente abre, 21/12/2026).
+ *
+ * Cada modelo tem OS DOIS INÍCIOS no mesmo desenho: "Iniciar por um canal" (o
+ * cliente que chega recebe a boas-vindas e o menu) e "Iniciar pelo agente de IA"
+ * (o agente abre o menu no meio da conversa, sem repetir a boas-vindas). Usam só
+ * passos de todos os planos e terminam na equipe: nada aqui depende de a empresa
+ * ter uma agenda ou outro sistema ligado — quem fecha o horário/pedido é uma
+ * pessoa. Os nomes entre as opções ("Profissional 1") são para a empresa trocar.
+ */
+function modeloDeHorario(m: {
+  id: string;
+  nome: string;
+  descricao: string;
+  boasVindas: string;
+  quemPergunta: string;
+  quem: string[];
+  servicoPergunta: string;
+  servicos: string[];
+}): Ideia {
+  return {
+    id: m.id,
+    nome: m.nome,
+    descricao: m.descricao,
+    nos: [
+      { chave: "canal", tipo: "inicio_canal" },
+      {
+        chave: "agente",
+        tipo: "inicio_agente",
+        dados: { quando_usar: "quando o cliente quiser marcar um horário" },
+      },
+      { chave: "oi", tipo: "enviar_mensagem", dados: { texto: m.boasVindas } },
+      {
+        chave: "quem",
+        tipo: "pedir_escolher",
+        dados: { pergunta: m.quemPergunta, opcoes: m.quem, enquete: true },
+      },
+      {
+        chave: "servico",
+        tipo: "pedir_escolher",
+        dados: { pergunta: m.servicoPergunta, opcoes: m.servicos },
+      },
+      {
+        chave: "quando",
+        tipo: "pedir_digitar",
+        dados: { pergunta: "Qual dia e horário você prefere?", variavel: "dia_horario" },
+      },
+      {
+        chave: "equipe",
+        tipo: "transferir_equipe",
+        dados: { mensagem: "Anotado! Já vou confirmar o seu horário com a equipe." },
+      },
+    ],
+    ligacoes: [
+      ["canal", "oi"],
+      ["oi", "quem"],
+      ["agente", "quem"],
+      ...m.quem.map((_, i): [string, string, string] => ["quem", "servico", `opcao-${i}`]),
+      ["quem", "equipe", "invalida"],
+      ...m.servicos.map((_, i): [string, string, string] => ["servico", "quando", `opcao-${i}`]),
+      ["servico", "equipe", "invalida"],
+      ["quando", "equipe"],
+    ],
+  };
+}
+
+const MODELOS_POR_NEGOCIO: Ideia[] = [
+  modeloDeHorario({
+    id: "barbearia",
+    nome: "Barbearia: marcar horário",
+    descricao:
+      "Boas-vindas, escolha do profissional, do serviço e do horário; a equipe confirma. O agente também pode abrir o menu. Troque os nomes das opções.",
+    boasVindas: "Oi! Bem-vindo à barbearia. Vamos marcar o seu horário?",
+    quemPergunta: "Com quem você quer cortar?",
+    quem: ["Profissional 1", "Profissional 2", "Tanto faz"],
+    servicoPergunta: "Qual serviço você quer?",
+    servicos: ["Corte", "Barba", "Corte e barba"],
+  }),
+  modeloDeHorario({
+    id: "manicure",
+    nome: "Manicure e salão: marcar horário",
+    descricao:
+      "Boas-vindas, escolha da profissional, do serviço e do horário; a equipe confirma. O agente também pode abrir o menu. Troque os nomes das opções.",
+    boasVindas: "Oi! Que bom ter você por aqui 💅 Vamos marcar o seu horário?",
+    quemPergunta: "Com quem você quer fazer?",
+    quem: ["Profissional 1", "Profissional 2", "Tanto faz"],
+    servicoPergunta: "Qual serviço você quer?",
+    servicos: ["Mão", "Pé", "Mão e pé", "Outro serviço"],
+  }),
+  modeloDeHorario({
+    id: "clinica",
+    nome: "Clínica: marcar consulta",
+    descricao:
+      "Boas-vindas, escolha da especialidade, consulta nova ou retorno, e o horário; a equipe confirma. O agente também pode abrir o menu. Troque as especialidades.",
+    boasVindas: "Olá! Você está falando com a clínica. Vamos marcar a sua consulta?",
+    quemPergunta: "Com qual especialidade você quer marcar?",
+    quem: ["Especialidade 1", "Especialidade 2", "Não sei qual"],
+    servicoPergunta: "É a primeira consulta ou um retorno?",
+    servicos: ["Primeira consulta", "Retorno"],
+  }),
+  {
+    id: "farmacia",
+    nome: "Farmácia: pedido e entrega",
+    descricao:
+      "Menu com consultar um produto, pedir entrega ou falar com o farmacêutico. Tudo termina na equipe: o modelo não dá orientação de saúde.",
+    nos: [
+      { chave: "canal", tipo: "inicio_canal" },
+      {
+        chave: "agente",
+        tipo: "inicio_agente",
+        dados: {
+          quando_usar:
+            "quando o cliente quiser pedir um produto, uma entrega ou falar com o farmacêutico",
+        },
+      },
+      {
+        chave: "oi",
+        tipo: "enviar_mensagem",
+        dados: { texto: "Olá! Você está falando com a farmácia." },
+      },
+      {
+        chave: "menu",
+        tipo: "pedir_escolher",
+        dados: {
+          pergunta: "Como podemos ajudar?",
+          opcoes: ["Consultar um produto", "Pedir entrega", "Falar com o farmacêutico"],
+          enquete: true,
+        },
+      },
+      {
+        chave: "produto",
+        tipo: "pedir_digitar",
+        dados: {
+          pergunta: "Qual produto você procura? Pode mandar o nome e, se tiver, a marca.",
+          variavel: "produto",
+        },
+      },
+      {
+        chave: "produto_equipe",
+        tipo: "transferir_equipe",
+        dados: { mensagem: "Já vou conferir se temos e te respondo." },
+      },
+      {
+        chave: "pedido",
+        tipo: "pedir_digitar",
+        dados: {
+          pergunta: "O que você quer receber? Pode listar os produtos.",
+          variavel: "pedido",
+        },
+      },
+      {
+        chave: "endereco",
+        tipo: "pedir_digitar",
+        dados: {
+          pergunta: "Qual o endereço de entrega (rua, número e bairro)?",
+          variavel: "endereco",
+        },
+      },
+      {
+        chave: "pedido_equipe",
+        tipo: "transferir_equipe",
+        dados: { mensagem: "Anotado! A equipe já confirma o valor e o prazo da entrega com você." },
+      },
+      {
+        chave: "farmaceutico",
+        tipo: "transferir_equipe",
+        dados: { mensagem: "Certo! Já vou chamar o farmacêutico para falar com você." },
+      },
+    ],
+    ligacoes: [
+      ["canal", "oi"],
+      ["oi", "menu"],
+      ["agente", "menu"],
+      ["menu", "produto", "opcao-0"],
+      ["produto", "produto_equipe"],
+      ["menu", "pedido", "opcao-1"],
+      ["pedido", "endereco"],
+      ["endereco", "pedido_equipe"],
+      ["menu", "farmaceutico", "opcao-2"],
+      ["menu", "farmaceutico", "invalida"],
+    ],
+  },
+  {
+    id: "imobiliaria",
+    nome: "Imobiliária: comprar, alugar ou anunciar",
+    descricao:
+      "Menu com comprar, alugar, anunciar o imóvel ou falar com um corretor; pergunta região e valor e passa para a equipe.",
+    nos: [
+      { chave: "canal", tipo: "inicio_canal" },
+      {
+        chave: "agente",
+        tipo: "inicio_agente",
+        dados: { quando_usar: "quando o cliente quiser comprar, alugar ou anunciar um imóvel" },
+      },
+      {
+        chave: "oi",
+        tipo: "enviar_mensagem",
+        dados: { texto: "Olá! Seja bem-vindo à imobiliária." },
+      },
+      {
+        chave: "menu",
+        tipo: "pedir_escolher",
+        dados: {
+          pergunta: "O que você procura?",
+          opcoes: [
+            "Comprar um imóvel",
+            "Alugar um imóvel",
+            "Anunciar o meu imóvel",
+            "Falar com um corretor",
+          ],
+          enquete: true,
+        },
+      },
+      {
+        chave: "regiao",
+        tipo: "pedir_digitar",
+        dados: { pergunta: "Em qual bairro ou região você quer procurar?", variavel: "regiao" },
+      },
+      {
+        chave: "valor",
+        tipo: "pedir_digitar",
+        dados: {
+          pergunta: "Qual valor você pretende investir (ou pagar por mês)?",
+          variavel: "valor_desejado",
+        },
+      },
+      {
+        chave: "busca_equipe",
+        tipo: "transferir_equipe",
+        dados: { mensagem: "Perfeito! Um corretor já vai te mostrar as melhores opções." },
+      },
+      {
+        chave: "anuncio",
+        tipo: "pedir_digitar",
+        dados: { pergunta: "Me conta sobre o imóvel: tipo, bairro e quartos.", variavel: "imovel" },
+      },
+      {
+        chave: "anuncio_equipe",
+        tipo: "transferir_equipe",
+        dados: { mensagem: "Obrigado! Um corretor já vai falar com você sobre a avaliação." },
+      },
+      {
+        chave: "corretor",
+        tipo: "transferir_equipe",
+        dados: { mensagem: "Certo! Já vou chamar um corretor para falar com você." },
+      },
+    ],
+    ligacoes: [
+      ["canal", "oi"],
+      ["oi", "menu"],
+      ["agente", "menu"],
+      ["menu", "regiao", "opcao-0"],
+      ["menu", "regiao", "opcao-1"],
+      ["regiao", "valor"],
+      ["valor", "busca_equipe"],
+      ["menu", "anuncio", "opcao-2"],
+      ["anuncio", "anuncio_equipe"],
+      ["menu", "corretor", "opcao-3"],
+      ["menu", "corretor", "invalida"],
+    ],
+  },
+];
+
 export const IDEIAS_DE_BOT: readonly Ideia[] = [
   {
     id: "menu",
@@ -771,6 +1034,7 @@ export const IDEIAS_DE_BOT: readonly Ideia[] = [
       ["nota", "fim"],
     ],
   },
+  ...MODELOS_POR_NEGOCIO,
 ];
 
 /** Os tipos de passo que a ideia usa (para a tela marcar o que o plano não inclui). */

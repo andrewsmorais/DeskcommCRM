@@ -6747,6 +6747,26 @@ export const DICIONARIO: Traducoes = {
   "O código de resposta do endereço chamado (200, 404…).": {
     es: "El código de respuesta de la dirección llamada (200, 404…).",
   },
+  "Barbearia: marcar horário": { es: "Barbería: reservar turno" },
+  "Boas-vindas, escolha do profissional, do serviço e do horário; a equipe confirma. O agente também pode abrir o menu. Troque os nomes das opções.": {
+    es: "Bienvenida, elección del profesional, del servicio y del horario; el equipo confirma. El agente también puede abrir el menú. Cambie los nombres de las opciones.",
+  },
+  "Manicure e salão: marcar horário": { es: "Manicura y salón: reservar turno" },
+  "Boas-vindas, escolha da profissional, do serviço e do horário; a equipe confirma. O agente também pode abrir o menu. Troque os nomes das opções.": {
+    es: "Bienvenida, elección de la profesional, del servicio y del horario; el equipo confirma. El agente también puede abrir el menú. Cambie los nombres de las opciones.",
+  },
+  "Clínica: marcar consulta": { es: "Clínica: reservar consulta" },
+  "Boas-vindas, escolha da especialidade, consulta nova ou retorno, e o horário; a equipe confirma. O agente também pode abrir o menu. Troque as especialidades.": {
+    es: "Bienvenida, elección de la especialidad, consulta nueva o seguimiento, y el horario; el equipo confirma. El agente también puede abrir el menú. Cambie las especialidades.",
+  },
+  "Farmácia: pedido e entrega": { es: "Farmacia: pedido y entrega" },
+  "Menu com consultar um produto, pedir entrega ou falar com o farmacêutico. Tudo termina na equipe: o modelo não dá orientação de saúde.": {
+    es: "Menú para consultar un producto, pedir entrega o hablar con el farmacéutico. Todo termina en el equipo: el modelo no da orientación de salud.",
+  },
+  "Imobiliária: comprar, alugar ou anunciar": { es: "Inmobiliaria: comprar, alquilar o anunciar" },
+  "Menu com comprar, alugar, anunciar o imóvel ou falar com um corretor; pergunta região e valor e passa para a equipe.": {
+    es: "Menú para comprar, alquilar, anunciar el inmueble o hablar con un corredor; pregunta zona y valor y pasa al equipo.",
+  },
   "Menu de atendimento": { es: "Menú de atención" },
   "Boas-vindas com opções numeradas: cada opção leva a um caminho.": {
     es: "Bienvenida con opciones numeradas: cada opción lleva a un camino.",

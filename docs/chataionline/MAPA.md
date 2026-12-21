@@ -903,3 +903,21 @@ o plano com 1 chatbot ativo (Essencial) atende quem chega e o menu que o agente 
   `tests/invariants/chatbot-dois-inicios.test.ts` (5 casos com o Postgres real, `atenderPeloChatbot` e
   `abrirMenuPeloAgente` de verdade). Sabotagem: sem a ligação `agente → quem`, 4 casos caem no motor e 2 no banco.
 - **Não medido:** WhatsApp de verdade (a enquete aparecendo no celular, troca de voto). Os planos não mudam.
+
+## 21/12 — Passo 3: modelos prontos de menu por tipo de negócio (Sonnet 5.5 médio)
+
+Em "Ver ideias de bot" (lâmpada do editor) entram 5 modelos no fim da lista: **barbearia, manicure e salão,
+clínica, farmácia e imobiliária** (`MODELOS_POR_NEGOCIO` em `lib/chatbot/ideias.ts`).
+
+- Cada um tem os **dois inícios** no mesmo desenho (canal + agente de IA): quem chega vê boas-vindas e menu
+  (enquete); o agente abre só o menu. Só passos de todos os planos (nada do "Plano Impulso").
+- Barbearia, manicure e clínica: profissional/especialidade → serviço (ou primeira consulta/retorno) → dia e
+  horário digitado → passa para a equipe. Farmácia: consultar produto, pedir entrega (pedido + endereço) ou
+  falar com o farmacêutico; **sem orientação de saúde**. Imobiliária: comprar/alugar (região + valor), anunciar
+  (dados do imóvel) ou falar com corretor.
+- **Nenhum modelo liga a um sistema de agenda de fora:** quem fecha o horário/pedido é uma pessoa da equipe. Os
+  nomes das opções ("Profissional 1") são para a empresa trocar.
+- Provas: `lib/chatbot/modelos-por-negocio.test.ts` (percorre cada modelo no motor, pelos dois inícios, até a
+  equipe; sabotagem conferida) e o `it.each` já existente de `organizar-e-ideias.test.ts`. Traduções em espanhol
+  no dicionário. Fragmento `.changes/chatai-online-modelos-de-menu.md` (capacidade nova → próxima versão 2.7.0).
+- **Não medido:** a lâmpada vista pela tela (nenhum teste de tela conta as ideias) e o uso real no WhatsApp.
