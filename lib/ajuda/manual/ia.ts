@@ -297,6 +297,24 @@ export const MANUAL_IA: ManualDoGrupo = {
     ],
   },
 
+  "/app/ai/montar": {
+    oQueE:
+      "Atalho para começar rápido: você escolhe o seu ramo (barbearia, manicure, clínica, cabeleireira, dentista, pet shop, estética, tatuagem, farmácia ou imobiliária) e o sistema cria, de uma vez, o agente de IA com as instruções prontas e o chatbot com o menu pronto.",
+    comoUsar: [
+      "Abra “Montar meu atendimento”, no grupo “Agente de IA”, e clique no seu ramo.",
+      "Confira ou troque o “Nome do agente” e clique em “Montar agente e chatbot”.",
+      "Quando terminar, aparece “Pronto! Seu atendimento foi montado”. Use “Revisar o agente” e “Revisar o chatbot” para ler os textos, trocar os nomes de profissionais e serviços e ajustar o que for da sua empresa.",
+      "No agente, escolha o número de WhatsApp e publique. No chatbot, salve e ligue o botão “Desligado”. Só depois disso eles passam a responder.",
+    ],
+    cuidados: [
+      "Tudo nasce como rascunho: o agente sem número de WhatsApp e o chatbot desligado. Nada responde sozinho antes de você publicar e ligar.",
+      "Os ramos de saúde (clínica, dentista, estética e farmácia) já saem com a regra de não dar orientação de saúde e passar a conversa para a equipe. Mesmo assim, leia o texto antes de publicar.",
+      "O limite de agentes depende do plano. Se o limite já foi usado, a tela mostra o aviso e não cria o chatbot.",
+      "Se o agente for criado e o chatbot não, o agente fica e a tela avisa; crie o chatbot depois em Chatbots, escolhendo o mesmo modelo.",
+      "A tela é só para administradores.",
+    ],
+  },
+
   "/app/ai/chatbots": {
     oQueE:
       "Chatbot é um fluxo automático de passos que você desenha no editor visual: mensagens, menus, perguntas, horários, transferência para a equipe. Responde no WhatsApp sem IA e sem custo de IA, bom para triagem e perguntas frequentes.",
