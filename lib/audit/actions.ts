@@ -406,6 +406,7 @@ export const AUDIT_ACTIONS = [
   "webhook.source_created",
   "webhook.source_updated",
   "webhook.source_deleted",
+  "webhook.recuperacao_preparada",
   "webhook.lead_received",
   "webhook.inbound_invalid_signature",
   "webhook.inbound_secret_unavailable",

@@ -661,7 +661,7 @@ describe("POST /api/v1/ai/followup-flows/:id/publish — plano só pelo chatbot"
     const res = await publicarNaEtapa(grafoCom(action("text")), "Proposta enviada");
     expect(res.status).toBe(403);
     const body = (await res.json()) as { error: { message: string } };
-    expect(body.error.message).toMatch(/recuperação de venda/);
+    expect(body.error.message).toMatch(/etapas da venda da loja/);
   });
 });
 

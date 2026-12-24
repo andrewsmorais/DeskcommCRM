@@ -1027,12 +1027,13 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
       if (kind !== "stage_change" || typeof config?.params?.stage_id !== "string") return kind;
       const { data: etapa, error: etapaErr } = await admin
         .from("crm_stages")
-        .select("name")
+        .select("name, is_won")
         .eq("organization_id", enrollment.organization_id)
         .eq("id", config.params.stage_id)
         .maybeSingle();
       if (etapaErr) throw new Error(`stage_query_failed: ${etapaErr.message}`);
-      return gatilhoParaOPlano(kind, (etapa as { name?: string } | null)?.name ?? null);
+      const lida = etapa as { name?: string; is_won?: boolean } | null;
+      return gatilhoParaOPlano(kind, lida?.name ? { name: lida.name, is_won: lida.is_won === true } : null);
     },
     async loadFlowGraph(orgId, versionId) {
       const { data, error } = await admin

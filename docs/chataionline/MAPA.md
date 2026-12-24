@@ -996,3 +996,12 @@ nomes no menu). Conferido no código:
 - **Aceito, sem conserto:** a adaptação com IA funciona mesmo se a empresa já estiver no limite de agentes (a criação do
   agente recusa depois). Custo máximo: 5 chamadas curtas por dia por empresa.
 - Não medido: chamada real à IA, telas no navegador, enquete com nomes novos no WhatsApp.
+
+## 24/12/2026 — loja mais fácil (depois da v2.7.0, ainda sem versão)
+- Botão de WhatsApp para a loja do cliente: Conexões › Chat no site (`lib/channels/botao-whatsapp.ts`).
+- Passo a passo de Kiwify, Cakto e Hotmart na tela de Webhooks; guias "conectar-loja" e "botao-na-loja" no assistente de ajuda.
+- Conserto: "Pedido pago" agora recebe a compra aprovada; o pacote "loja" ganhou "Carrinho abandonado".
+- Falta: botão "Ativar recuperação de vendas", mensagem de pagamento confirmado, painel Pix/boleto, prova pela tela e teste com loja real. API oficial do WhatsApp fica para depois (decisão do dono).
+- Botão "Ativar recuperação de vendas" (`app/app/webhooks/_components/RecuperacaoDeVendas.tsx`, rota `app/api/v1/webhook-sources/[id]/recuperacao`, fluxos em `lib/vendas/recuperacao-pronta.ts`): cria etapas e 3 rascunhos; quem liga é a pessoa, pelo publish de sempre.
+- Pagamento confirmado em todos os planos (decisão do dono, 24/12): `ehEtapaDePago` em `lib/billing/followup-pelo-chatbot.ts`. Efeito colateral aceito: no Essencial, a etapa de ganho de qualquer funil passa a aceitar follow-up de texto pela etapa.
+- Venda paga sem etapa "Pago" vai para a etapa de ganho (`etapaDoEvento`).
