@@ -17,7 +17,7 @@ import { PACOTES_POR_NEGOCIO, modeloDoPacote } from "@/lib/atendimento/pacotes";
 import { montarIdeia } from "@/lib/chatbot/ideias";
 import { randomId } from "@/lib/random-id";
 
-type Resultado = { agenteId: string; chatbotId: string | null };
+type Resultado = { agenteId: string; chatbotId: string | null; motivo?: string };
 
 /**
  * "Montar meu atendimento" — sem IA: o cliente escolhe o ramo e criamos, de uma
@@ -150,7 +150,11 @@ export function MontarAtendimento() {
         }).catch(() => null);
         if (aplicou?.ok) chatbotId = jsonFluxo.data.id;
       }
-      setResultado({ agenteId, chatbotId });
+      // Motivo da recusa (ex.: dado inválido), para não mandar repetir às cegas.
+      // Erro 5xx traz texto técnico do banco: não vai para o cliente.
+      const motivo: string | undefined =
+        chatbotId || !resFluxo || resFluxo.status >= 500 ? undefined : jsonFluxo?.error?.message;
+      setResultado({ agenteId, chatbotId, motivo });
     } finally {
       setMontando(false);
     }
@@ -172,6 +176,7 @@ export function MontarAtendimento() {
             {t(
               "O agente foi criado, mas não deu para criar o chatbot. Em Chatbots, use Novo chatbot e escolha o mesmo modelo.",
             )}
+            {resultado.motivo && <span className="mt-1 block">{resultado.motivo}</span>}
           </p>
         )}
         <div className="flex flex-wrap gap-2">

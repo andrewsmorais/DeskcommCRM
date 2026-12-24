@@ -50,7 +50,12 @@ function simularRede(o: {
         );
       }
       if (metodo === "POST") {
-        if (o.fluxo === "falha") return new Response("{}", { status: 500 });
+        if (o.fluxo === "falha") {
+          return new Response(
+            JSON.stringify({ error: { message: "Seu plano permite 1 chatbot." } }),
+            { status: 402 },
+          );
+        }
         return new Response(JSON.stringify({ data: { id: "fl-1" } }), { status: 201 });
       }
       return new Response("{}", { status: o.patch === false ? 422 : 200 });
@@ -143,6 +148,7 @@ describe("Montar meu atendimento", () => {
       expect(screen.getByText("Pronto! Seu atendimento foi montado")).toBeTruthy(),
     );
     expect(screen.getByRole("alert").textContent).toContain("não deu para criar o chatbot");
+    expect(screen.getByRole("alert").textContent).toContain("Seu plano permite 1 chatbot.");
     expect(screen.getByRole("link", { name: "Revisar o agente" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Revisar o chatbot" })).toBeNull();
   });
