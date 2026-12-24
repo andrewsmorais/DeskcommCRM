@@ -140,6 +140,7 @@ export const ETAPAS_DO_EVENTO: Record<EventoDaVenda, string[]> = {
     "venda aprovada",
     "aprovado",
     "pagamento aprovado",
+    "pedido pago",
     "cliente",
   ],
   compra_recusada: ["compra recusada", "pagamento recusado", "recusado"],

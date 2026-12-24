@@ -51,7 +51,7 @@ export const MANUAL_CANAIS: ManualDoGrupo = {
       'Serve para duas coisas: receber contatos de fora (landing pages e formulários, que viram leads no funil) e criar automações que agem sozinhas quando algo acontece. As abas são "Receber dados", "Leads recebidos", "Automações" e "Atividade".',
     comoUsar: [
       'Na aba "Receber dados", clique em "Criar primeira fonte" (ou "Nova fonte"). Dê um "Nome", escolha o "Funil de entrada" e o "Estágio de entrada" e, se quiser, uma "URL de obrigado" para onde a pessoa vai depois de preencher o formulário. Clique em "Criar fonte".',
-      'Abra a fonte criada. Copie o "Endereço da fonte" ou o "Formulário pronto para colar no seu site" ("Copiar formulário") e cole no seu site. Cada envio vira um lead no funil. A seção "Como conectar no seu caso" explica WordPress/Elementor, Zapier/n8n, formulário próprio e as lojas Shopify, Yampi, WooCommerce, CartPanda e Wix: cada aviso da loja (carrinho abandonado, Pix ou boleto gerado, pago) vira contato + negócio na etapa com o nome do evento, com produto, valor e link do checkout. A "Chave de assinatura da loja" confere a assinatura da Shopify, da Yampi e do WooCommerce.',
+      'Abra a fonte criada. Copie o "Endereço da fonte" ou o "Formulário pronto para colar no seu site" ("Copiar formulário") e cole no seu site. Cada envio vira um lead no funil. A seção "Como conectar no seu caso" explica WordPress/Elementor, Zapier/n8n, formulário próprio e as lojas Shopify, Yampi, WooCommerce, CartPanda, Wix, Kiwify, Cakto e Hotmart: cada aviso da loja (carrinho abandonado, Pix ou boleto gerado, pago) vira contato + negócio na etapa com o nome do evento, com produto, valor e link do checkout. A "Chave de assinatura da loja" confere os avisos da Shopify, Yampi, WooCommerce, Kiwify, Cakto e Hotmart. O passo a passo de cada loja está no guia de conectar a loja.',
       'Para testar, use "Enviar lead de teste". Se funcionar, aparece "Funcionou! Um lead de teste entrou no seu funil." e há o atalho "Ver no Kanban".',
       'A aba "Leads recebidos" lista o que chegou, com filtros por fonte, resultado e período, e a busca por nome, telefone ou e-mail.',
       'Na aba "Automações", clique em "Nova automação". Escolha o "QUANDO" (por exemplo, contato novo, lead mudou de etapa, mensagem recebida, horário marcado, aniversário, dias sem mensagem), as condições opcionais em "SE" e, em "ENTÃO", uma ou mais ações (enviar mensagem de WhatsApp, mensagem escrita pela IA, adicionar tag, atribuir a um atendente, criar tarefa interna, avisar outro sistema, entre outras).',
@@ -60,7 +60,7 @@ export const MANUAL_CANAIS: ManualDoGrupo = {
     ],
     cuidados: [
       "Disponível para gerentes e administradores. Quem tem papel menor é levado de volta para Conversas.",
-      "Webhooks fazem parte do plano Impulso ou superior. Em plano abaixo disso, os envios para o endereço da fonte são recusados.",
+      "Aviso de loja virtual (recuperação de carrinho, Pix e boleto) vale em todos os planos. Formulários, Zapier e os demais envios pedem o plano Impulso ou superior.",
       'Fonte pausada deixa de aceitar novos envios. Reative com a chave "Fonte ativa".',
       "Mensagens de automação respeitam a janela de envio e o limite diário configurados para o número em Conexões. Fora da janela, a mensagem espera o próximo horário. Números desconectados aparecem desabilitados na escolha.",
       'A ação "Mensagem escrita pela IA" só deixa escolher agentes publicados. As ações de follow-up e de chatbot dependem de ter um fluxo publicado e ligado.',

@@ -8,6 +8,15 @@ import type { Guia } from "./tipos";
  * Números de limites e preços NÃO entram aqui: o prompt os recebe do catálogo
  * de planos (`lib/billing/catalogo.ts`) na hora de montar.
  */
+const PASSOS_POR_LOJA = `   - **Shopify:** Configurações › Notificações › Webhooks › Criar webhook, formato JSON, um para cada evento: checkout criado, checkout atualizado, pedido criado, pagamento do pedido e pedido cancelado.
+   - **Yampi:** Configurações › Webhooks › Novo webhook: pedido criado, pedido aprovado, pagamento recusado, carrinho abandonado e status do pedido atualizado.
+   - **WooCommerce:** WooCommerce › Configurações › Avançado › Webhooks: um para Pedido criado e outro para Pedido atualizado. Não avisa carrinho abandonado.
+   - **CartPanda:** Configurações › Notificações › Webhooks, com ?plataforma=cartpanda no fim do endereço. Não usa chave.
+   - **Wix:** Automações › Criar automação, ação "Enviar solicitação HTTP" (POST) com os campos que a tela de Webhooks lista em "Como conectar no seu caso".
+   - **Kiwify:** Apps › Webhooks › Criar webhook. Cole o endereço copiado, copie o Token que ela mostra para o campo “Chave de assinatura da loja” e marque: boleto gerado, Pix gerado, carrinho abandonado, compra recusada e compra aprovada.
+   - **Cakto:** em Webhooks, crie um novo com o endereço copiado, copie a chave secreta que ela mostra para o campo “Chave de assinatura da loja” e marque os eventos de Pix e boleto gerados, carrinho abandonado, compra recusada e compra aprovada.
+   - **Hotmart:** Ferramentas › Webhook › Cadastrar webhook, com o endereço copiado. Marque compra aprovada, aguardando pagamento e abandono de carrinho. O Hottok, na aba Autenticação, vai no campo “Chave de assinatura da loja”.`;
+
 export const GUIAS: Guia[] = [
   {
     id: "primeiros-passos",
@@ -148,6 +157,30 @@ Mensagens curtas, uma pergunta por vez, sem termos técnicos. [Emoji: não / com
 - Um agente, um número: não precisa de roteador. Para retomar quem esfriou, use follow-up (pelo agente de IA, a partir do Impulso; pelo chatbot, em todos os planos).
 - Dois agentes no mesmo número: use roteador.
 - Mensagens repetidas e sem IA: use chatbot (veja o guia agente ou chatbot).`,
+  },
+  {
+    id: "conectar-loja",
+    titulo: "Conectar a loja e recuperar vendas pelo WhatsApp",
+    conteudo: `Funciona em todos os planos. Passo a passo:
+1. **Etapas no funil.** O funil precisa das etapas **Carrinho abandonado**, **Aguardando pagamento** e **Pago** (ou **Pedido pago**). Se faltar alguma, crie no funil. É pelo nome que o aviso da loja move o cliente.
+2. **Endereço.** Menu **Webhooks** > aba "Receber dados" > "Nova fonte": escolha o funil e a etapa de entrada e copie o "Endereço da fonte".
+3. **Na loja.** Cole o endereço na área de webhooks da plataforma:
+${PASSOS_POR_LOJA}
+4. **Chave.** Quando a loja mostrar uma chave ou token, cole em "Chave de assinatura da loja" e salve.
+5. **Mensagens.** Menu **Follow-ups**: um fluxo que começa na etapa "Carrinho abandonado" (espera de 30 minutos antes da primeira mensagem) e outro em "Aguardando pagamento". O fluxo para sozinho quando a compra entra. Publique os dois.
+6. **Conferir.** Faça um pedido de teste na loja e veja em "Últimos recebimentos" se chegou.
+
+**Nuvemshop:** a conexão própria depende de a administração da plataforma ativar o aplicativo; se a tela disser "Integração não configurada", fale com a equipe.
+Pergunte à pessoa qual loja ela usa e passe só o passo daquela loja. Mande devagar e só para quem comprou ou tentou comprar: o número por QR code pode ser bloqueado.`,
+  },
+  {
+    id: "botao-na-loja",
+    titulo: "Colocar o botão de WhatsApp (Precisa de ajuda?) na loja",
+    conteudo: `1. Menu **Conexões** > aba **Chat no site** > "Botão de WhatsApp para a sua loja".
+2. Digite o número do WhatsApp conectado no sistema (com DDD), o texto do botão e, se quiser, a mensagem que o cliente já envia.
+3. Clique em "Copiar código".
+4. Cole na loja: na Shopify, em Loja virtual > Temas > Editar código > theme.liquid, antes de </body>. No WordPress, num bloco de HTML no rodapé. Em outras lojas, no campo de código do rodapé.
+5. Abra a loja e clique no botão. Quem responde é o agente publicado naquele número.`,
   },
   {
     id: "planos",

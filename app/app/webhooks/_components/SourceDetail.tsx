@@ -241,6 +241,30 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                   </p>
                 </div>
                 <div>
+                  <p className="font-medium text-text">Kiwify</p>
+                  <p>
+                    {t(
+                      "Na Kiwify: Apps › Webhooks › Criar webhook. Cole o endereço acima, copie o Token que ela mostra para o campo “Chave de assinatura da loja” e marque: boleto gerado, Pix gerado, carrinho abandonado, compra recusada e compra aprovada.",
+                    )}
+                  </p>
+                </div>
+                <div>
+                  <p className="font-medium text-text">Cakto</p>
+                  <p>
+                    {t(
+                      "Na Cakto: em Webhooks, crie um novo com o endereço acima, copie a chave secreta que ela mostra para o campo “Chave de assinatura da loja” e marque os eventos de Pix e boleto gerados, carrinho abandonado, compra recusada e compra aprovada.",
+                    )}
+                  </p>
+                </div>
+                <div>
+                  <p className="font-medium text-text">Hotmart</p>
+                  <p>
+                    {t(
+                      "Na Hotmart: Ferramentas › Webhook › Cadastrar webhook, com o endereço acima. Marque compra aprovada, aguardando pagamento e abandono de carrinho. O Hottok, na aba Autenticação, vai no campo “Chave de assinatura da loja”.",
+                    )}
+                  </p>
+                </div>
+                <div>
                   <p className="font-medium text-text">{t("Recuperar a venda pelo WhatsApp")}</p>
                   <p>
                     {t(
@@ -259,7 +283,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
             </div>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Shopify, Yampi e WooCommerce assinam cada aviso. Com a chave aqui, aviso sem a assinatura certa é recusado. Com ela definida, o botão “Enviar lead de teste” é recusado também, porque ele não assina.",
+                "Shopify, Yampi, WooCommerce, Kiwify, Cakto e Hotmart confirmam cada aviso com uma chave. Com a chave aqui, aviso sem a assinatura certa é recusado. Com ela definida, o botão “Enviar lead de teste” é recusado também, porque ele não assina.",
               )}
             </p>
             <div className="flex items-center gap-2">

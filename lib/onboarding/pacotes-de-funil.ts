@@ -106,6 +106,8 @@ export const PACOTES: readonly PacoteDeFunil[] = [
         { nome: "Já respondi", passo: "contacted" },
         { nome: "Escolhendo o produto", passo: "qualifying" },
         { nome: "Vai levar", passo: "qualified" },
+        // Sem passo do agente: quem move para cá é o aviso da loja (carrinho abandonado).
+        { nome: "Carrinho abandonado", passo: null },
         { nome: "Aguardando pagamento", passo: "negotiating" },
         { nome: "Pedido pago", passo: "won" },
         { nome: "Não comprou", passo: "lost" },

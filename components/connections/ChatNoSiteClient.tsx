@@ -19,6 +19,7 @@ import { apiClient } from "@/lib/api/client";
 import { copyToClipboard } from "@/lib/clipboard";
 import { useT } from "@/hooks/i18n/useT";
 
+import { BotaoWhatsappNaLoja } from "./BotaoWhatsappNaLoja";
 import { ChannelAiAccess } from "./ChannelAiAccess";
 
 interface Chat {
@@ -66,6 +67,7 @@ export function ChatNoSiteClient() {
 
   return (
     <div className="flex flex-col gap-4">
+      <BotaoWhatsappNaLoja />
       <Card className="flex flex-col gap-3 p-5">
         <div>
           <h2 className="text-base font-semibold">{t("Chat no site")}</h2>
