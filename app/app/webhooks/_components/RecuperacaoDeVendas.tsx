@@ -83,6 +83,12 @@ export function RecuperacaoDeVendas({ sourceId }: { sourceId: string }) {
             "Lembra quem abandonou o carrinho ou não pagou o Pix ou o boleto, e confirma o pagamento de quem pagou. Prepara as etapas do funil e as mensagens; você lê antes de ligar. Vale em todos os planos.",
           )}
         </p>
+        <Link
+          href="/app/vendas-da-loja"
+          className="text-xs text-accent underline underline-offset-4"
+        >
+          {t("Ver quem abandonou, quem gerou Pix ou boleto e quem pagou")}
+        </Link>
       </div>
 
       {!preparo ? (

@@ -74,6 +74,23 @@ export const MANUAL_ANALISE: ManualDoGrupo = {
     ],
   },
 
+  "/app/vendas-da-loja": {
+    oQueE:
+      "Mostra os pedidos da sua loja: quem abandonou o carrinho, quem gerou Pix ou boleto e ainda não pagou, e quem pagou. Os dados vêm dos avisos da loja ligada em Webhooks e das cobranças que o agente de IA cria.",
+    comoUsar: [
+      'Escolha o período: "Últimos 7 dias", "Últimos 30 dias" ou "Últimos 90 dias".',
+      "Cada cartão mostra quantos pedidos e quanto dinheiro há naquela situação. Clique no cartão para ver só aquelas pessoas; clique de novo para voltar a todas.",
+      'Na lista, "Abrir conversa" leva direto ao WhatsApp daquela pessoa. Quem ainda não tem conversa mostra "Ver no funil".',
+      '"Carrinhos recuperados" são as pessoas que abandonaram o carrinho e pagaram 30 minutos depois ou mais.',
+    ],
+    cuidados: [
+      "Só gerentes e administradores abrem esta tela.",
+      "Cada pedido aparece uma vez, na situação de hoje. O período conta pela última movimentação do pedido.",
+      "Algumas plataformas, como a Kiwify, não informam o valor no aviso: o pedido aparece na lista, mas não entra na soma em reais.",
+      "Esta tela não aparece no menu lateral; ela está no hub de Análise, na busca do sistema e em Webhooks, na parte de recuperação de vendas.",
+    ],
+  },
+
   "/app/ads/campanhas": {
     oQueE:
       "Mostra de qual campanha vieram as pessoas que chegaram no período e quantas compraram, em Facebook e Instagram, Google Ads, TikTok Ads, Pinterest Ads e Taboola Ads. Não precisa conectar conta de anúncios: a origem é o que o próprio CRM guarda quando a pessoa chega.",

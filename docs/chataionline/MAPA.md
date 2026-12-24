@@ -1015,3 +1015,10 @@ nomes no menu). Conferido no código:
 - Não testado com conta real da Meta (precisa do app aprovado).
 - Auditoria do PR 62 (24/12/2026, Opus 5.5 alto): (1) a janela da Meta agora abre dentro do clique — o SDK carrega antes, senão o bloqueador de janelas a engolia; (2) o número só é registrado na nuvem DEPOIS de gravado e validado, e só se ainda não estiver lá (não troca o PIN de número que já funciona); (3) coexistência com o app WhatsApp Business não é oferecida (evento ignorado); (4) `connect.facebook.net` declarado na catraca de hosts. Teste de tela com sabotagem da checagem de origem.
 - Decisão do dono (24/12/2026): **API oficial cobrada à parte**. Extra `api_oficial` em `lib/billing/catalogo.ts` (trava do banco na 0602). `conectarCanalOficial` recusa sem o extra (manual e botão); a tela mostra "contratada à parte". Limite conhecido: desligar o extra NÃO desconecta um número oficial já ligado — para cortar, excluir o canal.
+
+### 24/12/2026 — painel "Vendas da loja" (pedido do dono; Opus 5.6 médio; branch `chataionline/painel-vendas-da-loja`)
+- Tela `/app/vendas-da-loja` (hub de Análise, `manager`, sem menu lateral; link também em Webhooks › recuperação): cartões por situação (abandonou, gerou Pix/boleto e não pagou, pagou, recusado/vencido; reembolso e assinatura só quando há), carrinhos recuperados e a lista com atalho para a conversa.
+- Conta no banco: `fn_vendas_da_loja` e `fn_vendas_da_loja_resumo` (migration **0603**, só service_role). Nenhum dado novo é gravado: lê o negócio (`evento_da_venda`), o histórico de avisos e as cobranças do agente. Leitura em `lib/vendas/painel-da-loja.ts`.
+- Recuperado = abandonou e pagou 30 min depois ou mais (a Shopify avisa o checkout assim que ele começa; sem o piso toda compra contaria).
+- Limite conhecido: a Kiwify não informa o valor de forma confiável; esses pedidos aparecem na lista e a tela diz quantos ficaram fora da soma.
+- Não medido: loja real.

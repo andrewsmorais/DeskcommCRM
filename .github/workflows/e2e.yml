@@ -1127,6 +1127,7 @@ jobs:
         followup-journey.spec.ts
         planos-pela-tela.spec.ts
         telas-novas-pela-tela.spec.ts
+        vendas-da-loja-pela-tela.spec.ts
         confirmar-email-pela-tela.spec.ts
         chatbot-menu-pelo-agente.spec.ts
 
@@ -1992,6 +1993,7 @@ jobs:
           path: |
             evidence/planos-pela-tela/
             evidence/telas-novas-pela-tela/
+            evidence/vendas-da-loja-pela-tela/
             evidence/confirmar-email-pela-tela/
           if-no-files-found: ignore
           retention-days: 30

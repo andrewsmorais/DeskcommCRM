@@ -895,6 +895,19 @@ export const NAV_CATALOG = [
     section: "Os números do período",
   },
   {
+    // Quem abandonou, quem gerou Pix ou boleto e quem pagou, pedido a pedido:
+    // o resultado dos avisos das lojas (menu Webhooks) e das cobranças do agente
+    // (fn_vendas_da_loja, migration 0603). SEM `sidebar`: o menu lateral está no
+    // teto da dobra; a porta é o hub de Análise e o link em Webhooks.
+    href: "/app/vendas-da-loja",
+    label: "Vendas da loja",
+    description: "Quem abandonou o carrinho, quem gerou Pix ou boleto e quem pagou na sua loja.",
+    icon: "Receipt",
+    group: "analise",
+    section: "Os números do período",
+    minRole: "manager",
+  },
+  {
     // A pergunta que fecha a conta da mídia: das pessoas que cada campanha
     // trouxe, quantas COMPRARAM — nas quatro plataformas (Meta, Google, TikTok,
     // Pinterest). Não lê a plataforma: a origem é o primeiro toque que o
