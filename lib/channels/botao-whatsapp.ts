@@ -4,7 +4,11 @@
  * funciona em qualquer plataforma que aceite HTML.
  */
 function escapar(texto: string): string {
-  return texto.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return texto
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 }
 
 /** Só os dígitos, com o 55 na frente quando vier apenas DDD + número. null = não dá um telefone. */
@@ -14,7 +18,11 @@ export function numeroParaLink(numero: string): string | null {
   return digitos.length >= 12 && digitos.length <= 15 ? digitos : null;
 }
 
-export function codigoDoBotao(dados: { numero: string; texto: string; mensagem: string }): string | null {
+export function codigoDoBotao(dados: {
+  numero: string;
+  texto: string;
+  mensagem: string;
+}): string | null {
   const numero = numeroParaLink(dados.numero);
   if (!numero) return null;
   const texto = escapar(dados.texto.trim() || "Precisa de ajuda? Fale com a gente");

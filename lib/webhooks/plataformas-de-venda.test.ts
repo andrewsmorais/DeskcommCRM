@@ -116,6 +116,20 @@ describe("evento → etapa do funil", () => {
     expect(etapaDoEvento("aguardando_pagamento", etapas)).toBe("s3");
     expect(etapaDoEvento("compra_aprovada", etapas)).toBe("s4");
   });
+  it("venda paga num funil sem etapa de pago vai para a etapa de ganho", () => {
+    const funil = [
+      { id: "a", name: "Aguardando pagamento" },
+      { id: "g", name: "Fechou", is_won: true },
+    ];
+    expect(etapaDoEvento("compra_aprovada", funil)).toBe("g");
+    expect(etapaDoEvento("carrinho_abandonado", funil)).toBeNull();
+  });
+  it("etapa arquivada não recebe aviso", () => {
+    expect(etapaDoEvento("compra_aprovada", [{ id: "p", name: "Pago", is_archived: true }])).toBeNull();
+  });
+  it("venda paga reconhece “Pedido pago”, o nome do funil de loja", () => {
+    expect(etapaDoEvento("compra_aprovada", [{ id: "p", name: "Pedido pago" }])).toBe("p");
+  });
   it("evento sem etapa com nome conhecido fica onde está", () => {
     expect(etapaDoEvento("reembolso", etapas)).toBeNull();
     expect(etapaDoEvento(null, etapas)).toBeNull();

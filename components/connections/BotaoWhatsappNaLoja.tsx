@@ -31,7 +31,12 @@ export function BotaoWhatsappNaLoja() {
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="botao-numero">{t("Número do WhatsApp com DDD")}</Label>
-          <Input id="botao-numero" inputMode="tel" value={numero} onChange={(e) => setNumero(e.target.value)} />
+          <Input
+            id="botao-numero"
+            inputMode="tel"
+            value={numero}
+            onChange={(e) => setNumero(e.target.value)}
+          />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="botao-texto">{t("Texto do botão")}</Label>
@@ -45,7 +50,12 @@ export function BotaoWhatsappNaLoja() {
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="botao-mensagem">{t("Mensagem que o cliente já envia (opcional)")}</Label>
-          <Input id="botao-mensagem" maxLength={200} value={mensagem} onChange={(e) => setMensagem(e.target.value)} />
+          <Input
+            id="botao-mensagem"
+            maxLength={200}
+            value={mensagem}
+            onChange={(e) => setMensagem(e.target.value)}
+          />
         </div>
       </div>
       {codigo ? (

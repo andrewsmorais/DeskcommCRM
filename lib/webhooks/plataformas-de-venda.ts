@@ -155,14 +155,19 @@ export const ETAPAS_DO_EVENTO: Record<EventoDaVenda, string[]> = {
 /** A etapa do funil que recebe o evento, pelo nome; null = fica onde está (ou na etapa padrão). */
 export function etapaDoEvento(
   evento: EventoDaVenda | null,
-  etapas: { id: string; name: string }[],
+  etapas: { id: string; name: string; is_won?: boolean; is_archived?: boolean }[],
 ): string | null {
   if (!evento) return null;
+  const ativas = etapas.filter((e) => !e.is_archived);
   const nomes = ETAPAS_DO_EVENTO[evento];
   for (const nome of nomes) {
-    const achada = etapas.find((e) => normalizar(e.name) === nome);
+    const achada = ativas.find((e) => normalizar(e.name) === nome);
     if (achada) return achada.id;
   }
+  // Venda paga num funil cuja etapa de ganho tem outro nome ("Fechou",
+  // "Vendido"): é a etapa de ganho, e deixar o negócio parado mantinha o
+  // lembrete de pagamento falando com quem já pagou.
+  if (evento === "compra_aprovada") return ativas.find((e) => e.is_won)?.id ?? null;
   return null;
 }
 

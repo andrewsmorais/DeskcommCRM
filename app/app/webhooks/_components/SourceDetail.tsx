@@ -42,6 +42,8 @@ import {
 } from "@/hooks/webhooks/useWebhookSources";
 import { useT } from "@/hooks/i18n/useT";
 
+import { RecuperacaoDeVendas } from "./RecuperacaoDeVendas";
+
 interface Props {
   source: WebhookSourceRow;
   open: boolean;
@@ -268,13 +270,15 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                   <p className="font-medium text-text">{t("Recuperar a venda pelo WhatsApp")}</p>
                   <p>
                     {t(
-                      "Crie no funil as etapas “Carrinho abandonado”, “Aguardando pagamento” e “Pago”: cada aviso da loja leva o negócio à etapa com o nome do evento. Depois, em Follow-up, faça uma sequência que começa pela etapa “Carrinho abandonado” (com uma espera de 30 minutos antes da primeira mensagem) e outra por “Aguardando pagamento”. Ela para sozinha quando a compra entra. A mensagem pode ser um texto pronto com {{produto}}, {{valor}} e {{link_checkout}}, em todos os planos, ou escrita pela IA, a partir do Impulso.",
+                      "Cada aviso da loja leva o pedido à etapa com o nome do evento: “Carrinho abandonado”, “Aguardando pagamento” e “Pago” (sem etapa “Pago”, a venda paga vai para a etapa de ganho). O botão “Ativar recuperação de vendas”, mais abaixo, cria as etapas que faltam e as mensagens prontas: lembrete de carrinho, lembrete de Pix ou boleto e confirmação de pagamento. O lembrete para sozinho quando a compra entra. Funciona em todos os planos; a mensagem escrita pela IA é a partir do Impulso.",
                     )}
                   </p>
                 </div>
               </div>
             </details>
           </section>
+
+          <RecuperacaoDeVendas sourceId={source.id} />
 
           <section className="space-y-2 rounded-sm border border-border p-3">
             <div className="flex items-center gap-2">

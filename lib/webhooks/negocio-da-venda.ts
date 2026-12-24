@@ -37,7 +37,7 @@ export const EVENTOS_DE_POS_VENDA: ReadonlySet<EventoDaVenda> = new Set<EventoDa
   "assinatura_renovada",
 ]);
 
-export type Etapa = { id: string; name: string };
+export type Etapa = { id: string; name: string; is_won?: boolean; is_archived?: boolean };
 
 export async function etapasDoFunil(
   admin: SupabaseClient,
@@ -47,10 +47,15 @@ export async function etapasDoFunil(
   if (!pipelineId) return [];
   const { data } = await admin
     .from("crm_stages")
-    .select("id, name")
+    .select("id, name, is_won, is_archived")
     .eq("organization_id", organizationId)
     .eq("pipeline_id", pipelineId);
-  return ((data ?? []) as Etapa[]).map((e) => ({ id: String(e.id), name: String(e.name) }));
+  return ((data ?? []) as Etapa[]).map((e) => ({
+    id: String(e.id),
+    name: String(e.name),
+    is_won: e.is_won === true,
+    is_archived: e.is_archived === true,
+  }));
 }
 
 export async function atualizarNegocioDaVenda(

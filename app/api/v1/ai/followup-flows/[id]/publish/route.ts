@@ -148,7 +148,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   // aqui, no momento em que há um humano na tela para corrigir.
   // O nome da etapa decide se o gatilho é de RECUPERAÇÃO DE VENDA, que vale em
   // todos os planos (`gatilhoParaOPlano`).
-  let nomeDaEtapaDoGatilho: string | null = null;
+  let nomeDaEtapaDoGatilho: { name: string; is_won: boolean } | null = null;
   if (triggerKind === "stage_change") {
     const stageId = trigger.params?.stage_id;
     if (!stageId || !UUID_RX.test(stageId)) {
@@ -161,7 +161,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     }
     const { data: stage, error: stageErr } = await admin
       .from("crm_stages")
-      .select("id, name, is_archived")
+      .select("id, name, is_archived, is_won")
       .eq("id", stageId)
       .eq("organization_id", activeOrg.orgId)
       .maybeSingle();
@@ -174,7 +174,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
         { requestId },
       );
     }
-    nomeDaEtapaDoGatilho = stage.name as string;
+    nomeDaEtapaDoGatilho = { name: stage.name as string, is_won: stage.is_won === true };
     if (stage.is_archived) {
       return fail(
         "trigger_stage_archived",

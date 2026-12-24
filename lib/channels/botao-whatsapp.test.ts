@@ -10,7 +10,11 @@ describe("botão de WhatsApp para a loja", () => {
   });
 
   it("monta o link com a mensagem e não deixa o texto virar HTML", () => {
-    const codigo = codigoDoBotao({ numero: "11988887777", texto: '<script>"x"', mensagem: "Oi, tudo bem?" });
+    const codigo = codigoDoBotao({
+      numero: "11988887777",
+      texto: '<script>"x"',
+      mensagem: "Oi, tudo bem?",
+    });
     expect(codigo).toContain("https://wa.me/5511988887777?text=Oi%2C%20tudo%20bem%3F");
     expect(codigo).not.toContain("<script>");
   });

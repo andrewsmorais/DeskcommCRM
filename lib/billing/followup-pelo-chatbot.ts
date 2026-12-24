@@ -47,11 +47,31 @@ export function ehEtapaDeRecuperacao(nomeDaEtapa: string | null | undefined): bo
 }
 
 /**
- * O gatilho como o PLANO o enxerga: `stage_change` numa etapa de recuperação
- * vira `recuperacao_de_venda`; o resto, como está. Quem chama lê o nome da etapa.
+ * CONFIRMAÇÃO DE PAGAMENTO EM TODOS OS PLANOS — decisão do dono, 24/12/2026.
+ *
+ * Quem paga recebe a mensagem de "pagamento confirmado". É a mesma peça sem IA
+ * da recuperação, na etapa de pago (pelo nome) ou na etapa de ganho do funil,
+ * que é para onde a venda paga vai quando nenhum nome confere
+ * (`etapaDoEvento`). "Cliente" fica de fora de propósito: é nome comum de
+ * etapa em funil que não é de loja.
  */
-export function gatilhoParaOPlano(kind: string, nomeDaEtapa: string | null): string {
-  return kind === "stage_change" && ehEtapaDeRecuperacao(nomeDaEtapa) ? GATILHO_DE_RECUPERACAO : kind;
+const NOMES_DE_PAGO = ETAPAS_DO_EVENTO.compra_aprovada.filter((n) => n !== "cliente");
+
+export function ehEtapaDePago(etapa: { name: string; is_won?: boolean } | null | undefined): boolean {
+  if (!etapa) return false;
+  return etapa.is_won === true || NOMES_DE_PAGO.includes(normalizar(etapa.name));
+}
+
+type EtapaDoGatilho = string | { name: string; is_won?: boolean } | null;
+
+/**
+ * O gatilho como o PLANO o enxerga: `stage_change` numa etapa de recuperação
+ * ou de pago vira `recuperacao_de_venda`; o resto, como está.
+ */
+export function gatilhoParaOPlano(kind: string, etapa: EtapaDoGatilho): string {
+  if (kind !== "stage_change" || !etapa) return kind;
+  const e = typeof etapa === "string" ? { name: etapa } : etapa;
+  return ehEtapaDeRecuperacao(e.name) || ehEtapaDePago(e) ? GATILHO_DE_RECUPERACAO : kind;
 }
 
 /** Quem pede a inscrição — o plano decide quais origens valem. */
@@ -65,7 +85,7 @@ export function problemasDoFollowupPeloChatbot(graph: FlowGraph, gatilho: string
   const problemas: string[] = [];
   if (gatilho !== "manual" && gatilho !== GATILHO_DE_RECUPERACAO)
     problemas.push(
-      "o início precisa ser manual (quem põe o contato é o chatbot) ou pela etapa de recuperação de venda: Carrinho abandonado, Aguardando pagamento, Pagamento recusado ou Pagamento expirado",
+      "o início precisa ser manual (quem põe o contato é o chatbot) ou pelas etapas da venda da loja: Carrinho abandonado, Aguardando pagamento, Pagamento recusado, Pagamento expirado ou Pago",
     );
   for (const no of graph.nodes) {
     const nome = "label" in no && no.label ? `“${no.label}”` : "um passo";
@@ -102,7 +122,7 @@ export function cabeNoFollowupPeloChatbot(graph: FlowGraph, gatilho: string): bo
 /** A frase de recusa do publicar, com o que tirar. */
 export function mensagemDoFollowupPeloChatbot(problemas: string[]): string {
   return (
-    "No seu plano, o follow-up roda pelo chatbot (card “Iniciar follow-up”) ou pela etapa de recuperação de venda, com texto ou modelo, espera de tempo fixo e tarefa. Ajuste: " +
+    "No seu plano, o follow-up roda pelo chatbot (card “Iniciar follow-up”) ou pelas etapas da venda da loja, com texto ou modelo, espera de tempo fixo e tarefa. Ajuste: " +
     problemas.join("; ") +
     ". O follow-up completo, com IA e gatilhos automáticos, é do plano Impulso."
   );

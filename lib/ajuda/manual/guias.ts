@@ -162,12 +162,12 @@ Mensagens curtas, uma pergunta por vez, sem termos técnicos. [Emoji: não / com
     id: "conectar-loja",
     titulo: "Conectar a loja e recuperar vendas pelo WhatsApp",
     conteudo: `Funciona em todos os planos. Passo a passo:
-1. **Etapas no funil.** O funil precisa das etapas **Carrinho abandonado**, **Aguardando pagamento** e **Pago** (ou **Pedido pago**). Se faltar alguma, crie no funil. É pelo nome que o aviso da loja move o cliente.
+1. **Etapas no funil.** O aviso da loja move o cliente pelo nome da etapa: **Carrinho abandonado**, **Aguardando pagamento** e **Pago** (ou **Pedido pago**; sem ela, a venda paga vai para a etapa de ganho). O botão do passo 5 cria as que faltam.
 2. **Endereço.** Menu **Webhooks** > aba "Receber dados" > "Nova fonte": escolha o funil e a etapa de entrada e copie o "Endereço da fonte".
 3. **Na loja.** Cole o endereço na área de webhooks da plataforma:
 ${PASSOS_POR_LOJA}
 4. **Chave.** Quando a loja mostrar uma chave ou token, cole em "Chave de assinatura da loja" e salve.
-5. **Mensagens.** Menu **Follow-ups**: um fluxo que começa na etapa "Carrinho abandonado" (espera de 30 minutos antes da primeira mensagem) e outro em "Aguardando pagamento". O fluxo para sozinho quando a compra entra. Publique os dois.
+5. **Mensagens.** Na mesma fonte, clique em "Ativar recuperação de vendas". O sistema cria as etapas que faltam e três mensagens prontas: lembrete de carrinho (30 minutos depois), lembrete de Pix ou boleto (15 minutos depois) e "pagamento confirmado" para quem pagou. Leia os textos e clique em "Ligar as mensagens". Para mudar um texto, abra o fluxo em **Follow-ups**. O lembrete para sozinho quando a compra entra, e quem responde volta para o atendimento.
 6. **Conferir.** Faça um pedido de teste na loja e veja em "Últimos recebimentos" se chegou.
 
 **Nuvemshop:** a conexão própria depende de a administração da plataforma ativar o aplicativo; se a tela disser "Integração não configurada", fale com a equipe.

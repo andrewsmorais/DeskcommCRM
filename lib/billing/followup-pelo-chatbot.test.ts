@@ -11,6 +11,7 @@ import {
   GATILHO_DE_RECUPERACAO,
   cabeNoFollowupPeloChatbot,
   ehEtapaDeRecuperacao,
+  ehEtapaDePago,
   gatilhoParaOPlano,
   problemasDoFollowupPeloChatbot,
 } from "./followup-pelo-chatbot";
@@ -103,7 +104,6 @@ describe("recuperação de venda em todos os planos (decisão do dono, 20/11/202
     ["Boleto gerado", true],
     ["Pagamento recusado", true],
     ["Pagamento expirado", true],
-    ["Pago", false],
     ["Novo lead", false],
     ["Proposta enviada", false],
   ])("a etapa «%s» é de recuperação? %s", (nome, esperado) => {
@@ -137,5 +137,24 @@ describe("recuperação de venda em todos os planos (decisão do dono, 20/11/202
     expect(
       problemasDoFollowupPeloChatbot(grafo(TEXTO), gatilhoParaOPlano("stage_change", "Proposta enviada")).join(),
     ).toMatch(/início precisa ser manual/);
+  });
+});
+
+describe("confirmação de pagamento em todos os planos (decisão do dono, 24/12/2026)", () => {
+  it.each([
+    [{ name: "Pago" }, true],
+    [{ name: "Pedido pago" }, true],
+    [{ name: "Compra aprovada" }, true],
+    [{ name: "Fechou", is_won: true }, true],
+    // "Cliente" é nome comum de etapa fora de loja: não abre o gatilho sozinho.
+    [{ name: "Cliente" }, false],
+    [{ name: "Proposta enviada" }, false],
+  ])("a etapa %o é de pago? %s", (etapa, esperado) => {
+    expect(ehEtapaDePago(etapa)).toBe(esperado);
+    expect(gatilhoParaOPlano("stage_change", etapa) === GATILHO_DE_RECUPERACAO).toBe(esperado);
+  });
+
+  it("a etapa de pago não é de recuperação", () => {
+    expect(ehEtapaDeRecuperacao("Pago")).toBe(false);
   });
 });
