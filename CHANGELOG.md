@@ -8,6 +8,42 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [2.8.0] — 2026-12-24
+
+### Adicionado
+
+- **Botão "Conectar com a Meta" para ligar a API oficial do WhatsApp sem copiar código** Em Conexões › API Oficial (Meta) há o botão "Conectar com a Meta": abre a janela da
+  própria Meta, a pessoa entra com o Facebook, escolhe ou cria a conta do WhatsApp
+  Business e o número, e o canal volta ligado, com o webhook registrado sozinho. O botão
+  aparece quando quem administra a instalação preenche, em Admin › API Oficial (Meta), o
+  ID do app e o ID da configuração do cadastro incorporado (ou `META_APP_ID` e
+  `META_EMBEDDED_SIGNUP_CONFIG_ID` no `.env`), além da chave secreta que já existia. A
+  API oficial passa a ser extra cobrado à parte (`api_oficial`, ligado em Admin ›
+  Organizações): sem ele, conectar o número oficial, pelo botão ou à mão, é recusado e a
+  tela mostra o aviso de contratar. A conexão manual continua igual para quem tem o extra. O banco ganha duas colunas pela migration 0602, aplicada
+  pelo `update.sh`; sem esses valores nada muda.
+
+- **Botão de WhatsApp para a loja, passo a passo por plataforma e conserto do "Pedido pago"** Em Conexões › Chat no site há um gerador do botão "Precisa de ajuda?" para colar na
+  loja do cliente. A tela de Webhooks e o assistente de ajuda ensinam a ligar Kiwify,
+  Cakto e Hotmart, além das lojas que já estavam. No funil de loja, a venda paga agora
+  move o cliente para "Pedido pago" (antes ele ficava parado e podia seguir recebendo
+  lembrete), e funis novos já nascem com "Carrinho abandonado". Quem já tem o funil
+  cria essa etapa pela tela. Não há ação manual de atualização do banco.
+
+- **Painel "Vendas da loja" mostra quem abandonou, quem gerou Pix ou boleto e quem pagou** Em Análise há a tela "Vendas da loja": cartões com a quantidade e o valor dos pedidos
+  em cada situação (abandonou o carrinho, gerou Pix ou boleto e não pagou, pagou,
+  recusado ou vencido), os carrinhos recuperados e a lista de pessoas com o atalho para
+  a conversa. Usa os avisos das lojas que já chegam em Webhooks e as cobranças do agente
+  de IA; vale em todos os planos. O banco ganha duas funções de leitura e um índice pela
+  migration 0603, aplicada pelo `update.sh`.
+
+- **Botão "Ativar recuperação de vendas" e mensagem de pagamento confirmado em todos os planos** Na fonte de loja (Webhooks › Receber dados) há o botão "Ativar recuperação de vendas":
+  ele cria no funil as etapas que faltam e três mensagens prontas, sem IA — lembrete de
+  carrinho abandonado, lembrete de Pix ou boleto e "pagamento confirmado". A pessoa lê
+  os textos e liga. A mensagem de pagamento confirmado vale em todos os planos. Venda
+  paga num funil sem etapa "Pago" agora vai para a etapa de ganho. Não há ação manual
+  de atualização do banco.
+
 ## [2.7.0] — 2026-12-24
 
 ### Alterado
@@ -9737,7 +9773,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.7.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.8.0...HEAD
+[2.8.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.5.1...v2.6.0
 [2.5.1]: https://github.com/melgarafael/DeskcommCRM/compare/v2.5.0...v2.5.1
