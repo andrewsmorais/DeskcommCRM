@@ -980,3 +980,19 @@ clínica, farmácia e imobiliária** (`MODELOS_POR_NEGOCIO` em `lib/chatbot/idei
   sem custo e sem depender de chave. Limite do passo: 10 opções de 60 letras. "Tanto faz", "Não sei qual" e
   "Urgência (dor)" continuam no fim. As mesmas listas entram no texto do agente.
 - **Não medido:** a tela no navegador e a enquete no WhatsApp com os nomes novos.
+
+## 24/12 — Auditoria run-10 de tudo depois da 2.6.0 (Opus 5.5 alto)
+
+Escopo: PRs #54 a #59 (dois inícios, modelos de menu, "Começar de um modelo", Montar meu atendimento partes 1 e 2,
+nomes no menu). Conferido no código:
+- Rota `texto-com-ia`: organização e papel da sessão (admin), suporte só leitura barrado, Zod estrito; chave só do `.env`
+  da plataforma (`chaveDePlataforma`), nunca credencial da empresa; erros sem provedor/modelo.
+- Teto diário: `audit()` grava com `await` (não é fila), então a recontagem enxerga a linha; a reserva usa
+  `idempotency_keys` com a chave `billing:montar_ia` (sem CHECK que recuse o nome novo; mesmo caminho do `ajuda`); a IA é
+  chamada FORA da reserva, que fica presa só durante a contagem. Duas abas ao mesmo tempo → a segunda recebe 429.
+- O texto do cliente vira instrução do agente DELE (que ele já pode editar à mão): não cruza fronteira nenhuma.
+- **1 achado baixo, corrigido:** se o chatbot não era criado, a tela mandava "tentar de novo em Chatbots" sem dizer o
+  motivo; agora mostra a recusa do servidor (erro 5xx, texto técnico do banco, não é mostrado).
+- **Aceito, sem conserto:** a adaptação com IA funciona mesmo se a empresa já estiver no limite de agentes (a criação do
+  agente recusa depois). Custo máximo: 5 chamadas curtas por dia por empresa.
+- Não medido: chamada real à IA, telas no navegador, enquete com nomes novos no WhatsApp.
