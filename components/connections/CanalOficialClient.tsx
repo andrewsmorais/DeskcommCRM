@@ -16,6 +16,7 @@ import {
 import { copyToClipboard } from "@/lib/clipboard";
 import { useT } from "@/hooks/i18n/useT";
 import { ChannelAiAccess } from "./ChannelAiAccess";
+import { ConectarComAMeta } from "./ConectarComAMeta";
 import { ParaIntegrar } from "./ParaIntegrar";
 
 /** Campo somente-leitura com botão de copiar — o que o operador cola na Meta. */
@@ -33,7 +34,7 @@ function ParaColar({
   if (!valor) {
     return (
       <div className="flex flex-col gap-1">
-        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
           {rotulo}
         </span>
         {semValor}
@@ -42,11 +43,13 @@ function ParaColar({
   }
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
         {rotulo}
       </span>
       <div className="flex items-center gap-2">
-        <code className="flex-1 overflow-x-auto rounded-md bg-muted px-2 py-1.5 text-xs">{valor}</code>
+        <code className="flex-1 overflow-x-auto rounded-md bg-muted px-2 py-1.5 text-xs">
+          {valor}
+        </code>
         <Button
           size="sm"
           variant="outline"
@@ -172,11 +175,15 @@ export function CanalOficialClient() {
               <span className="flex flex-col items-start gap-1">
                 {estado.webhook.verifyTokenOrigem === "instalacao" ? (
                   <span className="text-sm text-muted-foreground" data-testid="token-na-instalacao">
-                    {t("Já cadastrado na administração da instalação. Ele aparece uma vez só, quando é gerado — se não foi guardado, quem administra a instalação gera outro em Admin › API Oficial (Meta).")}
+                    {t(
+                      "Já cadastrado na administração da instalação. Ele aparece uma vez só, quando é gerado — se não foi guardado, quem administra a instalação gera outro em Admin › API Oficial (Meta).",
+                    )}
                   </span>
                 ) : (
                   <span className="text-sm text-destructive" data-testid="token-nao-configurado">
-                    {t("Ainda não configurado. Quem administra a instalação cadastra em Admin › API Oficial (Meta), e o token aparece lá pronto para copiar.")}
+                    {t(
+                      "Ainda não configurado. Quem administra a instalação cadastra em Admin › API Oficial (Meta), e o token aparece lá pronto para copiar.",
+                    )}
                   </span>
                 )}
                 {estado.webhook.configurarEm ? (
@@ -192,7 +199,7 @@ export function CanalOficialClient() {
             }
           />
           <div className="flex flex-col gap-1">
-            <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
               {t("Campos a assinar")}
             </span>
             <div className="flex flex-wrap gap-1">
@@ -230,11 +237,15 @@ export function CanalOficialClient() {
           aviso={
             <>
               {t("Um número tem um único webhook.")}{" "}
-              {t("Para operar em dois CRMs ao mesmo tempo, configure o reencaminhamento de mensagens.")}
+              {t(
+                "Para operar em dois CRMs ao mesmo tempo, configure o reencaminhamento de mensagens.",
+              )}
             </>
           }
         />
       ) : null}
+
+      <ConectarComAMeta conectado={Boolean(estado?.connected)} />
 
       <Card className="p-4">
         <h2 className="font-medium">

@@ -1,5 +1,5 @@
 /**
- * EXTRAS COBRADOS À PARTE — prospecção, ligações e nota de voz.
+ * EXTRAS COBRADOS À PARTE — prospecção, ligações, nota de voz e API oficial.
  *
  * Nenhum plano os inclui: cada uso gasta dinheiro de fora (busca paga, minuto
  * de telefone, voz sintetizada). O dono da plataforma liga o extra para UMA

@@ -914,6 +914,11 @@ const HOSTS_DECLARADOS: Record<string, EntradaDeHost> = {
     motivo:
       "endpoint da Graph API do WhatsApp Cloud — 6 arquivos: envio de template, sincronização de modelos, validação de credencial, conversões e insights. É contrato da Meta, não escolha nossa.",
   },
+  "connect.facebook.net": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "SDK JavaScript da Meta que abre a janela do cadastro incorporado (botão \"Conectar com a Meta\", `components/connections/ConectarComAMeta.tsx`). A Meta só oferece o Embedded Signup por esse script; é contrato dela, não escolha nossa.",
+  },
   "www.googleapis.com": {
     categoria: "FORNECEDOR",
     motivo:

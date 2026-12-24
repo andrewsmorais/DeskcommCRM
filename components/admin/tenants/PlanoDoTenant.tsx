@@ -40,7 +40,7 @@ type Leitura = {
 };
 
 const CHAVES: (keyof Limites)[] = ["whatsapp", "agentes_ia", "chatbots", "pipelines", "usuarios"];
-const EXTRAS = ["prospeccao", "ligacoes", "nota_de_voz"] as const;
+const EXTRAS = ["prospeccao", "ligacoes", "nota_de_voz", "api_oficial"] as const;
 
 function daquiDias(dias: number): string {
   const d = new Date();
@@ -81,6 +81,7 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
     prospeccao: t("Prospecção e campanhas (disparo em massa)"),
     ligacoes: t("Ligações por IA e Cold Call"),
     nota_de_voz: t("Respostas da IA em nota de voz"),
+    api_oficial: t("API oficial do WhatsApp"),
   };
 
   const carregar = React.useCallback(async () => {

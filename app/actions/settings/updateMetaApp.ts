@@ -13,8 +13,7 @@ import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 
 export type UpdateMetaAppResult =
   /** `verifyToken` SÓ vem quando o token acabou de ser gerado — é a única vez que ele sai do servidor. */
-  | { ok: true; verifyToken?: string }
-  | { ok: false; error: string; details?: unknown };
+  { ok: true; verifyToken?: string } | { ok: false; error: string; details?: unknown };
 
 /**
  * O app da Meta DESTA INSTALAÇÃO: App Secret gravado pelo dono, verify token
@@ -164,10 +163,18 @@ async function oQueEstaGravado(): Promise<
     .eq("id", 1)
     .maybeSingle();
   if (error) {
-    logger.warn("[meta.app] não deu para ler o que está gravado; nada foi alterado", { codigo: error.code });
-    return { ok: false, recusa: { ok: false, error: "leitura_do_app_falhou", details: { codigo: error.code } } };
+    logger.warn("[meta.app] não deu para ler o que está gravado; nada foi alterado", {
+      codigo: error.code,
+    });
+    return {
+      ok: false,
+      recusa: { ok: false, error: "leitura_do_app_falhou", details: { codigo: error.code } },
+    };
   }
-  const linha = data as { app_secret_encrypted?: string | null; verify_token_encrypted?: string | null } | null;
+  const linha = data as {
+    app_secret_encrypted?: string | null;
+    verify_token_encrypted?: string | null;
+  } | null;
   return {
     ok: true,
     temSegredo: texto(linha?.app_secret_encrypted) !== "",
@@ -293,4 +300,46 @@ export async function rotacionarVerifyTokenDaMeta(): Promise<UpdateMetaAppResult
   if (!r.ok) return r;
 
   return { ok: true, verifyToken };
+}
+
+const cadastroFacilSchema = z.object({
+  /** ID do app da Meta — só dígitos. Vazio apaga (o `.env` volta a valer). */
+  app_id: z
+    .string()
+    .trim()
+    .regex(/^(\d{5,30})?$/),
+  /** ID da configuração do Login do Facebook para Empresas ("WhatsApp Embedded Signup"). */
+  config_id: z
+    .string()
+    .trim()
+    .regex(/^(\d{5,30})?$/),
+});
+
+/**
+ * Os dois IDs PÚBLICOS do cadastro fácil (Embedded Signup): com eles, a tela
+ * Conexões › API Oficial de cada empresa mostra o botão "Conectar com a Meta".
+ * Não são segredo — vão ao navegador no FB.init/FB.login —, então ficam em
+ * texto simples (migration 0602). O App Secret continua no fluxo de cima.
+ */
+export async function salvarCadastroFacilDaMeta(
+  input: z.infer<typeof cadastroFacilSchema>,
+): Promise<UpdateMetaAppResult> {
+  const { user: authUser } = await requirePlatformAdminParaEscrita();
+  const parsed = cadastroFacilSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: "invalid_input", details: parsed.error.flatten() };
+  }
+  return gravar(
+    authUser,
+    {
+      updated_by: authUser.id,
+      app_id: parsed.data.app_id || null,
+      embedded_signup_config_id: parsed.data.config_id || null,
+    },
+    "platform_meta_app.updated",
+    {
+      campos: ["app_id", "embedded_signup_config_id"],
+      cadastro_facil_ligado: Boolean(parsed.data.app_id && parsed.data.config_id),
+    },
+  );
 }

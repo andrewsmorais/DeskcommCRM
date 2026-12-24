@@ -170,6 +170,9 @@ export const EXTRAS_COBRADOS_A_PARTE = {
   prospeccao: { nome: "Prospecção e campanhas (disparo em massa)" },
   ligacoes: { nome: "Ligações por IA e Cold Call" },
   nota_de_voz: { nome: "Respostas da IA em nota de voz" },
+  // Decisão do dono, 24/12/2026: a API oficial é contratada à parte. Conectar o
+  // número oficial (manual ou pelo botão "Conectar com a Meta") exige o extra.
+  api_oficial: { nome: "API oficial do WhatsApp" },
 } as const;
 
 export type ExtraCobradoAParte = keyof typeof EXTRAS_COBRADOS_A_PARTE;
