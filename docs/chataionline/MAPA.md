@@ -952,3 +952,23 @@ clínica, farmácia e imobiliária** (`MODELOS_POR_NEGOCIO` em `lib/chatbot/idei
   de resposta e os testes caíram). Fragmento `.changes/chatai-online-montar-meu-atendimento.md` (versão 2.7.0).
 - **Não medido:** a tela no navegador (sem Docker/Supabase locais aqui); o agente respondendo no WhatsApp com esses
   textos. Parte 2 (IA que adapta o pacote a partir da descrição do negócio, com limite diário) **não começou**.
+
+## 24/12 — "Montar meu atendimento", parte 2, com IA (Opus 5.5 alto)
+
+- Na tela `/app/ai/montar`, campo opcional "Adaptar ao seu negócio com IA" → `POST /api/v1/atendimento/texto-com-ia`
+  (`admin`, `requireSupportWrite`, Zod estrito `{ pacote_id, descricao 20–1500 }`). A IA escreve **só** a seção
+  "Sobre a empresa" (até 12 tópicos limpos por `limparResposta`); `comporInstrucoes` anexa ao texto fixo do pacote, então
+  as regras (nunca prometer, saúde, passar para a equipe) não passam pela IA. O texto volta para revisão/edição; a rota
+  **não grava agente**. A descrição não é guardada (a auditoria leva só o ramo e o tamanho).
+- Custo (DECISOES-DO-DONO): IA **da plataforma** (`configTecnicaDaPlataforma` + `chaveDePlataforma`), nunca credencial
+  da organização; `maxOutputTokens` 600 e prazo de 30 s; erros não nomeiam provedor/modelo. Teto de **5 por organização
+  a cada 24 h** (`LIMITE_DE_GERACOES_POR_DIA` em `lib/atendimento/texto-com-ia.ts`), mais 3/min por pessoa.
+- O teto é contado na **auditoria** (`atendimento.texto_gerado`, índice org+data já existe), sem tabela nova: a vaga é
+  tomada **antes** da chamada paga, dentro de `comReservaDeCota(org, "montar_ia")`, e só conta depois de a recontagem
+  confirmar a linha — como `audit()` engole erro, sem isso uma falha de escrita deixaria o teto aberto (falha fechado).
+  A vaga é gasta mesmo se a IA falhar depois (protege contra repetição).
+- Provas: `lib/atendimento/texto-com-ia.test.ts`, `app/api/v1/atendimento/texto-com-ia/route.test.ts` (sem chave, limite,
+  vaga não registrada e corpo inválido → nenhuma chamada paga) e 3 casos novos de tela. Sabotagem: tirar o teto, tirar as
+  regras do texto final, tirar a recontagem e a tela ignorar a edição — cada uma derrubou teste.
+- **Não medido:** chamada real à IA (aqui não há chave) e a qualidade do texto gerado; a tela no navegador. Os nomes de
+  profissionais/serviços do **chatbot** continuam genéricos (a IA não mexe no menu) — possível passo seguinte.

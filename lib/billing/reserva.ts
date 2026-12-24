@@ -37,7 +37,9 @@ export async function comReservaDeCota<T>(
   orgId: string,
   // `ajuda`: o teto diário do assistente de ajuda (lib/ajuda/registro.ts), que
   // não é recurso do plano mas é cota contada no banco — a mesma corrida.
-  recurso: "atendentes" | "pipelines" | "whatsapp" | "agentes" | "chatbots" | "ajuda",
+  // `montar_ia`: o teto diário da tela "Montar meu atendimento" com IA
+  // (lib/atendimento/texto-com-ia.ts), contado na auditoria.
+  recurso: "atendentes" | "pipelines" | "whatsapp" | "agentes" | "chatbots" | "ajuda" | "montar_ia",
   operacao: () => Promise<T>,
 ): Promise<T> {
   const chave = `billing:${recurso}`;

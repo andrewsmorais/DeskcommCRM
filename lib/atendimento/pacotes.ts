@@ -12,6 +12,8 @@ export type PacoteDeNegocio = {
   id: string;
   /** Nome do agente que vai aparecer na lista. */
   nomeDoAgente: string;
+  /** "uma barbearia", "uma clínica"… (usado pela adaptação com IA). */
+  negocio: string;
   /** Instruções do agente (system prompt), em português simples. */
   instrucoes: string;
   /** Palavras que fazem o agente passar a conversa para uma pessoa. */
@@ -47,7 +49,7 @@ function pacote(e: Entrada): PacoteDeNegocio {
     `Seu trabalho: ${e.ajuda}.`,
     "Como atender:",
     "- Cumprimente, descubra o que a pessoa quer e faça UMA pergunta por vez.",
-    "- Responda só com o que está na base de conhecimento ou nas regras da casa. Se não souber, diga que vai confirmar com a equipe — nunca invente preço, horário, prazo ou disponibilidade.",
+    "- Responda só com o que está na base de conhecimento, nas regras da casa ou na seção Sobre a empresa (se houver). Se não souber, diga que vai confirmar com a equipe — nunca invente preço, horário, prazo ou disponibilidade.",
     "- Quando a pessoa quiser marcar ou fechar algo, colete o que falta (nome, serviço, dia e horário desejados) e avise que a equipe vai confirmar.",
     "Você NUNCA:",
     ...e.nuncaPrometer.map((x) => `- ${x}`),
@@ -63,6 +65,7 @@ function pacote(e: Entrada): PacoteDeNegocio {
   return {
     id: e.id,
     nomeDoAgente: e.nomeDoAgente,
+    negocio: e.negocio,
     instrucoes: linhas.join("\n"),
     passarParaEquipe: [...PALAVRAS_BASE, ...(e.palavras ?? [])],
   };

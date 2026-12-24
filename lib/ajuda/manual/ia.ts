@@ -302,7 +302,9 @@ export const MANUAL_IA: ManualDoGrupo = {
       "Atalho para começar rápido: você escolhe o seu ramo (barbearia, manicure, clínica, cabeleireira, dentista, pet shop, estética, tatuagem, farmácia ou imobiliária) e o sistema cria, de uma vez, o agente de IA com as instruções prontas e o chatbot com o menu pronto.",
     comoUsar: [
       "Abra “Montar meu atendimento”, no grupo “Agente de IA”, e clique no seu ramo.",
-      "Confira ou troque o “Nome do agente” e clique em “Montar agente e chatbot”.",
+      "Confira ou troque o “Nome do agente”.",
+      "Se quiser, em “Adaptar ao seu negócio com IA (opcional)”, escreva o nome da empresa, os serviços, os horários, o endereço e o jeito de falar, e clique em “Adaptar com IA”. A IA escreve a parte “Sobre a empresa” e o texto completo aparece em “Instruções do agente (revise antes de criar)”, onde você pode corrigir o que quiser. “Voltar ao texto pronto” desfaz.",
+      "Clique em “Montar agente e chatbot”.",
       "Quando terminar, aparece “Pronto! Seu atendimento foi montado”. Use “Revisar o agente” e “Revisar o chatbot” para ler os textos, trocar os nomes de profissionais e serviços e ajustar o que for da sua empresa.",
       "No agente, escolha o número de WhatsApp e publique. No chatbot, salve e ligue o botão “Desligado”. Só depois disso eles passam a responder.",
     ],
@@ -311,6 +313,7 @@ export const MANUAL_IA: ManualDoGrupo = {
       "Os ramos de saúde (clínica, dentista, estética e farmácia) já saem com a regra de não dar orientação de saúde e passar a conversa para a equipe. Mesmo assim, leia o texto antes de publicar.",
       "O limite de agentes depende do plano. Se o limite já foi usado, a tela mostra o aviso e não cria o chatbot.",
       "Se o agente for criado e o chatbot não, o agente fica e a tela avisa; crie o chatbot depois em Chatbots, escolhendo o mesmo modelo.",
+      "A adaptação com IA tem um limite de 5 por dia para a empresa (contando as últimas 24 horas); a tela mostra quantas restam. Ela só escreve a parte “Sobre a empresa”: as regras de segurança do ramo ficam iguais. A IA usa só o que você escreveu, então confira se não ficou nada errado. Se o limite acabar, o texto pronto do ramo continua disponível.",
       "A tela é só para administradores.",
     ],
   },
