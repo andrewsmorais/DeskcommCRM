@@ -8,6 +8,43 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [2.7.0] — 2026-12-24
+
+### Alterado
+
+- **Modelos prontos de chatbot por tipo de negócio, direto na criação do chatbot** Entram dez modelos prontos de chatbot: barbearia, manicure e salão, cabeleireira,
+  estética e depilação, tatuagem e piercing, dentista, clínica, pet shop, farmácia e
+  imobiliária. Ao criar um chatbot, é possível escolher "Começar de um modelo" (ou
+  "Em branco"); o mesmo conjunto também está na lâmpada "Ver ideias de bot" do editor.
+  Cada modelo serve ao cliente que chega e ao menu que o agente de IA abre no meio da
+  conversa, no mesmo desenho, e termina passando para a equipe. Os nomes das opções
+  (profissionais, especialidades) são para a empresa trocar. Não há ação manual de
+  atualização do banco nesta entrega.
+
+- **"Montar meu atendimento" agora adapta o texto do agente ao negócio com IA** Na tela "Montar meu atendimento", depois de escolher o ramo, a pessoa pode
+  descrever o negócio em poucas linhas (nome, serviços, horários, endereço, jeito de
+  falar) e clicar em "Adaptar com IA". A IA escreve só a parte "Sobre a empresa" das
+  instruções do agente; as regras de segurança do ramo não mudam. O texto aparece
+  para revisão e edição antes de criar o agente. Limite de 5 adaptações por empresa a
+  cada 24 horas. A IA usada é a da plataforma (a chave de IA já configurada na
+  instalação); se não houver chave, a opção não aparece. Não há ação manual de
+  atualização do banco nesta entrega.
+
+- **Tela "Montar meu atendimento": escolha o ramo e o agente de IA e o chatbot saem prontos** Nova tela no grupo "Agente de IA" (somente administradores): a pessoa escolhe o
+  ramo (barbearia, manicure, clínica, cabeleireira, dentista, pet shop, estética,
+  tatuagem, farmácia ou imobiliária) e o sistema cria, de uma vez, o agente de IA com
+  as instruções prontas e o chatbot com o menu pronto. Tudo nasce como rascunho: o
+  agente sem número de WhatsApp e o chatbot desligado, então nada vai ao ar sozinho.
+  Os ramos de saúde já saem com a regra de não dar orientação de saúde e passar para a
+  equipe. Respeita o limite de agentes do plano. Não há ação manual de atualização do
+  banco nesta entrega.
+
+- **"Montar meu atendimento" põe os nomes e serviços da empresa no menu do chatbot** Na tela "Montar meu atendimento" há campos opcionais para escrever os nomes dos
+  profissionais (ou especialidades) e os serviços. Eles entram no menu do chatbot no
+  lugar de "Profissional 1" e dos serviços genéricos, e também no texto do agente de
+  IA. Não usa IA e não gasta adaptações do dia. Farmácia e imobiliária continuam com o
+  menu de assuntos. Não há ação manual de atualização do banco nesta entrega.
+
 ## [2.6.0] — 2026-12-20
 
 ### Adicionado
@@ -9700,7 +9737,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.6.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.7.0...HEAD
+[2.7.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.5.1...v2.6.0
 [2.5.1]: https://github.com/melgarafael/DeskcommCRM/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.4.1...v2.5.0
