@@ -972,3 +972,11 @@ clínica, farmácia e imobiliária** (`MODELOS_POR_NEGOCIO` em `lib/chatbot/idei
   regras do texto final, tirar a recontagem e a tela ignorar a edição — cada uma derrubou teste.
 - **Não medido:** chamada real à IA (aqui não há chave) e a qualidade do texto gerado; a tela no navegador. Os nomes de
   profissionais/serviços do **chatbot** continuam genéricos (a IA não mexe no menu) — possível passo seguinte.
+
+## 24/12 — Nomes da empresa no menu pronto (Sonnet)
+
+- Campos opcionais na tela `/app/ai/montar`; `lib/atendimento/nomes-do-menu.ts` troca as opções do passo e refaz as
+  saídas `opcao-N`. **Sem IA** (a ideia inicial era a IA ler os nomes da descrição): o que o cliente digita é o que vai,
+  sem custo e sem depender de chave. Limite do passo: 10 opções de 60 letras. "Tanto faz", "Não sei qual" e
+  "Urgência (dor)" continuam no fim. As mesmas listas entram no texto do agente.
+- **Não medido:** a tela no navegador e a enquete no WhatsApp com os nomes novos.

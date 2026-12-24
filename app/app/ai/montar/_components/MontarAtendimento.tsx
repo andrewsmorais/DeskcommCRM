@@ -8,6 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/hooks/i18n/useT";
+import {
+  CAMPOS_DO_MENU,
+  nomesParaOAgente,
+  personalizarModelo,
+} from "@/lib/atendimento/nomes-do-menu";
 import { PACOTES_POR_NEGOCIO, modeloDoPacote } from "@/lib/atendimento/pacotes";
 import { montarIdeia } from "@/lib/chatbot/ideias";
 import { randomId } from "@/lib/random-id";
@@ -25,6 +30,8 @@ export function MontarAtendimento() {
   const [id, setId] = useState<string | null>(null);
   const [nome, setNome] = useState("");
   const [montando, setMontando] = useState(false);
+  // Listas que o cliente escreve para o menu ("Profissionais", "Serviços").
+  const [nomes, setNomes] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
   const [resultado, setResultado] = useState<Resultado | null>(null);
   // Parte 2: a IA da plataforma escreve "Sobre a empresa"; o texto volta para revisão.
@@ -48,6 +55,7 @@ export function MontarAtendimento() {
 
   function escolher(novo: string) {
     setId(novo);
+    setNomes({});
     setErro(null);
     // O texto adaptado é composto com as regras do ramo: trocou de ramo, recomeça.
     setInstrucoes(null);
@@ -102,7 +110,12 @@ export function MontarAtendimento() {
         body: JSON.stringify({
           name: nome.trim(),
           version: {
-            system_prompt: (instrucoes ?? pacote.instrucoes).trim(),
+            system_prompt: [
+              (instrucoes ?? pacote.instrucoes).trim(),
+              nomesParaOAgente(pacote.id, nomes),
+            ]
+              .filter(Boolean)
+              .join("\n\n"),
             handoff_keywords: pacote.passarParaEquipe,
             // Rascunho: o número de WhatsApp se escolhe ao publicar.
             channel_session_id: null,
@@ -133,7 +146,7 @@ export function MontarAtendimento() {
         const aplicou = await fetch(`/api/v1/chatbot-flows/${jsonFluxo.data.id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ grafo: montarIdeia(modelo, randomId) }),
+          body: JSON.stringify({ grafo: montarIdeia(personalizarModelo(modelo, nomes), randomId) }),
         }).catch(() => null);
         if (aplicou?.ok) chatbotId = jsonFluxo.data.id;
       }
@@ -222,6 +235,19 @@ export function MontarAtendimento() {
               "Você poderá editar tudo depois. Os ramos de saúde (clínica, dentista, estética, farmácia) já saem com a regra de não dar orientação de saúde e passar para a equipe.",
             )}
           </p>
+          {(CAMPOS_DO_MENU[pacote.id] ?? []).map((campo) => (
+            <div key={campo.passo} className="space-y-1.5">
+              <Label htmlFor={`menu-${campo.passo}`}>
+                {t(campo.rotulo)} {t("(opcional, separe por vírgula)")}
+              </Label>
+              <Input
+                id={`menu-${campo.passo}`}
+                value={nomes[campo.passo] ?? ""}
+                placeholder={campo.exemplo}
+                onChange={(e) => setNomes((a) => ({ ...a, [campo.passo]: e.target.value }))}
+              />
+            </div>
+          ))}
           {ia?.disponivel && (
             <div className="space-y-2 rounded-md border p-3">
               <Label htmlFor="descricao-do-negocio">
