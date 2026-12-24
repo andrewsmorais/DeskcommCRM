@@ -303,6 +303,7 @@ export const MANUAL_IA: ManualDoGrupo = {
     comoUsar: [
       "Abra “Montar meu atendimento”, no grupo “Agente de IA”, e clique no seu ramo.",
       "Confira ou troque o “Nome do agente”.",
+      "Se quiser, preencha “Profissionais” e “Serviços” (ou “Especialidades” e “Tatuadores”, conforme o ramo), separando por vírgula. Esses nomes entram no menu do chatbot e no texto do agente. Deixando em branco, ficam os nomes genéricos para trocar depois. Farmácia e imobiliária não têm esses campos.",
       "Se quiser, em “Adaptar ao seu negócio com IA (opcional)”, escreva o nome da empresa, os serviços, os horários, o endereço e o jeito de falar, e clique em “Adaptar com IA”. A IA escreve a parte “Sobre a empresa” e o texto completo aparece em “Instruções do agente (revise antes de criar)”, onde você pode corrigir o que quiser. “Voltar ao texto pronto” desfaz.",
       "Clique em “Montar agente e chatbot”.",
       "Quando terminar, aparece “Pronto! Seu atendimento foi montado”. Use “Revisar o agente” e “Revisar o chatbot” para ler os textos, trocar os nomes de profissionais e serviços e ajustar o que for da sua empresa.",

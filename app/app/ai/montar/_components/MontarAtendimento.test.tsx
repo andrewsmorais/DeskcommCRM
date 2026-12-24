@@ -50,7 +50,12 @@ function simularRede(o: {
         );
       }
       if (metodo === "POST") {
-        if (o.fluxo === "falha") return new Response("{}", { status: 500 });
+        if (o.fluxo === "falha") {
+          return new Response(
+            JSON.stringify({ error: { message: "Seu plano permite 1 chatbot." } }),
+            { status: 402 },
+          );
+        }
         return new Response(JSON.stringify({ data: { id: "fl-1" } }), { status: 201 });
       }
       return new Response("{}", { status: o.patch === false ? 422 : 200 });
@@ -143,6 +148,7 @@ describe("Montar meu atendimento", () => {
       expect(screen.getByText("Pronto! Seu atendimento foi montado")).toBeTruthy(),
     );
     expect(screen.getByRole("alert").textContent).toContain("não deu para criar o chatbot");
+    expect(screen.getByRole("alert").textContent).toContain("Seu plano permite 1 chatbot.");
     expect(screen.getByRole("link", { name: "Revisar o agente" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Revisar o chatbot" })).toBeNull();
   });
@@ -210,5 +216,24 @@ describe("Montar meu atendimento", () => {
     expect(screen.getByText(/Restam 0 de 5 hoje/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Adaptar com IA" })).toBeDisabled();
     expect(screen.queryByLabelText("Instruções do agente (revise antes de criar)")).toBeNull();
+  });
+
+  it("os nomes escritos vão para o menu do chatbot e para o texto do agente", async () => {
+    simularRede({});
+    render(<MontarAtendimento />);
+    fireEvent.click(screen.getByRole("radio", { name: /Barbearia/ }));
+    fireEvent.change(screen.getByLabelText(/^Profissionais/), { target: { value: "João, Pedro" } });
+    fireEvent.click(screen.getByRole("button", { name: "Montar agente e chatbot" }));
+    await waitFor(() =>
+      expect(screen.getByText("Pronto! Seu atendimento foi montado")).toBeTruthy(),
+    );
+    const agente = chamadas.find((c) => c.url === "/api/v1/ai/agents");
+    expect((agente?.corpo?.version as { system_prompt: string }).system_prompt).toContain(
+      "- Profissionais: João, Pedro.",
+    );
+    const patch = chamadas.find((c) => c.metodo === "PATCH");
+    const grafo = JSON.stringify(patch?.corpo?.grafo);
+    expect(grafo).toContain("João");
+    expect(grafo).not.toContain("Profissional 1");
   });
 });
