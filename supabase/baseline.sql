@@ -54365,7 +54365,8 @@ alter table public.subscriptions
   drop constraint if exists subscriptions_extras_conhecidos;
 alter table public.subscriptions
   add constraint subscriptions_extras_conhecidos
-  check (extras <@ array['prospeccao','ligacoes','nota_de_voz']::text[]);
+  -- `api_oficial` é da migration 0602: a trava mora só neste bloco (uma constraint, um bloco).
+  check (extras <@ array['prospeccao','ligacoes','nota_de_voz','api_oficial']::text[]);
 comment on column public.subscriptions.extras is
   'Extras cobrados à parte, ligados pelo dono da plataforma (lib/billing/extras.ts). Nenhum plano os inclui.';
 
@@ -54831,13 +54832,8 @@ comment on column public.platform_meta_app.embedded_signup_config_id is
   'ID da configuração do Login do Facebook para Empresas (público), do tipo "WhatsApp Embedded Signup". Vazio = usa META_EMBEDDED_SIGNUP_CONFIG_ID do .env; sem nenhum dos dois o botão "Conectar com a Meta" não aparece.';
 
 -- A API oficial passa a ser EXTRA cobrado à parte (decisão do dono, 24/12/2026):
--- o dono da plataforma liga `api_oficial` na organização, em Admin ›
--- Organizações, e só então ela conecta o número oficial. A trava aceita o valor novo.
-alter table public.subscriptions
-  drop constraint if exists subscriptions_extras_conhecidos;
-alter table public.subscriptions
-  add constraint subscriptions_extras_conhecidos
-  check (extras <@ array['prospeccao','ligacoes','nota_de_voz','api_oficial']::text[]);
+-- o valor `api_oficial` já está na trava `subscriptions_extras_conhecidos`, no
+-- bloco da migration 0562.
 
 do $f$ begin perform public.fn_aplicar_travas_de_suporte(); end $f$;
 
