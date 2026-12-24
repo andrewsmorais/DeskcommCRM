@@ -559,6 +559,15 @@ export const NAV_CATALOG = [
 
   // ---- Agente de IA — montar, ensinar, acompanhar ----
   {
+    href: "/app/ai/montar",
+    label: "Montar meu atendimento",
+    description: "Escolha o seu ramo e criamos o agente de IA e o chatbot prontos, como rascunho.",
+    icon: "Robot",
+    group: "ia",
+    section: "Montar o agente",
+    minRole: "admin",
+  },
+  {
     href: "/app/ai/agents",
     label: "Agentes",
     description: "Quem atende por você: instruções, modelo, ferramentas e publicação.",

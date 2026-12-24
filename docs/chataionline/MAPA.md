@@ -935,3 +935,20 @@ clínica, farmácia e imobiliária** (`MODELOS_POR_NEGOCIO` em `lib/chatbot/idei
   `ChatbotsList.modelos.test.tsx` (5 casos de componente com a rede simulada). Sabotagem: sem o `extra` caem 2
   casos; trocando o `PATCH` cai o caso da tela.
 - **Não medido:** o diálogo visto no navegador (sem Docker/Supabase local aqui); uso real no WhatsApp.
+
+## 24/12 — "Montar meu atendimento", parte 1, sem IA (Sonnet 5.5 médio)
+
+- Nova tela `/app/ai/montar` (grupo "Agente de IA", só `admin`, porta em `lib/navigation/catalogo.ts`): o cliente
+  escolhe o ramo e criamos o **agente** (`POST /api/v1/ai/agents`, só texto + palavras de passagem; a parte técnica da
+  IA continua sendo da plataforma) e o **chatbot** (`POST` + `PATCH /api/v1/chatbot-flows`). Sem API nova.
+- Tudo é **rascunho**: o agente nasce com `channel_session_id: null` (o número de WhatsApp se escolhe ao publicar) e o
+  chatbot nasce desligado. O limite de agentes do plano vale (a mensagem do servidor aparece na tela). Se o agente
+  é criado e o chatbot falha, o agente fica e a tela avisa.
+- Os 10 pacotes estão em `lib/atendimento/pacotes.ts`; o `id` de cada um é o do modelo de chatbot. Ramos de saúde
+  (clínica, dentista, estética, farmácia) levam a regra "não dá orientação de saúde, passa para a equipe". Webhook
+  fica de fora (depende do sistema do cliente).
+- Provas: `lib/atendimento/pacotes.test.ts` (um pacote por modelo; cada um passa no mesmo schema da rota depois do
+  preenchimento técnico) e `MontarAtendimento.test.tsx` (5 casos com rede simulada; sabotei o canal nulo e a checagem
+  de resposta e os testes caíram). Fragmento `.changes/chatai-online-montar-meu-atendimento.md` (versão 2.7.0).
+- **Não medido:** a tela no navegador (sem Docker/Supabase locais aqui); o agente respondendo no WhatsApp com esses
+  textos. Parte 2 (IA que adapta o pacote a partir da descrição do negócio, com limite diário) **não começou**.
