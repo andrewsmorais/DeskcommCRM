@@ -20,3 +20,12 @@ comment on column public.platform_meta_app.app_id is
   'ID do app da Meta (público): vai ao navegador no FB.init do cadastro fácil. Vazio = usa META_APP_ID do .env.';
 comment on column public.platform_meta_app.embedded_signup_config_id is
   'ID da configuração do Login do Facebook para Empresas (público), do tipo "WhatsApp Embedded Signup". Vazio = usa META_EMBEDDED_SIGNUP_CONFIG_ID do .env; sem nenhum dos dois o botão "Conectar com a Meta" não aparece.';
+
+-- A API oficial passa a ser EXTRA cobrado à parte (decisão do dono, 24/12/2026):
+-- o dono da plataforma liga `api_oficial` na organização, em Admin ›
+-- Organizações, e só então ela conecta o número oficial. A trava aceita o valor novo.
+alter table public.subscriptions
+  drop constraint if exists subscriptions_extras_conhecidos;
+alter table public.subscriptions
+  add constraint subscriptions_extras_conhecidos
+  check (extras <@ array['prospeccao','ligacoes','nota_de_voz','api_oficial']::text[]);

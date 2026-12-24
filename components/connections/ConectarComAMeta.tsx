@@ -23,7 +23,9 @@ import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 
 type Configuracao =
-  { disponivel: false } | { disponivel: true; app_id: string; config_id: string; versao: string };
+  | { disponivel: false }
+  | { disponivel: true; contratado: false }
+  | { disponivel: true; contratado: true; app_id: string; config_id: string; versao: string };
 
 interface FacebookSdk {
   init(opts: { appId: string; autoLogAppEvents: boolean; xfbml: boolean; version: string }): void;
@@ -123,8 +125,8 @@ export function ConectarComAMeta({ conectado }: { conectado: boolean }) {
   // O SDK carrega ANTES do clique. O navegador só deixa abrir a janela da Meta
   // dentro do próprio clique: esperar o script carregar depois dele faz o
   // bloqueador de janelas engolir a janela, e a pessoa não vê nada acontecer.
-  const appIdPronto = config?.disponivel ? config.app_id : null;
-  const versaoPronta = config?.disponivel ? config.versao : null;
+  const appIdPronto = config?.disponivel && config.contratado ? config.app_id : null;
+  const versaoPronta = config?.disponivel && config.contratado ? config.versao : null;
   useEffect(() => {
     if (!appIdPronto || !versaoPronta) return;
     let vivo = true;
@@ -138,6 +140,16 @@ export function ConectarComAMeta({ conectado }: { conectado: boolean }) {
   }, [appIdPronto, versaoPronta]);
 
   if (!config?.disponivel) return null;
+  if (!config.contratado) {
+    return (
+      <Card className="flex flex-col gap-1 p-4" data-testid="api-oficial-nao-contratada">
+        <h2 className="font-medium">{t("API oficial do WhatsApp")}</h2>
+        <p className="text-sm text-muted-foreground">
+          {t("A API oficial do WhatsApp é contratada à parte. Fale com o suporte para ativar.")}
+        </p>
+      </Card>
+    );
+  }
   const { config_id } = config;
 
   function abrir() {

@@ -13,6 +13,7 @@
 import { metadataInicialDoCanal } from "@/lib/ai/elegibilidade/pre-go-live";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
 import { CHANNEL_PROVIDER_META } from "@/lib/channels/capabilities";
+import { verificarExtra } from "@/lib/billing/extras";
 import { comCotaDeCanal } from "@/lib/channels/cota-do-plano";
 import { reactivateChannelSession } from "@/lib/channels/reactivate";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -40,7 +41,14 @@ export type ResultadoDaConexaoOficial =
     }
   | {
       ok: false;
-      code: "invalid_request" | "billing_limit" | "billing_unavailable" | "internal_error";
+      code:
+        | "invalid_request"
+        | "billing_limit"
+        | "billing_unavailable"
+        | "billing_required"
+        | "billing_inactive"
+        | "billing_extra"
+        | "internal_error";
       message: string;
       status: number;
     };
@@ -57,6 +65,22 @@ export async function conectarCanalOficial(input: {
 }): Promise<ResultadoDaConexaoOficial> {
   const { organizationId, userId, requestId, phoneNumberId, wabaId, token, basePublica } = input;
   const t = (texto: string) => traduzir(texto, input.idioma);
+
+  // A API oficial é EXTRA cobrado à parte (decisão do dono, 24/12/2026): sem o
+  // extra ligado pelo dono da plataforma, nem a Meta é consultada. Vale para a
+  // conexão manual e para o botão "Conectar com a Meta", que passam por aqui.
+  const extra = await verificarExtra(organizationId, "api_oficial");
+  if (!extra.ok) {
+    return {
+      ok: false,
+      code: extra.code,
+      message:
+        extra.code === "billing_extra"
+          ? t("A API oficial do WhatsApp é contratada à parte. Fale com o suporte para ativar.")
+          : t(extra.message),
+      status: extra.status,
+    };
+  }
 
   // VALIDA ANTES DE GRAVAR — a rota não sabe com quem fala; ela pergunta se a
   // credencial presta e o canal responde.

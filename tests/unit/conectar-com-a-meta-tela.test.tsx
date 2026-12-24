@@ -56,9 +56,24 @@ describe("Conectar com a Meta", () => {
     expect(container.textContent).toBe("");
   });
 
+  it("empresa sem o extra contratado: aviso de contratar, sem botão nem janela da Meta", async () => {
+    getMock.mockResolvedValue({ data: { disponivel: true, contratado: false } });
+    montar();
+    expect(await screen.findByTestId("api-oficial-nao-contratada")).toHaveTextContent(
+      "contratada à parte",
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("com o cadastro fácil: o clique abre a janela da Meta na hora, com a configuração", async () => {
     getMock.mockResolvedValue({
-      data: { disponivel: true, app_id: "111111111", config_id: "222222222", versao: "v22.0" },
+      data: {
+        disponivel: true,
+        contratado: true,
+        app_id: "111111111",
+        config_id: "222222222",
+        versao: "v22.0",
+      },
     });
     montar();
     const botao = await screen.findByRole("button", { name: "Conectar com a Meta" });
@@ -74,7 +89,13 @@ describe("Conectar com a Meta", () => {
 
   it("os IDs só valem vindos da Meta; o código vai ao servidor com eles", async () => {
     getMock.mockResolvedValue({
-      data: { disponivel: true, app_id: "111111111", config_id: "222222222", versao: "v22.0" },
+      data: {
+        disponivel: true,
+        contratado: true,
+        app_id: "111111111",
+        config_id: "222222222",
+        versao: "v22.0",
+      },
     });
     postMock.mockResolvedValue({ data: { displayName: "Loja", phoneNumber: "+5511999999999" } });
     montar();

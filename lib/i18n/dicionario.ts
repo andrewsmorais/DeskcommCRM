@@ -21071,6 +21071,8 @@ export const DICIONARIO: Traducoes = {
   "A Meta não devolveu os dados da conta. Tente de novo.": { es: "Meta no devolvió los datos de la cuenta. Inténtalo de nuevo." },
   "O cadastro fácil da Meta não está configurado nesta instalação.": { es: "El registro fácil de Meta no está configurado en esta instalación." },
   "A Meta recusou a autorização. Tente conectar de novo.": { es: "Meta rechazó la autorización. Intenta conectar de nuevo." },
+  "API oficial do WhatsApp": { es: "API oficial de WhatsApp" },
+  "A API oficial do WhatsApp é contratada à parte. Fale com o suporte para ativar.": { es: "La API oficial de WhatsApp se contrata aparte. Habla con soporte para activarla." },
 };
 /**
  * Traduz, ou devolve o próprio texto.

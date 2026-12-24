@@ -24,6 +24,7 @@ import {
   registrarNumeroNaNuvem,
   trocarCodigoPorToken,
 } from "@/lib/channels/meta/cadastro-facil";
+import { verificarExtra } from "@/lib/billing/extras";
 import { conectarCanalOficial } from "@/lib/channels/meta/conectar-canal-oficial";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { basePublicaDoWebhookMeta } from "@/lib/webhooks/url-publica";
@@ -48,15 +49,19 @@ export async function GET(): Promise<NextResponse> {
   const authz = await requireRole("admin", { requestId, resource: "channels_official" });
   if (!authz.ok) return authz.response;
   const config = await configuracaoDoCadastroFacil();
+  if (!config) return ok({ disponivel: false }, { requestId });
+  // Sem o extra, o botão vira o aviso de contratar: a janela da Meta não abre
+  // para uma conexão que o servidor recusaria no fim.
+  const extra = await verificarExtra(authz.org.orgId, "api_oficial");
+  if (!extra.ok) return ok({ disponivel: true, contratado: false }, { requestId });
   return ok(
-    config
-      ? {
-          disponivel: true,
-          app_id: config.appId,
-          config_id: config.configId,
-          versao: config.versao,
-        }
-      : { disponivel: false },
+    {
+      disponivel: true,
+      contratado: true,
+      app_id: config.appId,
+      config_id: config.configId,
+      versao: config.versao,
+    },
     { requestId },
   );
 }

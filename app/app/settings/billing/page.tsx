@@ -138,6 +138,7 @@ export default async function BillingPage() {
     prospeccao: t("Prospecção e campanhas (disparo em massa)"),
     ligacoes: t("Ligações por IA e Cold Call"),
     nota_de_voz: t("Respostas da IA em nota de voz"),
+    api_oficial: t("API oficial do WhatsApp"),
   };
   const formatDate = (date: string) =>
     format(new Date(date), "dd 'de' MMMM 'de' yyyy", { locale: localeDeData(idioma) });
