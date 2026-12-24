@@ -27,6 +27,8 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import { copyToClipboard } from "@/lib/clipboard";
 
+import { CadastroFacilDaMeta } from "./_cadastro-facil";
+
 interface Props {
   /**
    * SE existe chave gravada — nunca QUAL, nem cifrada. Mesma disciplina de
@@ -40,6 +42,11 @@ interface Props {
   /** O par está no `.env` desta instalação (o piso de rollback). */
   readonly temNoAmbiente: boolean;
   readonly leituraFalhou: boolean;
+  /**
+   * Os dois IDs PÚBLICOS do cadastro fácil (migration 0602). Ausente = a seção
+   * não aparece (testes antigos, ou quem renderiza só o formulário do segredo).
+   */
+  readonly cadastroFacil?: { readonly appId: string; readonly configId: string };
 }
 
 /** O piso do schema da action. Abaixo disso o Zod recusa e a tela culparia o dono. */
@@ -52,6 +59,7 @@ export function FormularioDaMeta({
   atualizadoEm,
   temNoAmbiente,
   leituraFalhou,
+  cadastroFacil,
 }: Props) {
   const t = useT();
   const router = useRouter();
@@ -261,6 +269,10 @@ export function FormularioDaMeta({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {cadastroFacil ? (
+        <CadastroFacilDaMeta appId={cadastroFacil.appId} configId={cadastroFacil.configId} />
+      ) : null}
     </div>
   );
 }

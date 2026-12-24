@@ -1005,3 +1005,11 @@ nomes no menu). Conferido no código:
 - Botão "Ativar recuperação de vendas" (`app/app/webhooks/_components/RecuperacaoDeVendas.tsx`, rota `app/api/v1/webhook-sources/[id]/recuperacao`, fluxos em `lib/vendas/recuperacao-pronta.ts`): cria etapas e 3 rascunhos; quem liga é a pessoa, pelo publish de sempre.
 - Pagamento confirmado em todos os planos (decisão do dono, 24/12): `ehEtapaDePago` em `lib/billing/followup-pelo-chatbot.ts`. Efeito colateral aceito: no Essencial, a etapa de ganho de qualquer funil passa a aceitar follow-up de texto pela etapa.
 - Venda paga sem etapa "Pago" vai para a etapa de ganho (`etapaDoEvento`).
+
+### 24/12/2026 — API oficial do WhatsApp fácil (V9, branch `chataionline/api-oficial-facil`)
+- Botão "Conectar com a Meta" (Embedded Signup) em Conexões › API Oficial: `components/connections/ConectarComAMeta.tsx`; rota `app/api/v1/channels/official/cadastro-facil` (troca o código por token no servidor, registra o número, grava o canal).
+- Gravação do canal oficial extraída para `lib/channels/meta/conectar-canal-oficial.ts` (manual e botão usam o mesmo caminho: cota, ressurreição, cifra, webhook).
+- Admin › API Oficial (Meta): novos campos "ID do app" e "ID da configuração" (migration 0602, colunas públicas em `platform_meta_app`; reserva `META_APP_ID`/`META_EMBEDDED_SIGNUP_CONFIG_ID`).
+- Passos do dono na Meta: app de desenvolvedor do tipo Empresa com o produto WhatsApp, verificação da empresa, acesso avançado (`whatsapp_business_management`, `whatsapp_business_messaging`) e uma configuração de Login do Facebook para Empresas do tipo "WhatsApp Embedded Signup". Domínio do CRM nos domínios permitidos do SDK.
+- Ainda NÃO decidido: se a API oficial entra em algum plano ou segue "cobrada à parte" (a página de vendas diz à parte; o CRM não bloqueia hoje).
+- Não testado com conta real da Meta (precisa do app aprovado).

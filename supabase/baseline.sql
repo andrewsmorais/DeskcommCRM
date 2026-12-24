@@ -54807,6 +54807,29 @@ do $f$ begin perform public.fn_aplicar_travas_de_suporte(); end $f$;
 -- auditoria run-6 o aceite recusa token sem linha, e aqui a escrita que não tem
 -- dono pelo login sai.
 revoke insert, delete, truncate on public.team_invites from anon, authenticated;
+-- ---- cadastro fácil da API oficial: ID do app e da configuração (migration 0602) ----
+--
+-- O botão "Conectar com a Meta" de Conexões › API Oficial abre a janela da
+-- própria Meta: o cliente entra com o Facebook, escolhe ou cria a conta do
+-- WhatsApp Business e o número, e volta com tudo ligado — sem copiar WABA ID,
+-- número ou token à mão.
+--
+-- Para isso a instalação precisa de dois valores PÚBLICOS do app da Meta: o ID
+-- do app (vai para o navegador no FB.init) e o ID da configuração do Login do
+-- Facebook para Empresas (vai no FB.login). Nenhum dos dois é segredo — o App
+-- Secret continua cifrado em `app_secret_encrypted` e não sai do servidor.
+--
+-- Colunas de texto simples, opcionais: sem elas o botão não aparece e a conexão
+-- manual segue igual. O `.env` (META_APP_ID / META_EMBEDDED_SIGNUP_CONFIG_ID)
+-- continua valendo como reserva.
+alter table public.platform_meta_app add column if not exists app_id text;
+alter table public.platform_meta_app add column if not exists embedded_signup_config_id text;
+
+comment on column public.platform_meta_app.app_id is
+  'ID do app da Meta (público): vai ao navegador no FB.init do cadastro fácil. Vazio = usa META_APP_ID do .env.';
+comment on column public.platform_meta_app.embedded_signup_config_id is
+  'ID da configuração do Login do Facebook para Empresas (público), do tipo "WhatsApp Embedded Signup". Vazio = usa META_EMBEDDED_SIGNUP_CONFIG_ID do .env; sem nenhum dos dois o botão "Conectar com a Meta" não aparece.';
+
 do $f$ begin perform public.fn_aplicar_travas_de_suporte(); end $f$;
 
 notify pgrst, 'reload schema';

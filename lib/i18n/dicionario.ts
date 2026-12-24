@@ -21052,6 +21052,25 @@ export const DICIONARIO: Traducoes = {
   "Confirmação do pagamento": { es: "Confirmación del pago" },
   "Pelo aviso de venda": { es: "Por el aviso de venta" },
   "Manual por enquanto": { es: "Manual por ahora" },
+  // Cadastro fácil da API oficial (Embedded Signup), 24/12/2026.
+  "Salvo.": { es: "Guardado." },
+  "Confira os dois números: só dígitos, do jeito que aparecem no painel da Meta.": { es: "Revisa los dos números: solo dígitos, tal como aparecen en el panel de Meta." },
+  "Botão “Conectar com a Meta” para as empresas": { es: "Botón “Conectar con Meta” para las empresas" },
+  "Ligado: em Conexões › API Oficial, cada empresa vê o botão e conecta o número sem copiar nenhum código.": { es: "Activado: en Conexiones › API Oficial, cada empresa ve el botón y conecta el número sin copiar ningún código." },
+  "Preencha os dois números abaixo para cada empresa conectar o WhatsApp oficial com um botão, como na Umbler. Precisa também da chave secreta acima.": { es: "Completa los dos números de abajo para que cada empresa conecte el WhatsApp oficial con un botón. También se necesita la clave secreta de arriba." },
+  "ID do app": { es: "ID de la app" },
+  "No painel de desenvolvedor da Meta, no topo da página do seu app.": { es: "En el panel de desarrolladores de Meta, arriba en la página de tu app." },
+  "ID da configuração": { es: "ID de la configuración" },
+  "Em Login do Facebook para Empresas › Configurações: crie uma do tipo “WhatsApp Embedded Signup” e copie o ID.": { es: "En Inicio de sesión con Facebook para empresas › Configuraciones: crea una del tipo “WhatsApp Embedded Signup” y copia el ID." },
+  "Não deu para abrir a janela da Meta. Confira se o navegador não está bloqueando e tente de novo.": { es: "No se pudo abrir la ventana de Meta. Revisa que el navegador no la esté bloqueando e inténtalo de nuevo." },
+  "A conexão com a Meta foi cancelada.": { es: "La conexión con Meta fue cancelada." },
+  "A Meta não informou o número escolhido. Termine todos os passos da janela e tente de novo.": { es: "Meta no informó el número elegido. Completa todos los pasos de la ventana e inténtalo de nuevo." },
+  "Trocar o número pela Meta": { es: "Cambiar el número con Meta" },
+  "Conectar com a Meta": { es: "Conectar con Meta" },
+  "Abre a janela da Meta: entre com o seu Facebook, escolha ou crie a conta do WhatsApp Business e o número. Quando terminar, o canal já volta ligado aqui, sem copiar nenhum código.": { es: "Abre la ventana de Meta: entra con tu Facebook, elige o crea la cuenta de WhatsApp Business y el número. Al terminar, el canal vuelve conectado aquí, sin copiar ningún código." },
+  "A Meta não devolveu os dados da conta. Tente de novo.": { es: "Meta no devolvió los datos de la cuenta. Inténtalo de nuevo." },
+  "O cadastro fácil da Meta não está configurado nesta instalação.": { es: "El registro fácil de Meta no está configurado en esta instalación." },
+  "A Meta recusou a autorização. Tente conectar de novo.": { es: "Meta rechazó la autorización. Intenta conectar de nuevo." },
 };
 /**
  * Traduz, ou devolve o próprio texto.

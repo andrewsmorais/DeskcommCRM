@@ -338,6 +338,7 @@ export const AUDIT_ACTIONS = [
   "prospecting.whatsapp_checked",
   "channel.pairing_code_requested",
   "channel.social_configured",
+  "channel.official_embedded_signup",
   "channel.webchat_created",
   "channel.webchat_updated",
   "channel.ai_access_updated",

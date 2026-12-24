@@ -53,19 +53,29 @@ export default async function Page() {
     .eq("id", 1)
     .maybeSingle();
 
-  const linha = data as
-    | {
-        app_secret_encrypted: string | null;
-        verify_token_encrypted: string | null;
-        verify_token_created_at: string | null;
-        updated_at: string | null;
-      }
-    | null;
+  const linha = data as {
+    app_secret_encrypted: string | null;
+    verify_token_encrypted: string | null;
+    verify_token_created_at: string | null;
+    updated_at: string | null;
+  } | null;
 
   // O `.env` é o piso de rollback (`lib/channels/meta/app.ts`). Dizer que ele
   // existe é o que torna a precedência visível: sem isto, quem tem o par no
   // arquivo abre a tela vazia e conclui que o canal oficial não recebe nada.
   const doAmbiente = appDaMetaDoAmbiente();
+
+  // Leitura própria: as duas colunas chegam na migration 0602, e num banco sem
+  // ela o select de cima falharia inteiro por causa de um extra.
+  const { data: ids } = await createAdminClient()
+    .from("platform_meta_app")
+    .select("app_id, embedded_signup_config_id")
+    .eq("id", 1)
+    .maybeSingle();
+  const idsLidos = ids as {
+    app_id?: string | null;
+    embedded_signup_config_id?: string | null;
+  } | null;
 
   return (
     <FormularioDaMeta
@@ -77,6 +87,11 @@ export default async function Page() {
       // Leitura que falhou não pode virar "nunca configurado": essa frase
       // levaria o dono a gerar um token por cima do que já está colado na Meta.
       leituraFalhou={Boolean(error)}
+      // Públicos (vão ao navegador no FB.init de qualquer forma): não são segredo.
+      cadastroFacil={{
+        appId: idsLidos?.app_id ?? "",
+        configId: idsLidos?.embedded_signup_config_id ?? "",
+      }}
     />
   );
 }
