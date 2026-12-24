@@ -12,7 +12,8 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
  * que roda a validação e a régua do plano. Vale em todos os planos.
  *
  * Idempotente: rodar de novo não cria etapa nem fluxo repetido. O fluxo que já
- * existe com o mesmo nome é devolvido como está.
+ * dispara na etapa deste funil é devolvido como está; outra fonte noutro funil
+ * ganha os seus, com o nome do funil junto.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -75,6 +76,16 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     );
   }
 
+  const { data: funil, error: funilErr } = await supabase
+    .from("crm_pipelines")
+    .select("name")
+    .eq("id", pipelineId)
+    .eq("organization_id", org.orgId)
+    .maybeSingle();
+  if (funilErr) return fail("internal_error", funilErr.message, 500, { requestId });
+  if (!funil) return fail("not_found", t("Funil não encontrado."), 404, { requestId });
+  const nomeDoPipeline = String((funil as { name: string }).name);
+
   const lerEtapas = async (): Promise<EtapaDoFunil[]> => {
     const { data, error } = await supabase
       .from("crm_stages")
@@ -122,20 +133,44 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     if (!etapa) continue;
     const mensagens = pronto.toques.map((toque) => toque.texto);
 
-    const { data: existente, error: lerErr } = await supabase
+    // O nome é por ORGANIZAÇÃO, e a loja pode ter mais de uma fonte, cada uma
+    // no seu funil. O fluxo que já existe só é "este" quando dispara na etapa
+    // deste funil; senão o fluxo deste funil leva o nome do funil junto.
+    const nomeDoFunil = `${pronto.nome} · ${nomeDoPipeline}`;
+    const { data: existentes, error: lerErr } = await supabase
       .from("followup_flow_pointers")
-      .select("id, status")
+      .select("id, name, status, trigger_config")
       .eq("organization_id", org.orgId)
-      .eq("name", pronto.nome)
-      .maybeSingle();
+      .in("name", [pronto.nome, nomeDoFunil]);
     if (lerErr) return fail("internal_error", lerErr.message, 500, { requestId });
+    const lidos = (existentes ?? []) as {
+      id: string;
+      name: string;
+      status: string;
+      trigger_config: { params?: { stage_id?: unknown } } | null;
+    }[];
+    const existente = lidos.find((e) => e.trigger_config?.params?.stage_id === etapa.id);
     if (existente) {
-      const e = existente as { id: string; status: string };
       fluxos.push({
-        id: e.id,
-        nome: pronto.nome,
+        id: existente.id,
+        nome: existente.name,
         etapa: etapa.name,
-        status: e.status,
+        status: existente.status,
+        ja_existia: true,
+        mensagens,
+      });
+      continue;
+    }
+    const nomeLivre = lidos.some((e) => e.name === pronto.nome) ? nomeDoFunil : pronto.nome;
+    if (lidos.some((e) => e.name === nomeLivre)) {
+      // O nome com o funil já existe, mas aponta para outra etapa (ela foi
+      // trocada à mão): não duplica; a pessoa ajusta pela tela de follow-up.
+      const outro = lidos.find((e) => e.name === nomeLivre)!;
+      fluxos.push({
+        id: outro.id,
+        nome: outro.name,
+        etapa: etapa.name,
+        status: outro.status,
         ja_existia: true,
         mensagens,
       });
@@ -152,7 +187,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
       .from("followup_flow_pointers")
       .insert({
         organization_id: org.orgId,
-        name: pronto.nome,
+        name: nomeLivre,
         draft_graph: grafo.data,
         trigger_config: gatilho.data,
         handoff_policy: "pause",
@@ -173,7 +208,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
       resourceId: c.id,
       requestId,
       metadata: {
-        name: pronto.nome,
+        name: nomeLivre,
         origem: "recuperacao_de_vendas",
         papel: pronto.papel,
         stage_id: etapa.id,
@@ -181,7 +216,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     });
     fluxos.push({
       id: c.id,
-      nome: pronto.nome,
+      nome: nomeLivre,
       etapa: etapa.name,
       status: c.status,
       ja_existia: false,
