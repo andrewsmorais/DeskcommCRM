@@ -13,6 +13,9 @@ vi.mock("next/link", () => ({
 type Chamada = { url: string; metodo: string; corpo: Record<string, unknown> | null };
 let chamadas: Chamada[] = [];
 
+let ia = { disponivel: false, restantes: 5, limite: 5 };
+let respostaIa: { status: number; corpo: unknown } = { status: 200, corpo: {} };
+
 function simularRede(o: {
   agente?: "ok" | "cota" | "queda";
   fluxo?: "ok" | "falha";
@@ -23,6 +26,11 @@ function simularRede(o: {
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
       const metodo = init?.method ?? "GET";
+      if (url === "/api/v1/atendimento/texto-com-ia") {
+        if (metodo === "GET") return new Response(JSON.stringify({ data: ia }), { status: 200 });
+        chamadas.push({ url, metodo, corpo: JSON.parse(String(init?.body)) });
+        return new Response(JSON.stringify(respostaIa.corpo), { status: respostaIa.status });
+      }
       chamadas.push({ url, metodo, corpo: init?.body ? JSON.parse(String(init.body)) : null });
       if (url === "/api/v1/ai/agents") {
         if (o.agente === "queda") throw new Error("rede");
@@ -52,6 +60,8 @@ function simularRede(o: {
 
 beforeEach(() => {
   chamadas = [];
+  ia = { disponivel: false, restantes: 5, limite: 5 };
+  respostaIa = { status: 200, corpo: {} };
 });
 
 describe("Montar meu atendimento", () => {
@@ -135,5 +145,70 @@ describe("Montar meu atendimento", () => {
     expect(screen.getByRole("alert").textContent).toContain("não deu para criar o chatbot");
     expect(screen.getByRole("link", { name: "Revisar o agente" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Revisar o chatbot" })).toBeNull();
+  });
+
+  it("sem IA disponível, a parte de adaptar não aparece", async () => {
+    simularRede({});
+    render(<MontarAtendimento />);
+    fireEvent.click(screen.getAllByRole("radio")[0]!);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByLabelText("Adaptar ao seu negócio com IA (opcional)")).toBeNull();
+  });
+
+  it("adaptar com IA mostra o texto para revisar, e o agente é criado com o texto EDITADO", async () => {
+    ia = { disponivel: true, restantes: 5, limite: 5 };
+    respostaIa = {
+      status: 200,
+      corpo: {
+        data: { instrucoes: "REGRAS\n\nSobre a empresa:\n- Zé", sobre: "- Zé", restantes: 4 },
+      },
+    };
+    simularRede({});
+    render(<MontarAtendimento />);
+    fireEvent.click(screen.getByRole("radio", { name: /Barbearia/ }));
+    const caixa = await screen.findByLabelText("Adaptar ao seu negócio com IA (opcional)");
+    expect(screen.getByRole("button", { name: "Adaptar com IA" })).toBeDisabled();
+    fireEvent.change(caixa, { target: { value: "Barbearia do Zé, Centro, terça a sábado." } });
+    fireEvent.click(screen.getByRole("button", { name: "Adaptar com IA" }));
+
+    const texto = await screen.findByLabelText("Instruções do agente (revise antes de criar)");
+    expect(texto).toHaveValue("REGRAS\n\nSobre a empresa:\n- Zé");
+    expect(screen.getByText(/Restam 4 de 5 hoje/)).toBeTruthy();
+    expect(chamadas[0]?.corpo).toEqual({
+      pacote_id: "barbearia",
+      descricao: "Barbearia do Zé, Centro, terça a sábado.",
+    });
+
+    fireEvent.change(texto, { target: { value: "REGRAS\n\nSobre a empresa:\n- Zé, desde 1990" } });
+    fireEvent.click(screen.getByRole("button", { name: "Montar agente e chatbot" }));
+    await waitFor(() =>
+      expect(screen.getByText("Pronto! Seu atendimento foi montado")).toBeTruthy(),
+    );
+    const agente = chamadas.find((c) => c.url === "/api/v1/ai/agents");
+    expect((agente?.corpo?.version as { system_prompt: string }).system_prompt).toBe(
+      "REGRAS\n\nSobre a empresa:\n- Zé, desde 1990",
+    );
+  });
+
+  it("limite do dia: mostra o aviso, zera as restantes e o texto pronto continua", async () => {
+    ia = { disponivel: true, restantes: 1, limite: 5 };
+    respostaIa = {
+      status: 429,
+      corpo: {
+        error: { code: "limite_diario", message: "Você já usou as criações com IA de hoje." },
+      },
+    };
+    simularRede({});
+    render(<MontarAtendimento />);
+    fireEvent.click(screen.getAllByRole("radio")[0]!);
+    const caixa = await screen.findByLabelText("Adaptar ao seu negócio com IA (opcional)");
+    fireEvent.change(caixa, { target: { value: "Uma descrição com mais de vinte letras." } });
+    fireEvent.click(screen.getByRole("button", { name: "Adaptar com IA" }));
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toContain("criações com IA de hoje"),
+    );
+    expect(screen.getByText(/Restam 0 de 5 hoje/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Adaptar com IA" })).toBeDisabled();
+    expect(screen.queryByLabelText("Instruções do agente (revise antes de criar)")).toBeNull();
   });
 });

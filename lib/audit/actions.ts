@@ -1198,6 +1198,9 @@ export const AUDIT_ACTIONS = [
   "billing.extras_alterados",
   // Pergunta respondida pelo assistente do botão Ajuda (app/api/v1/ajuda).
   "ajuda.pergunta",
+  // Texto "Sobre a empresa" gerado pela IA na tela Montar meu atendimento
+  // (app/api/v1/atendimento/texto-com-ia). Também é o contador do teto diário.
+  "atendimento.texto_gerado",
   // A chave POR GRUPO "Permitir que a IA responda neste grupo" (#2729,
   // migration 0653). Duas ações, e não `channel.group_enabled` com um campo no
   // metadata: ligar o grupo (entrar na inbox, mexer no filtro do WhatsApp) e

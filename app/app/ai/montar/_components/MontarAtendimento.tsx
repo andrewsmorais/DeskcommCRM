@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/hooks/i18n/useT";
 import { PACOTES_POR_NEGOCIO, modeloDoPacote } from "@/lib/atendimento/pacotes";
 import { montarIdeia } from "@/lib/chatbot/ideias";
@@ -26,6 +27,21 @@ export function MontarAtendimento() {
   const [montando, setMontando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [resultado, setResultado] = useState<Resultado | null>(null);
+  // Parte 2: a IA da plataforma escreve "Sobre a empresa"; o texto volta para revisão.
+  const [descricao, setDescricao] = useState("");
+  const [instrucoes, setInstrucoes] = useState<string | null>(null);
+  const [ia, setIa] = useState<{ disponivel: boolean; restantes: number; limite: number } | null>(
+    null,
+  );
+  const [adaptando, setAdaptando] = useState(false);
+  const [erroDaIa, setErroDaIa] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/v1/atendimento/texto-com-ia")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => j?.data && setIa(j.data))
+      .catch(() => null);
+  }, []);
 
   const pacote = PACOTES_POR_NEGOCIO.find((p) => p.id === id) ?? null;
   const modelo = pacote ? modeloDoPacote(pacote) : undefined;
@@ -33,12 +49,50 @@ export function MontarAtendimento() {
   function escolher(novo: string) {
     setId(novo);
     setErro(null);
+    // O texto adaptado é composto com as regras do ramo: trocou de ramo, recomeça.
+    setInstrucoes(null);
+    setErroDaIa(null);
     const p = PACOTES_POR_NEGOCIO.find((x) => x.id === novo);
     if (p) setNome(t(p.nomeDoAgente));
   }
 
+  async function adaptar() {
+    if (!pacote || descricao.trim().length < 20) return;
+    setAdaptando(true);
+    setErroDaIa(null);
+    try {
+      const res = await fetch("/api/v1/atendimento/texto-com-ia", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pacote_id: pacote.id, descricao: descricao.trim() }),
+      }).catch(() => null);
+      const json = res ? await res.json().catch(() => null) : null;
+      if (res?.ok && json?.data?.instrucoes) {
+        setInstrucoes(json.data.instrucoes);
+        setIa((atual) => (atual ? { ...atual, restantes: json.data.restantes } : atual));
+        return;
+      }
+      if (res?.status === 429 && json?.error?.code === "limite_diario") {
+        setIa((atual) => (atual ? { ...atual, restantes: 0 } : atual));
+      }
+      const restantes = json?.error?.details?.restantes;
+      if (typeof restantes === "number") {
+        setIa((atual) => (atual ? { ...atual, restantes } : atual));
+      }
+      setErroDaIa(
+        json?.error?.message ?? t("A IA não conseguiu escrever o texto agora. Tente de novo."),
+      );
+    } finally {
+      setAdaptando(false);
+    }
+  }
+
   async function montar() {
     if (!pacote || !modelo || !nome.trim()) return;
+    if (instrucoes !== null && instrucoes.trim().length < 10) {
+      setErro(t("As instruções do agente estão vazias. Escreva o texto ou volte ao texto pronto."));
+      return;
+    }
     setMontando(true);
     setErro(null);
     try {
@@ -48,7 +102,7 @@ export function MontarAtendimento() {
         body: JSON.stringify({
           name: nome.trim(),
           version: {
-            system_prompt: pacote.instrucoes,
+            system_prompt: (instrucoes ?? pacote.instrucoes).trim(),
             handoff_keywords: pacote.passarParaEquipe,
             // Rascunho: o número de WhatsApp se escolhe ao publicar.
             channel_session_id: null,
@@ -168,6 +222,59 @@ export function MontarAtendimento() {
               "Você poderá editar tudo depois. Os ramos de saúde (clínica, dentista, estética, farmácia) já saem com a regra de não dar orientação de saúde e passar para a equipe.",
             )}
           </p>
+          {ia?.disponivel && (
+            <div className="space-y-2 rounded-md border p-3">
+              <Label htmlFor="descricao-do-negocio">
+                {t("Adaptar ao seu negócio com IA (opcional)")}
+              </Label>
+              <Textarea
+                id="descricao-do-negocio"
+                rows={4}
+                maxLength={1500}
+                value={descricao}
+                onChange={(e) => setDescricao(e.target.value)}
+                placeholder={t(
+                  "Ex.: Barbearia do Zé, no bairro Centro. Corte, barba e sobrancelha. Atendemos de terça a sábado, das 9h às 19h. Aceitamos Pix e cartão. Falamos de um jeito descontraído.",
+                )}
+              />
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  'Conte o nome, os serviços, os horários, o endereço e o jeito de falar. A IA escreve a parte "Sobre a empresa" do agente; as regras de segurança do seu ramo continuam iguais. Você revisa antes de criar.',
+                )}{" "}
+                {t("Restam {n} de {total} hoje.")
+                  .replace("{n}", String(ia.restantes))
+                  .replace("{total}", String(ia.limite))}
+              </p>
+              {erroDaIa && (
+                <p role="alert" className="rounded-md border border-destructive/40 p-2 text-sm">
+                  {erroDaIa}
+                </p>
+              )}
+              <Button
+                variant="outline"
+                onClick={adaptar}
+                disabled={adaptando || ia.restantes <= 0 || descricao.trim().length < 20}
+              >
+                {adaptando ? t("Escrevendo…") : t("Adaptar com IA")}
+              </Button>
+            </div>
+          )}
+          {instrucoes !== null && (
+            <div className="space-y-1.5">
+              <Label htmlFor="instrucoes-do-agente">
+                {t("Instruções do agente (revise antes de criar)")}
+              </Label>
+              <Textarea
+                id="instrucoes-do-agente"
+                rows={14}
+                value={instrucoes}
+                onChange={(e) => setInstrucoes(e.target.value)}
+              />
+              <Button variant="ghost" size="sm" onClick={() => setInstrucoes(null)}>
+                {t("Voltar ao texto pronto")}
+              </Button>
+            </div>
+          )}
           {erro && (
             <p role="alert" className="rounded-md border border-destructive/40 p-3 text-sm">
               {erro}
