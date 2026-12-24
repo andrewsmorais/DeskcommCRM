@@ -1022,3 +1022,9 @@ nomes no menu). Conferido no código:
 - Recuperado = abandonou e pagou 30 min depois ou mais (a Shopify avisa o checkout assim que ele começa; sem o piso toda compra contaria).
 - Limite conhecido: a Kiwify não informa o valor de forma confiável; esses pedidos aparecem na lista e a tela diz quantos ficaram fora da soma.
 - Não medido: loja real.
+
+## 24/12/2026 — versão 2.8.0 cortada e página de vendas juntada
+
+- CRM 2.8.0: API oficial fácil, botão de WhatsApp para a loja, painel "Vendas da loja" e recuperação de vendas (migrations 0602 e 0603).
+- Página de vendas (repo Qwen): pedidos 4 (aparecer no Google e nas IAs), 5 (segunda auditoria de pagamento) e 6 (textos legais) juntados na branch `chataionline/escala-no-checkout`.
+- Falta: atualizar a VPS (CRM primeiro, depois a página) e configurar a API oficial da Meta.
