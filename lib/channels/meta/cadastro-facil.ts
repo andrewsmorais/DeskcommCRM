@@ -119,8 +119,15 @@ export async function trocarCodigoPorToken(
 
 /**
  * Registra o número na API de nuvem — o passo que a Meta exige para um número
- * novo poder mandar mensagem. Número que já estava registrado responde erro, e
- * isso é esperado: o desfecho só vai ao log, nunca derruba a conexão.
+ * NOVO poder mandar mensagem.
+ *
+ * Só registra quando a Meta diz que o número ainda não está na nuvem
+ * (`platform_type` diferente de `CLOUD_API`). Registrar de novo um número que
+ * já funciona trocaria o PIN dele por um que ninguém conhece, e quem um dia
+ * migrar o número precisaria redefini-lo no Gerenciador do WhatsApp.
+ *
+ * Falha só vai ao log, nunca derruba a conexão: o canal já está gravado, e o
+ * número que não registrou aparece pela saúde do canal.
  *
  * O PIN de seis dígitos é a verificação em duas etapas do número. É aleatório e
  * não é guardado; quem precisar dele troca pelo Gerenciador do WhatsApp.
@@ -131,6 +138,17 @@ export async function registrarNumeroNaNuvem(input: {
   versao: string;
   requestId: string;
 }): Promise<boolean> {
+  try {
+    const consulta = await fetch(
+      `${graphBaseUrl(input.versao)}/${input.phoneNumberId}?fields=platform_type`,
+      { headers: { Authorization: `Bearer ${input.token}` }, signal: AbortSignal.timeout(15_000) },
+    );
+    const atual = (await consulta.json().catch(() => ({}))) as { platform_type?: string };
+    if (consulta.ok && atual.platform_type === "CLOUD_API") return false;
+  } catch {
+    // Sem resposta da consulta, tenta registrar: número já registrado só
+    // devolve erro, que vai ao log.
+  }
   try {
     const res = await fetch(`${graphBaseUrl(input.versao)}/${input.phoneNumberId}/register`, {
       method: "POST",

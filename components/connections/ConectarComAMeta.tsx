@@ -80,6 +80,8 @@ export function ConectarComAMeta({ conectado }: { conectado: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const [enviando, setEnviando] = useState(false);
+  const [sdk, setSdk] = useState<FacebookSdk | null>(null);
+  const [sdkFalhou, setSdkFalhou] = useState(false);
   const ids = useRef<{ waba_id?: string; phone_number_id?: string }>({});
 
   const { data } = useQuery({
@@ -103,11 +105,10 @@ export function ConectarComAMeta({ conectado }: { conectado: boolean }) {
       }
       const m = msg as { type?: string; event?: string; data?: Record<string, unknown> };
       if (m?.type !== "WA_EMBEDDED_SIGNUP") return;
-      if (
-        m.event === "FINISH" ||
-        m.event === "FINISH_ONLY_WABA" ||
-        m.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING"
-      ) {
+      // Só o fim do cadastro com número. A coexistência com o app WhatsApp
+      // Business não é oferecida (featureType vazio): ela não pode passar pelo
+      // registro do número que o servidor faz.
+      if (m.event === "FINISH") {
         const d = m.data ?? {};
         ids.current = {
           waba_id: typeof d.waba_id === "string" ? d.waba_id : undefined,
@@ -119,15 +120,30 @@ export function ConectarComAMeta({ conectado }: { conectado: boolean }) {
     return () => window.removeEventListener("message", aoReceber);
   }, []);
 
-  if (!config?.disponivel) return null;
-  const { app_id, config_id, versao } = config;
+  // O SDK carrega ANTES do clique. O navegador só deixa abrir a janela da Meta
+  // dentro do próprio clique: esperar o script carregar depois dele faz o
+  // bloqueador de janelas engolir a janela, e a pessoa não vê nada acontecer.
+  const appIdPronto = config?.disponivel ? config.app_id : null;
+  const versaoPronta = config?.disponivel ? config.versao : null;
+  useEffect(() => {
+    if (!appIdPronto || !versaoPronta) return;
+    let vivo = true;
+    carregarSdk(appIdPronto, versaoPronta).then(
+      (fb) => vivo && setSdk(fb),
+      () => vivo && setSdkFalhou(true),
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [appIdPronto, versaoPronta]);
 
-  async function abrir() {
+  if (!config?.disponivel) return null;
+  const { config_id } = config;
+
+  function abrir() {
     ids.current = {};
-    let fb: FacebookSdk;
-    try {
-      fb = await carregarSdk(app_id, versao);
-    } catch {
+    const fb = sdk;
+    if (!fb) {
       toast.error(
         t(
           "Não deu para abrir a janela da Meta. Confira se o navegador não está bloqueando e tente de novo.",
@@ -194,7 +210,12 @@ export function ConectarComAMeta({ conectado }: { conectado: boolean }) {
           )}
         </p>
       </div>
-      <Button type="button" onClick={abrir} disabled={enviando} className="w-fit">
+      <Button
+        type="button"
+        onClick={abrir}
+        disabled={enviando || (!sdk && !sdkFalhou)}
+        className="w-fit"
+      >
         {enviando ? t("Conectando…") : t("Conectar com a Meta")}
       </Button>
     </Card>

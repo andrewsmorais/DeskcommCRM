@@ -96,7 +96,25 @@ describe("troca do código por token", () => {
 });
 
 describe("registro do número", () => {
-  it("número já registrado não derruba nada", async () => {
+  it("número que já está na nuvem não é registrado de novo (o PIN dele fica)", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ platform_type: "CLOUD_API" }), { status: 200 }),
+    );
+    expect(
+      await registrarNumeroNaNuvem({
+        phoneNumberId: "1234567",
+        token: "t",
+        versao: "v22.0",
+        requestId: "r",
+      }),
+    ).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("recusa do registro não derruba nada", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ platform_type: "NOT_APPLICABLE" }), { status: 200 }),
+    );
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ error: { message: "already registered" } }), { status: 400 }),
     );
@@ -110,7 +128,10 @@ describe("registro do número", () => {
     ).toBe(false);
   });
 
-  it("manda um PIN de seis dígitos", async () => {
+  it("número novo é registrado, com um PIN de seis dígitos", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ platform_type: "NOT_APPLICABLE" }), { status: 200 }),
+    );
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ success: true }), { status: 200 }));
     expect(
       await registrarNumeroNaNuvem({
@@ -121,7 +142,7 @@ describe("registro do número", () => {
       }),
     ).toBe(true);
     const corpo = JSON.parse(
-      String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body),
+      String((fetchMock.mock.calls[1] as [string, RequestInit])[1].body),
     ) as {
       pin: string;
     };

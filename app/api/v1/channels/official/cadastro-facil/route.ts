@@ -102,13 +102,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const registrado = await registrarNumeroNaNuvem({
-    phoneNumberId: parsed.data.phone_number_id,
-    token: troca.token,
-    versao: config.versao,
-    requestId,
-  });
-
   const resultado = await conectarCanalOficial({
     organizationId: authz.org.orgId,
     userId: authz.user.id,
@@ -122,6 +115,15 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (!resultado.ok) {
     return fail(resultado.code, resultado.message, resultado.status, { requestId });
   }
+
+  // DEPOIS de gravar: a gravação valida, com o token novo, que o número
+  // pertence à conta. Registrar antes seria agir sobre um par ainda não conferido.
+  const registrado = await registrarNumeroNaNuvem({
+    phoneNumberId: parsed.data.phone_number_id,
+    token: troca.token,
+    versao: config.versao,
+    requestId,
+  });
 
   void audit({
     action: "channel.official_embedded_signup",
