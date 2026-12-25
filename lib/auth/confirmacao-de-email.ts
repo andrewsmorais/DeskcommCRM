@@ -6,6 +6,7 @@ import { marcaDaSaida } from "@/lib/branding/saida";
 import { sendEmail } from "@/lib/email/roteador";
 import { montarConfirmacaoDeEmail } from "@/lib/emails-transacionais/modelos";
 import { env } from "@/lib/env";
+import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { MARCA_EMAIL_A_CONFIRMAR, precisaConfirmarEmail } from "@/lib/auth/email-a-confirmar";
 
@@ -200,6 +201,41 @@ export function contaDoCheckoutAReivindicar(user: {
 }
 
 /**
+ * O boas-vindas da conta criada pela página de vendas. O checkout cria a empresa
+ * direto, sem passar por `provision.ts` (o único que emitia `conta.criada`), e
+ * quem comprava nunca recebia o e-mail. O momento é a prova do e-mail. Reenvio
+ * não duplica (`dedupe_key` "boas_vindas"), e falhar aqui não barra a entrada.
+ */
+async function avisarContaConfirmada(userId: string): Promise<void> {
+  try {
+    const admin = createAdminClient();
+    const { data: vinculo } = await admin
+      .from("user_organizations")
+      .select("organization_id")
+      .eq("user_id", userId)
+      .is("revoked_at", null)
+      .limit(1)
+      .maybeSingle();
+    const org = vinculo?.organization_id as string | undefined;
+    if (!org) return;
+    const { error } = await admin.rpc(
+      "emit_event" as never,
+      {
+        p_event_type: "conta.criada",
+        p_entity_kind: "organization",
+        p_entity_id: org,
+        p_payload: { user_id: userId },
+        p_metadata: { source: "checkout" },
+        p_organization_id: org,
+      } as never,
+    );
+    if (error) logger.warn("[confirmar-email] emit conta.criada falhou", { organization_id: org });
+  } catch {
+    logger.warn("[confirmar-email] emit conta.criada lançou", {});
+  }
+}
+
+/**
  * Derruba senha, sessões (menos `manterSessao`), tokens de API e fatores de
  * dois passos, e marca a conta como reivindicada e com o e-mail provado.
  * Falha FECHADA: devolve `false` se qualquer passo falhar, e quem chama não
@@ -234,7 +270,9 @@ export async function reivindicarContaDoCheckout(
       conta_reivindicada_em: quando,
     },
   });
-  return !error;
+  if (error) return false;
+  await avisarContaConfirmada(userId);
+  return true;
 }
 
 /**
@@ -257,5 +295,7 @@ export async function marcarEmailConfirmado(userId: string, agora = Date.now()):
       email_confirmado_em: new Date(agora).toISOString(),
     },
   });
-  return !error;
+  if (error) return false;
+  await avisarContaConfirmada(userId);
+  return true;
 }
