@@ -1028,3 +1028,9 @@ nomes no menu). Conferido no código:
 - CRM 2.8.0: API oficial fácil, botão de WhatsApp para a loja, painel "Vendas da loja" e recuperação de vendas (migrations 0602 e 0603).
 - Página de vendas (repo Qwen): pedidos 4 (aparecer no Google e nas IAs), 5 (segunda auditoria de pagamento) e 6 (textos legais) juntados na branch `chataionline/escala-no-checkout`.
 - Falta: atualizar a VPS (CRM primeiro, depois a página) e configurar a API oficial da Meta.
+
+## 24/12/2026 — versão 2.8.1: e-mails conferidos
+
+- Conferido no Resend: domínio `chataionline.io` verificado e envio de teste entregue.
+- Corrigido: quem comprava pela página de vendas não recebia o boas-vindas (agora sai ao confirmar o e-mail); quem pagava por Pix/boleto era convidado a escolher plano e a 7 dias grátis (grátis é só no cartão); o convite mostrava "agent" em vez de "Atendente". Sem mudança de banco.
+- CRM e página já tinham sido atualizados na VPS na 2.8.0; falta atualizar para a 2.8.1 e fazer a compra de teste.
