@@ -89,6 +89,8 @@ export interface DbDosEmails {
   assinatura(organizationId: string): Promise<AssinaturaLida | null>;
   /** O último plano dito à pessoa, ou registrado como base. */
   ultimoPlano(organizationId: string): Promise<string | null>;
+  /** Já existe no livro um e-mail com esta chave? */
+  jaEnviou(organizationId: string, dedupeKey: string): Promise<boolean>;
   reservar(entrada: {
     organizationId: string;
     tipo: TipoDeEmail;
@@ -163,7 +165,43 @@ export async function aplicaEmailTransacional(
       const quem = await deps.db.destinatario(org, texto(row.payload?.user_id));
       if (!quem) return resultado("skipped", "sem_destinatario");
       const assinatura = await deps.db.assinatura(org);
+      const status = assinatura?.status ?? "";
+      const escolhido = assinatura ? planoComercial(assinatura.plan_type ?? "") : null;
+
+      // Um e-mail só para quem escolheu um plano (decisão do dono, 25/12/2026).
+      // Pagamento ainda não entrou (a reserva do checkout fica `suspended`, o Pix
+      // fica `pending`): o e-mail único sai quando o plano ativar.
+      if (escolhido && (status === "pending" || status === "suspended")) {
+        return resultado("skipped", "aguardando_pagamento");
+      }
+      const ativo = status === "trialing" || status === "active";
+      const comProposta =
+        escolhido === "escala" && escalaComProposta(assinatura?.limites_personalizados ?? null);
+      if (escolhido && ativo && (await deps.db.ultimoPlano(org))) {
+        return resultado("skipped", "ja_no_email_do_plano");
+      }
+
       const marca = await deps.marca(org);
+      // Escala por proposta tem números próprios: quem os conta é o `escala_ativo`.
+      if (assinatura && escolhido && ativo && !comProposta) {
+        return entregar(deps, {
+          org,
+          tipo: "plano_contratado",
+          dedupeKey: "boas_vindas",
+          planType: escolhido,
+          quem,
+          marca,
+          montar: () =>
+            montarPlanoContratado({
+              marca,
+              nome: primeiroNome(quem.nome),
+              plano: escolhido,
+              urlDoApp: deps.urlDoApp,
+              emTeste: status === "trialing",
+              resumo: resumoDaAssinatura(assinatura),
+            }),
+        });
+      }
       return entregar(deps, {
         org,
         tipo: "boas_vindas",
@@ -175,8 +213,8 @@ export async function aplicaEmailTransacional(
           montarBoasVindas({
             marca,
             nome: primeiroNome(quem.nome),
-            emTeste: assinatura?.status === "trialing",
-            temPlano: ["active", "pending", "past_due"].includes(assinatura?.status ?? ""),
+            emTeste: status === "trialing",
+            temPlano: ["active", "past_due"].includes(status),
             urlDoApp: deps.urlDoApp,
           }),
       });
@@ -242,12 +280,10 @@ export async function aplicaEmailTransacional(
         nome: primeiroNome(quem.nome),
         plano,
         urlDoApp: deps.urlDoApp,
-        resumo: {
-          ciclo: ciclo(assinatura.billing_cycle),
-          valorEmCentavos: assinatura.contracted_amount_cents,
-          proximaCobranca: dataOuNula(assinatura.expires_at ?? assinatura.current_period_end),
-        },
+        resumo: resumoDaAssinatura(assinatura),
       };
+      const boasVindas =
+        decisao.tipo === "contratado" && !(await deps.db.jaEnviou(org, "boas_vindas"));
       const tipo: TipoDeEmail =
         decisao.tipo === "contratado"
           ? "plano_contratado"
@@ -263,7 +299,11 @@ export async function aplicaEmailTransacional(
         marca,
         montar: () =>
           decisao.tipo === "contratado"
-            ? montarPlanoContratado(base)
+            ? montarPlanoContratado({
+                ...base,
+                boasVindas,
+                emTeste: assinatura.status === "trialing",
+              })
             : decisao.tipo === "melhorado"
               ? montarPlanoMelhorado({ ...base, anterior: decisao.anterior })
               : montarPlanoReduzido({ ...base, anterior: decisao.anterior }),
@@ -408,6 +448,14 @@ function linkDePagamento(v: string | null): string | null {
   } catch {
     return null;
   }
+}
+
+function resumoDaAssinatura(a: AssinaturaLida) {
+  return {
+    ciclo: ciclo(a.billing_cycle),
+    valorEmCentavos: a.contracted_amount_cents,
+    proximaCobranca: dataOuNula(a.expires_at ?? a.current_period_end),
+  };
 }
 
 function dataOuNula(v: string | null): Date | null {

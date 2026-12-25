@@ -37,6 +37,8 @@ function montar(o: {
   ultimoPlano?: string | null;
   destinatario?: boolean;
   jaRegistrado?: boolean;
+  /** As boas-vindas já saíram para esta organização. */
+  jaDeuBoasVindas?: boolean;
   envio?: { ok: true } | { ok: false; error: string };
 }) {
   const reservas: unknown[] = [];
@@ -61,6 +63,7 @@ function montar(o: {
               ...o.assinatura,
             },
       ultimoPlano: async () => o.ultimoPlano ?? null,
+      jaEnviou: async () => o.jaDeuBoasVindas ?? false,
       reservar: async (e) => {
         reservas.push(e);
         return o.jaRegistrado ? "ja_registrado" : "reservado";
@@ -87,6 +90,48 @@ describe("aplicaEmailTransacional", () => {
     const arg = m.enviar.mock.calls[0]![0];
     expect(arg.subject).toContain("Ana");
     expect(arg.to).toBe("ana@x.com");
+  });
+
+  it("quem escolheu plano recebe um e-mail só: boas-vindas com o plano", async () => {
+    const m = montar({ assinatura: { status: "trialing", plan_type: "impulso" } });
+    await aplicaEmailTransacional(m.deps, evento("conta.criada", { user_id: "u1" }));
+    expect(m.reservas[0]).toMatchObject({ dedupeKey: "boas_vindas", planType: "impulso" });
+    const arg = m.enviar.mock.calls[0]![0] as unknown as { subject: string; text: string };
+    expect(arg.subject).toContain("Bem-vindo");
+    expect(arg.subject).toContain("Impulso");
+    expect(arg.text).toContain("4 números de WhatsApp");
+    expect(arg.text).toContain("https://wa.me/5512981667389");
+  });
+
+  it("plano já contado num e-mail: a confirmação da conta não manda outro", async () => {
+    const m = montar({ assinatura: { status: "active" }, ultimoPlano: "essencial" });
+    const r = await aplicaEmailTransacional(m.deps, evento("conta.criada", { user_id: "u1" }));
+    expect(r.detail).toBe("ja_no_email_do_plano");
+    expect(m.enviar).not.toHaveBeenCalled();
+  });
+
+  it("pagamento ainda não entrou: espera o plano ativar", async () => {
+    for (const status of ["pending", "suspended"] as const) {
+      const m = montar({ assinatura: { status } });
+      const r = await aplicaEmailTransacional(m.deps, evento("conta.criada", { user_id: "u1" }));
+      expect(r.detail).toBe("aguardando_pagamento");
+      expect(m.enviar).not.toHaveBeenCalled();
+    }
+  });
+
+  it("sem plano: só as boas-vindas", async () => {
+    const m = montar({ assinatura: null });
+    await aplicaEmailTransacional(m.deps, evento("conta.criada", { user_id: "u1" }));
+    expect(m.enviar.mock.calls[0]![0].tipo).toBe("boas_vindas");
+    expect(m.reservas[0]).toMatchObject({ planType: null });
+  });
+
+  it("quem já recebeu as boas-vindas não as lê de novo no e-mail do plano", async () => {
+    const m = montar({ jaDeuBoasVindas: true });
+    await aplicaEmailTransacional(m.deps, evento("plano.alterado"));
+    const arg = m.enviar.mock.calls[0]![0] as unknown as { subject: string; text: string };
+    expect(arg.subject).not.toContain("Bem-vindo");
+    expect(arg.text).not.toContain("3 passos");
   });
 
   it("reentrega: ja_registrado não envia de novo", async () => {

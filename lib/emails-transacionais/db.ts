@@ -76,6 +76,18 @@ export function criarDbDosEmails(admin: Admin): DbDosEmails {
       return (data?.plan_type as string | null | undefined) ?? null;
     },
 
+    async jaEnviou(organizationId, dedupeKey) {
+      const { data, error } = await admin
+        .from("transactional_email_log")
+        .select("dedupe_key")
+        .eq("organization_id", organizationId)
+        .eq("dedupe_key", dedupeKey)
+        .limit(1)
+        .maybeSingle();
+      if (error) throw new Error(`emails: leitura do livro falhou: ${error.message}`);
+      return !!data;
+    },
+
     async reservar(e) {
       const { error } = await admin.from("transactional_email_log").insert({
         organization_id: e.organizationId,

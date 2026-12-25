@@ -139,7 +139,21 @@ type Bloco =
   | { tipo: "forte"; texto: string }
   | { tipo: "lista"; itens: string[] }
   | { tipo: "resumo"; titulo: string; linhas: [string, string][] }
-  | { tipo: "botao"; rotulo: string; url: string };
+  | { tipo: "botao"; rotulo: string; url: string }
+  | { tipo: "whatsapp"; numero: string };
+
+/**
+ * O quadro verde "chame no WhatsApp": número grande e botão que já abre a
+ * conversa. Desenhado só com HTML, porque e-mail não carrega imagem de fora.
+ */
+function quadroDoWhatsapp(numero: string): string {
+  const url = `https://wa.me/${escapeHtml(numero)}`;
+  return `<div style="margin:24px 0;padding:18px 16px;background:#ecfdf3;border:1px solid #a6e9c0;border-radius:12px;text-align:center"><div style="font-size:14px;line-height:1.5;color:#14532d">Precisa de ajuda ou tem alguma dúvida? Chame a gente no WhatsApp</div><div style="font-size:22px;font-weight:700;margin:6px 0 12px;color:#14532d">${escapeHtml(whatsappLegivel(numero))}</div><a href="${url}" style="display:inline-block;padding:12px 24px;background:#25d366;color:#053d1d;border-radius:999px;text-decoration:none;font-weight:700;font-size:15px">&#128172; Falar no WhatsApp</a></div>`;
+}
+
+function whatsappEmTexto(numero: string): string {
+  return `WhatsApp: ${whatsappLegivel(numero)} (https://wa.me/${numero})`;
+}
 
 type Corpo = {
   assunto: string;
@@ -167,6 +181,8 @@ function renderizar(marca: MarcaDeSaida, corpo: Corpo): EmailMontado {
           return `<div style="margin:0 0 20px;padding:14px 16px;border:1px solid ${NEUTROS_DE_SAIDA.linha};border-radius:8px;font-size:14px;line-height:1.7"><div style="font-weight:600;margin-bottom:4px">${escapeHtml(b.titulo)}</div>${b.linhas
             .map(([k, v]) => `${escapeHtml(k)}: <strong>${escapeHtml(v)}</strong>`)
             .join("<br>")}</div>`;
+        case "whatsapp":
+          return quadroDoWhatsapp(b.numero);
         case "botao":
           return `<p style="margin:24px 0"><a href="${escapeHtml(b.url)}" style="display:inline-block;padding:12px 24px;background:${marca.accent};color:${marca.accentFg};border-radius:6px;text-decoration:none;font-weight:600">${escapeHtml(b.rotulo)}</a></p>`;
       }
@@ -198,6 +214,8 @@ function renderizar(marca: MarcaDeSaida, corpo: Corpo): EmailMontado {
           return [b.titulo, ...b.linhas.map(([k, v]) => `${k}: ${v}`)].join("\n");
         case "botao":
           return `${b.rotulo}: ${b.url}`;
+        case "whatsapp":
+          return whatsappEmTexto(b.numero);
       }
     }),
   ].join("\n\n");
@@ -229,21 +247,20 @@ export function comContato(
   if (!whatsapp && !endereco) return email;
   if (whatsapp && email.text.includes(`wa.me/${whatsapp}`)) return email;
 
-  const titulo = "Ficou com alguma dúvida ou precisa de ajuda? Fale com a gente:";
-  const linhasTexto: string[] = [titulo];
-  const linhasHtml: string[] = [titulo];
+  const linhasTexto: string[] = ["Ficou com alguma dúvida ou precisa de ajuda? Fale com a gente:"];
+  let interior = "";
   if (whatsapp) {
-    const url = `https://wa.me/${whatsapp}`;
-    linhasTexto.push(`WhatsApp: ${whatsappLegivel(whatsapp)} (${url})`);
-    linhasHtml.push(`WhatsApp: <a href="${url}">${escapeHtml(whatsappLegivel(whatsapp))}</a>`);
+    linhasTexto.push(whatsappEmTexto(whatsapp));
+    interior += quadroDoWhatsapp(whatsapp);
   }
   if (endereco) {
     linhasTexto.push(`E-mail: ${endereco}`);
-    linhasHtml.push(
-      `E-mail: <a href="mailto:${escapeHtml(endereco)}">${escapeHtml(endereco)}</a>`,
-    );
+    const abre = whatsapp
+      ? "Se preferir, escreva para"
+      : "Ficou com alguma dúvida ou precisa de ajuda? Escreva para";
+    interior += `<div style="font-size:13px;line-height:1.7;text-align:center;color:${NEUTROS_DE_SAIDA.suave}">${abre} <a href="mailto:${escapeHtml(endereco)}">${escapeHtml(endereco)}</a></div>`;
   }
-  const bloco = `<div style="max-width:560px;margin:0 auto;padding:0 24px 32px;font-size:13px;line-height:1.7;color:${NEUTROS_DE_SAIDA.suave}">${linhasHtml.join("<br>")}</div>`;
+  const bloco = `<div style="max-width:560px;margin:0 auto;padding:0 24px 32px">${interior}</div>`;
   return {
     subject: email.subject,
     html: email.html.replace("</body>", () => `${bloco}\n</body>`),
@@ -374,39 +391,70 @@ export type ContextoDoPlano = {
   urlDoApp: string;
 };
 
-export function montarPlanoContratado(ctx: ContextoDoPlano): EmailMontado {
+/**
+ * O e-mail ÚNICO de quem escolheu um plano: boas-vindas e plano juntos (decisão
+ * do dono, 25/12/2026: nada de dois e-mails dizendo a mesma coisa). Quem já
+ * tinha recebido as boas-vindas sem plano (`boasVindas: false`) recebe só a
+ * parte do plano.
+ */
+export function montarPlanoContratado(
+  ctx: ContextoDoPlano & { emTeste?: boolean; boasVindas?: boolean },
+): EmailMontado {
   const { marca, plano } = ctx;
   const nomeDoPlano = PLANOS_COMERCIAIS[plano].nome;
+  const boasVindas = ctx.boasVindas ?? true;
+  const emTeste = ctx.emTeste ?? false;
+  const comNome = ctx.nome ? `, ${ctx.nome}` : "";
+  const situacao = emTeste
+    ? `Seu teste grátis do plano ${nomeDoPlano} começou`
+    : `Seu plano ${nomeDoPlano} está ativo`;
+  const linhas = linhasDoResumo(plano, ctx.resumo).map(
+    ([rotulo, valor]): [string, string] =>
+      emTeste && rotulo === "Próxima cobrança" ? ["Primeira cobrança", valor] : [rotulo, valor],
+  );
+
   return renderizar(marca, {
-    assunto: `Obrigado pela confiança${ctx.nome ? `, ${ctx.nome}` : ""}! Seu plano ${nomeDoPlano} está ativo`,
-    titulo: `Seu plano ${nomeDoPlano} está ativo`,
+    assunto: boasVindas
+      ? `Bem-vindo ao ${marca.nome}${comNome}! ${situacao}`
+      : `${situacao}${comNome}`,
+    titulo: boasVindas ? `Bem-vindo ao ${marca.nome}${comNome}` : situacao,
     blocos: [
       { tipo: "p", texto: saudacao(ctx.nome) },
       {
         tipo: "p",
-        texto: `Obrigado por escolher o ${marca.nome}. Sabemos que confiar o atendimento do seu negócio a uma ferramenta nova é uma decisão importante, e queremos que valha cada centavo.`,
+        texto: boasVindas
+          ? `Que bom ter você com a gente. ${situacao}.`
+          : `Obrigado por escolher o ${marca.nome}. ${situacao}.`,
       },
       {
-        tipo: "p",
-        texto: `Seu plano ${nomeDoPlano} já está ativo. Veja o que ele libera para você:`,
+        tipo: "forte",
+        texto: emTeste
+          ? "Você tem 7 dias grátis para conhecer tudo com calma. Nesse tempo, nenhuma cobrança."
+          : "Se nos primeiros 7 dias você sentir que não é para você, devolvemos 100% do valor, sem precisar explicar o motivo.",
       },
+      { tipo: "p", texto: `O que vem no seu plano ${nomeDoPlano}:` },
       { tipo: "lista", itens: [...limitesDoPlano(plano), ...destaquesDoPlano(plano)] },
-      {
-        tipo: "p",
-        texto:
-          "Uma dica para começar bem: deixe um número com o agente de IA, focado em vender, e outro com o chatbot, focado em suporte e nas perguntas que se repetem. Assim cada cliente cai no lugar certo desde a primeira mensagem.",
-      },
-      {
-        tipo: "resumo",
-        titulo: "Resumo da sua assinatura",
-        linhas: linhasDoResumo(plano, ctx.resumo),
-      },
-      {
-        tipo: "p",
-        texto:
-          "E fique tranquilo: se nos primeiros 7 dias você sentir que não é para você, devolvemos 100% do valor, sem precisar explicar o motivo.",
-      },
-      { tipo: "botao", rotulo: "Abrir o meu CRM", url: `${ctx.urlDoApp}/app` },
+      ...(boasVindas
+        ? ([
+            { tipo: "forte", texto: "Para começar, são 3 passos:" },
+            {
+              tipo: "p",
+              texto:
+                "1. Conecte o seu WhatsApp, lendo um QR code com o celular (igual ao WhatsApp Web).",
+            },
+            {
+              tipo: "p",
+              texto:
+                "2. Crie o seu agente de IA ou chatbot, contando como é o seu negócio e como gosta de atender.",
+            },
+            {
+              tipo: "p",
+              texto: "3. Use o botão Testar e só ligue para os clientes quando estiver satisfeito.",
+            },
+          ] as Bloco[])
+        : []),
+      { tipo: "resumo", titulo: "Resumo da sua assinatura", linhas },
+      { tipo: "botao", rotulo: `Entrar no ${marca.nome}`, url: `${ctx.urlDoApp}/app` },
       { tipo: "p", texto: "Conte com a gente," },
       assinatura(marca),
     ],
@@ -545,13 +593,7 @@ export function montarEscalaAtivo(ctx: ContextoDoEscala): EmailMontado {
   const { marca, limites } = ctx;
   const plural = (n: number, um: string, varios: string) =>
     n === 1 ? `1 ${um}` : `${n} ${varios}`;
-  const contatos: string[] = [];
-  if (ctx.contato.whatsapp) {
-    contatos.push(
-      `WhatsApp: ${whatsappLegivel(ctx.contato.whatsapp)} (https://wa.me/${ctx.contato.whatsapp})`,
-    );
-  }
-  if (ctx.contato.email) contatos.push(`E-mail: ${ctx.contato.email}`);
+  const contatos = ctx.contato.email ? [`E-mail: ${ctx.contato.email}`] : [];
 
   return renderizar(marca, {
     assunto: `${ctx.nome ? `${ctx.nome}, o` : "O"} seu Escala está no ar 🚀`,
@@ -584,6 +626,9 @@ export function montarEscalaAtivo(ctx: ContextoDoEscala): EmailMontado {
           "Se a operação crescer e precisar de mais números, agentes, chatbots ou pessoas, é só falar com a gente que ajustamos a proposta.",
       },
       ...(contatos.length > 0 ? [{ tipo: "lista" as const, itens: contatos }] : []),
+      ...(ctx.contato.whatsapp
+        ? [{ tipo: "whatsapp" as const, numero: ctx.contato.whatsapp }]
+        : []),
       { tipo: "botao", rotulo: `Abrir o ${marca.nome}`, url: `${ctx.urlDoApp}/app` },
       { tipo: "p", texto: "Um abraço, e vamos escalar juntos 🚀" },
       assinatura(marca),
@@ -780,12 +825,7 @@ export type ContextoDoCancelamento = {
 
 export function montarCancelamento(ctx: ContextoDoCancelamento): EmailMontado {
   const { marca } = ctx;
-  const contatos = [
-    ctx.contato.email ? `E-mail: ${ctx.contato.email}` : "",
-    ctx.contato.whatsapp
-      ? `WhatsApp: ${whatsappLegivel(ctx.contato.whatsapp)} (https://wa.me/${ctx.contato.whatsapp})`
-      : "",
-  ].filter(Boolean);
+  const contatos = ctx.contato.email ? [`E-mail: ${ctx.contato.email}`] : [];
   const aindaVale = ctx.acessoAte !== null && ctx.acessoAte.getTime() > Date.now();
   return renderizar(marca, {
     assunto: `Seu cancelamento foi confirmado${ctx.nome ? `, ${ctx.nome}` : ""}`,
@@ -815,6 +855,9 @@ export function montarCancelamento(ctx: ContextoDoCancelamento): EmailMontado {
           "Se o motivo foi algo que não funcionou como esperado, nos conte em uma linha: responder este e-mail já nos ajuda a melhorar.",
       },
       ...(contatos.length > 0 ? [{ tipo: "lista" as const, itens: contatos }] : []),
+      ...(ctx.contato.whatsapp
+        ? [{ tipo: "whatsapp" as const, numero: ctx.contato.whatsapp }]
+        : []),
       { tipo: "botao", rotulo: `Abrir o ${marca.nome}`, url: `${ctx.urlDoApp}/app` },
       { tipo: "p", texto: "Obrigado por ter estado com a gente 💜" },
       assinatura(marca),

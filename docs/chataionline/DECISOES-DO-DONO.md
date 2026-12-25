@@ -91,3 +91,12 @@ tamanhos, cartões, menu em pílula), com o laranja trocado pelo roxo `#432dd7`,
 **nenhuma função entra ou sai** com a mudança de visual, e tudo continua no modelo da Umbler Talk (quem entra
 cai nas Conversas). A tela "Início" com cartões de resumo, que apareceu só na prévia, **não** foi feita.
 Onde mexer: `docs/chataionline/RAIZ-DO-DESIGN.md`.
+
+## E-mails (25/12/2026)
+
+- **Nada de e-mail repetido.** Quem escolheu um plano (cartão com teste ou pagamento que entrou) recebe **um**
+  e-mail só: boas-vindas + plano. Só quem criou conta sem plano recebe as boas-vindas sozinhas.
+  Regra em `lib/emails-transacionais/aplicar.ts`.
+- **Sem boleto** na venda nem na cobrança: só cartão e Pix.
+- **WhatsApp em destaque** no fim dos e-mails: número grande e botão que já abre a conversa.
+- O dono **vê os e-mails antes** de publicar a versão nova.
