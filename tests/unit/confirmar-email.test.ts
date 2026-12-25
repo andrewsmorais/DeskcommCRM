@@ -347,3 +347,53 @@ describe("requireRole — rotas que o proxy não decide", () => {
     }
   });
 });
+
+describe("boas-vindas de quem comprou pela página de vendas", () => {
+  const avisos: Array<Record<string, unknown>> = [];
+
+  beforeEach(() => {
+    avisos.length = 0;
+    vi.resetModules();
+    const consulta = {
+      select: () => consulta,
+      eq: () => consulta,
+      is: () => consulta,
+      limit: () => consulta,
+      maybeSingle: async () => ({ data: { organization_id: "org-1" } }),
+    };
+    vi.doMock("@/lib/supabase/admin", () => ({
+      createAdminClient: () => ({
+        auth: {
+          admin: {
+            getUserById: async () => ({
+              data: { user: { id: ID, app_metadata: { email_a_confirmar: true } } },
+              error: null,
+            }),
+            updateUserById: async () => ({ data: {}, error: null }),
+          },
+        },
+        from: () => consulta,
+        rpc: async (nome: string, args: Record<string, unknown>) => {
+          if (nome === "emit_event") avisos.push(args);
+          return { data: {}, error: null };
+        },
+      }),
+    }));
+  });
+  afterEach(() => {
+    vi.doUnmock("@/lib/supabase/admin");
+    vi.resetModules();
+  });
+
+  it("confirmar o e-mail pede o boas-vindas da empresa dele", async () => {
+    const { marcarEmailConfirmado } = await import("@/lib/auth/confirmacao-de-email");
+    expect(await marcarEmailConfirmado(ID)).toBe(true);
+    expect(avisos).toEqual([
+      expect.objectContaining({
+        p_event_type: "conta.criada",
+        p_organization_id: "org-1",
+        p_payload: { user_id: ID },
+      }),
+    ]);
+  });
+});

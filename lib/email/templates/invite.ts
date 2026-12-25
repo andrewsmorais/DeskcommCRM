@@ -15,6 +15,7 @@
  * arte de ninguém é meia marca; e este é o e-mail que a pessoa abre antes de
  * ter visto qualquer tela do produto.
  */
+import { ROTULO_DO_PAPEL, type Role } from "@/lib/auth/types";
 import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
 
 export interface InviteEmailOptions {
@@ -36,6 +37,8 @@ export function buildInviteEmail(opts: InviteEmailOptions): {
     timeZone: "America/Sao_Paulo",
   });
   const marca = opts.marca.nome;
+  // O código do papel ("agent") é interno; a pessoa lê o nome em português.
+  const papel = ROTULO_DO_PAPEL[opts.role as Role] ?? opts.role;
   const subject = `${opts.inviterName} convidou você para a ${opts.orgName} no ${marca}`;
 
   /**
@@ -69,7 +72,7 @@ export function buildInviteEmail(opts: InviteEmailOptions): {
     </h1>
     <p style="margin:0 0 16px;font-size:15px;line-height:1.5">
       ${escapeHtml(opts.inviterName)} convidou você como
-      <strong>${escapeHtml(opts.role)}</strong> no ${escapeHtml(marca)}.
+      <strong>${escapeHtml(papel)}</strong> no ${escapeHtml(marca)}.
     </p>
     <p style="margin:24px 0">
       <a href="${escapeHtml(opts.acceptUrl)}" style="display:inline-block;padding:12px 24px;background:${opts.marca.accent};color:${opts.marca.accentFg};border-radius:6px;text-decoration:none;font-weight:600">
@@ -88,7 +91,7 @@ export function buildInviteEmail(opts: InviteEmailOptions): {
 </html>`;
 
   const text = [
-    `Você foi convidado para a ${opts.orgName} como ${opts.role} no ${marca}.`,
+    `Você foi convidado para a ${opts.orgName} como ${papel} no ${marca}.`,
     "",
     `Aceitar: ${opts.acceptUrl}`,
     "",
