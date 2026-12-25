@@ -2,9 +2,9 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 import { ROTULOS_DE_ASSINATURA, chaveDeAssinatura } from "@/lib/auth/chave-de-assinatura";
 
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { emailDeSuporte, marcaDaSaida, whatsappDeSuporte } from "@/lib/branding/saida";
 import { sendEmail } from "@/lib/email/roteador";
-import { montarConfirmacaoDeEmail } from "@/lib/emails-transacionais/modelos";
+import { comContato, montarConfirmacaoDeEmail } from "@/lib/emails-transacionais/modelos";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -121,7 +121,14 @@ export async function enviarLinkDeConfirmacao(
   const nome =
     typeof user.user_metadata?.name === "string" ? (user.user_metadata.name as string) : null;
   const url = `${env.NEXT_PUBLIC_APP_URL}/auth/confirmar-email?t=${gerarToken(userId, user.email, agora)}`;
-  const email = montarConfirmacaoDeEmail({ marca, nome: nome?.split(" ")[0] ?? null, url });
+  const [suporteEmail, suporteWhatsapp] = await Promise.all([
+    emailDeSuporte(),
+    whatsappDeSuporte(),
+  ]);
+  const email = comContato(
+    montarConfirmacaoDeEmail({ marca, nome: nome?.split(" ")[0] ?? null, url }),
+    { email: suporteEmail, whatsapp: suporteWhatsapp },
+  );
 
   const r = await sendEmail({
     to: user.email,

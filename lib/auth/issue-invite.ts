@@ -9,8 +9,9 @@ import { env } from "@/lib/env";
 import { audit } from "@/lib/audit";
 import { signInviteToken, INVITE_TTL_SECONDS } from "@/lib/auth/invite-token";
 import { buildInviteEmail } from "@/lib/email/templates/invite";
+import { comContato } from "@/lib/emails-transacionais/modelos";
 import { sendEmail, type EmailDeliveryError, type TransporteDeEmail } from "@/lib/email/roteador";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { emailDeSuporte, marcaDaSaida, whatsappDeSuporte } from "@/lib/branding/saida";
 
 /** Link sempre existe, inclusive quando a instalação não configurou e-mail. */
 export async function issueInvite(input: {
@@ -63,14 +64,21 @@ export async function issueInvite(input: {
   if (input.dispatch !== false) {
     try {
       const marca = await marcaDaSaida(input.organizationId);
-      const message = buildInviteEmail({
-        inviterName: input.inviterName,
-        orgName: input.orgName,
-        acceptUrl,
-        role: input.role,
-        expiresAt: new Date(exp * 1000),
-        marca,
-      });
+      const [suporteEmail, suporteWhatsapp] = await Promise.all([
+        emailDeSuporte(),
+        whatsappDeSuporte(),
+      ]);
+      const message = comContato(
+        buildInviteEmail({
+          inviterName: input.inviterName,
+          orgName: input.orgName,
+          acceptUrl,
+          role: input.role,
+          expiresAt: new Date(exp * 1000),
+          marca,
+        }),
+        { email: suporteEmail, whatsapp: suporteWhatsapp },
+      );
       const result = await sendEmail({
         to: email,
         ...message,

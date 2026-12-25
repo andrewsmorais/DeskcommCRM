@@ -215,6 +215,44 @@ function assinatura(marca: MarcaDeSaida): Bloco {
   return { tipo: "p", texto: `Equipe ${marca.nome}` };
 }
 
+// ── Rodapé de contato ───────────────────────────────────────────────────────
+
+/**
+ * Põe "fale com a gente" no fim de qualquer e-mail montado. Os contatos vêm da
+ * configuração da instalação (SUPPORT_WHATSAPP / SUPPORT_EMAIL): sem nada
+ * configurado, o e-mail sai como estava. Quem já traz o WhatsApp no corpo não
+ * o repete. Os e-mails de LGPD não passam por aqui, de propósito.
+ */
+export function comContato(
+  email: EmailMontado,
+  contato: { email: string; whatsapp: string },
+): EmailMontado {
+  const { whatsapp, email: endereco } = contato;
+  if (!whatsapp && !endereco) return email;
+  if (whatsapp && email.text.includes(`wa.me/${whatsapp}`)) return email;
+
+  const titulo = "Ficou com alguma dúvida ou precisa de ajuda? Fale com a gente:";
+  const linhasTexto: string[] = [titulo];
+  const linhasHtml: string[] = [titulo];
+  if (whatsapp) {
+    const url = `https://wa.me/${whatsapp}`;
+    linhasTexto.push(`WhatsApp: ${whatsappLegivel(whatsapp)} (${url})`);
+    linhasHtml.push(`WhatsApp: <a href="${url}">${escapeHtml(whatsappLegivel(whatsapp))}</a>`);
+  }
+  if (endereco) {
+    linhasTexto.push(`E-mail: ${endereco}`);
+    linhasHtml.push(
+      `E-mail: <a href="mailto:${escapeHtml(endereco)}">${escapeHtml(endereco)}</a>`,
+    );
+  }
+  const bloco = `<div style="max-width:560px;margin:0 auto;padding:0 24px 32px;font-size:13px;line-height:1.7;color:${NEUTROS_DE_SAIDA.suave}">${linhasHtml.join("<br>")}</div>`;
+  return {
+    subject: email.subject,
+    html: email.html.replace("</body>", () => `${bloco}\n</body>`),
+    text: `${email.text}\n\n${linhasTexto.join("\n")}`,
+  };
+}
+
 // ── 0. Confirmar o e-mail (conta criada pela página de vendas) ──────────────
 
 export type ContextoDaConfirmacao = {
@@ -763,7 +801,9 @@ export function montarCancelamento(ctx: ContextoDoCancelamento): EmailMontado {
   const { marca } = ctx;
   const contatos = [
     ctx.contato.email ? `E-mail: ${ctx.contato.email}` : "",
-    ctx.contato.whatsapp ? `WhatsApp: ${ctx.contato.whatsapp}` : "",
+    ctx.contato.whatsapp
+      ? `WhatsApp: ${whatsappLegivel(ctx.contato.whatsapp)} (https://wa.me/${ctx.contato.whatsapp})`
+      : "",
   ].filter(Boolean);
   const aindaVale = ctx.acessoAte !== null && ctx.acessoAte.getTime() > Date.now();
   return renderizar(marca, {
