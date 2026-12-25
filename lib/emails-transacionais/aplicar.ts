@@ -175,6 +175,7 @@ export async function aplicaEmailTransacional(
             marca,
             nome: primeiroNome(quem.nome),
             emTeste: assinatura?.status === "trialing",
+            temPlano: ["active", "pending", "past_due"].includes(assinatura?.status ?? ""),
             urlDoApp: deps.urlDoApp,
           }),
       });

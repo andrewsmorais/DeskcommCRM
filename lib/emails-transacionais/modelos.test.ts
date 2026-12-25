@@ -130,3 +130,11 @@ describe("e-mails de relacionamento", () => {
     expect(acabou.text).toContain("O seu acesso foi encerrado.");
   });
 });
+
+describe("boas-vindas de quem já pagou", () => {
+  it("não manda escolher plano nem promete teste grátis", () => {
+    const e = montarBoasVindas({ marca, nome: "Ana", emTeste: false, temPlano: true, urlDoApp: url });
+    expect(e.text).not.toContain("Escolha o seu plano");
+    expect(e.text).not.toContain("grátis");
+  });
+});

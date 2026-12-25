@@ -253,6 +253,8 @@ export type ContextoDasBoasVindas = {
   nome: string | null;
   /** A organização já tem uma assinatura em teste (veio pela página de vendas). */
   emTeste: boolean;
+  /** Já escolheu o plano (comprou pagando na hora): não mandar "escolha o seu plano". */
+  temPlano?: boolean;
   urlDoApp: string;
 };
 
@@ -288,12 +290,17 @@ export function montarBoasVindas(ctx: ContextoDasBoasVindas): EmailMontado {
         texto:
           "3. Teste antes de ligar. Use o botão Testar para conversar com o agente ou com o chatbot e ajuste o que quiser. Você só liga para os clientes quando estiver satisfeito.",
       },
-      {
-        tipo: "p",
-        texto: ctx.emTeste
-          ? "Você tem 7 dias grátis para conhecer tudo com calma. Nesse tempo, nenhuma cobrança."
-          : "Escolha o seu plano para começar. Todos têm 7 dias grátis para você conhecer tudo com calma.",
-      },
+      // Teste grátis é só no cartão de crédito; quem pagou na hora já tem plano.
+      ...(ctx.temPlano && !ctx.emTeste
+        ? []
+        : ([
+            {
+              tipo: "p",
+              texto: ctx.emTeste
+                ? "Você tem 7 dias grátis para conhecer tudo com calma. Nesse tempo, nenhuma cobrança."
+                : "Escolha o seu plano para começar. No cartão de crédito, os primeiros 7 dias são grátis.",
+            },
+          ] as Bloco[])),
       { tipo: "botao", rotulo: `Entrar no ${marca.nome}`, url: `${ctx.urlDoApp}/app` },
       {
         tipo: "p",
