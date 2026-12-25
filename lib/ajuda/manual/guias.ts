@@ -188,7 +188,7 @@ Pergunte à pessoa qual loja ela usa e passe só o passo daquela loja. Mande dev
     conteudo: `Os planos são **Essencial**, **Impulso** e **Escala**. O preço é por plano (não por atendente) e cada plano define quantos números de WhatsApp, agentes de IA, chatbots, funis e usuários a conta pode ter, e quais recursos estão liberados. Os números exatos de cada plano aparecem na tabela de planos que acompanha estas instruções: use sempre aquela tabela, nunca de memória. A regra geral é: um número para cada agente ou chatbot, e um funil para cada número.
 
 **Como contratar (os três planos):**
-- A contratação é no site chataionline.io, na seção de preços. O pagamento é pelo Asaas, com Pix, boleto ou cartão.
+- A contratação é no site chataionline.io, na seção de preços. O pagamento é pelo Asaas, com Pix ou cartão.
 - Depois do pagamento, o plano é liberado sozinho, com tudo o que o card promete. Vale para o Essencial, o Impulso e o Escala.
 - Há teste grátis de 7 dias. Quando o teste vence sem pagamento, o uso do sistema é bloqueado até a assinatura ser paga; o pedido de pagamento pendente aparece na tela de plano (Billing).
 - Há reembolso integral nos primeiros 7 dias.

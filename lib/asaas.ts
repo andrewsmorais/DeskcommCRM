@@ -73,8 +73,9 @@ export async function atualizarValorDaAssinatura(id: string, valorCents: number)
 }
 
 /**
- * Cobrança avulsa (PIX, boleto ou cartão, à escolha de quem paga, no link do
- * Asaas). Devolve o id e o link; o link só é aceito se for do domínio do Asaas.
+ * Cobrança avulsa, paga no link do Asaas. Sem boleto (decisão do dono,
+ * 25/12/2026): sai no cartão quando a assinatura informada é no cartão, senão
+ * no Pix. Devolve o id e o link; o link só é aceito se for do domínio do Asaas.
  */
 export async function criarCobrancaAvulsa(p: {
   cliente: string;
@@ -82,6 +83,8 @@ export async function criarCobrancaAvulsa(p: {
   vencimento: string;
   descricao: string;
   referencia: string;
+  /** Assinatura de quem vai pagar: define se a cobrança sai no cartão ou no Pix. */
+  assinatura?: string;
 }): Promise<{ id: string; link: string }> {
   if (
     !/^cus_[a-zA-Z0-9_]+$/.test(p.cliente) ||
@@ -90,9 +93,16 @@ export async function criarCobrancaAvulsa(p: {
     !/^\d{4}-\d{2}-\d{2}$/.test(p.vencimento)
   )
     throw new Error("asaas_unavailable");
+  let forma: "PIX" | "CREDIT_CARD" = "PIX";
+  if (p.assinatura) {
+    if (!ID_DE_ASSINATURA.test(p.assinatura)) throw new Error("asaas_unavailable");
+    const atual = await chamar("GET", `/v3/subscriptions/${p.assinatura}`);
+    if (!atual.ok) throw new Error("asaas_subscription_unreadable");
+    if (atual.dados?.billingType === "CREDIT_CARD") forma = "CREDIT_CARD";
+  }
   const r = await chamar("POST", "/v3/payments", {
     customer: p.cliente,
-    billingType: "UNDEFINED",
+    billingType: forma,
     value: p.valorCents / 100,
     dueDate: p.vencimento,
     description: p.descricao.slice(0, 500),
@@ -177,9 +187,8 @@ export async function clienteDaOrganizacao(p: {
 }
 
 /**
- * Recorrência MENSAL com o valor combinado. `billingType: UNDEFINED`: quem paga
- * escolhe PIX, boleto ou cartão no link do Asaas, que também manda a fatura por
- * e-mail a cada mês. A referência externa é a organização — é por ela, e pelo
+ * Recorrência MENSAL com o valor combinado, no Pix (sem boleto, decisão do
+ * dono, 25/12/2026). O Asaas manda a fatura por e-mail a cada mês. A referência externa é a organização — é por ela, e pelo
  * id da assinatura, que o aviso de pagamento acha a linha certa.
  */
 export async function criarAssinaturaMensal(p: {
@@ -198,7 +207,7 @@ export async function criarAssinaturaMensal(p: {
     throw new Error("asaas_unavailable");
   const r = await chamar("POST", "/v3/subscriptions", {
     customer: p.cliente,
-    billingType: "UNDEFINED",
+    billingType: "PIX",
     value: p.valorCents / 100,
     nextDueDate: p.primeiroVencimento,
     cycle: "MONTHLY",

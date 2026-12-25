@@ -414,7 +414,7 @@ export const MANUAL_ORGANIZACAO: ManualDoGrupo = {
       "O estado aparece numa etiqueta: Ativo, Em Período de Teste, Pagamento Atrasado, Suspenso, Cancelado ou Período encerrado.",
       "Em “Limites do Plano” veja o uso de cada limite: números de WhatsApp, agentes de IA, chatbots ligados, funis e usuários da equipe. Ali o uso de IA aparece como “Sem limite”.",
       "Em “Recursos do plano” veja o que está “Incluído” e o que é “A partir de” Impulso ou Escala.",
-      "Para contratar, clique em “Ver outros planos”. Abre a página de planos do site chataionline.io em outra aba, já vinculada à sua empresa. Escolha o plano e pague por lá (o pagamento é pelo Asaas, com Pix, boleto ou cartão).",
+      "Para contratar, clique em “Ver outros planos”. Abre a página de planos do site chataionline.io em outra aba, já vinculada à sua empresa. Escolha o plano e pague por lá (o pagamento é pelo Asaas, com Pix ou cartão).",
       "Para trocar de plano entre Essencial, Impulso e Escala, use “Trocar de plano” nesta tela. Subir cobra só a diferença proporcional e libera quando o pagamento cai; descer vale no fim do período já pago. Os dois mandam e-mail explicando quando a troca vale.",
       "Em “Extras cobrados à parte” veja quais extras (prospecção, ligações, nota de voz) estão contratados. Para contratar um, fale com o suporte.",
       "Se houver cobrança em aberto, aparece o botão “Pagar a fatura em aberto”.",

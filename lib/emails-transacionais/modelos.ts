@@ -725,7 +725,7 @@ const PRAZO_DA_FORMA: Record<FormaDePagamento, string> = {
 export function montarReembolso(ctx: ContextoDoReembolso): EmailMontado {
   const { marca } = ctx;
   const valor = ctx.valorEmCentavos !== null ? formatarReais(ctx.valorEmCentavos) : null;
-  const formas: FormaDePagamento[] = ctx.forma ? [ctx.forma] : ["PIX", "CREDIT_CARD", "BOLETO"];
+  const formas: FormaDePagamento[] = ctx.forma ? [ctx.forma] : ["PIX", "CREDIT_CARD"];
   const boleto = formas.includes("BOLETO");
   return renderizar(marca, {
     assunto: `Seu reembolso está confirmado${ctx.nome ? `, ${ctx.nome}` : ""}. Pode ficar tranquilo 💜`,

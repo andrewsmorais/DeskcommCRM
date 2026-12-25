@@ -259,7 +259,7 @@ export async function POST(req: Request) {
     if (!b.asaas_subscription_id)
       return fail(
         "sem_recorrencia",
-        "Esta assinatura não é cobrada pelo cartão ou boleto automático. Fale com o suporte para trocar de plano.",
+        "Esta assinatura não tem cobrança automática. Fale com o suporte para trocar de plano.",
         422,
         { requestId },
       );
@@ -417,6 +417,7 @@ export async function POST(req: Request) {
         vencimento,
         descricao: `Troca para o plano ${PLANOS_COMERCIAIS[novo].nome}: diferença proporcional aos ${decisao.diasRestantes} dias restantes do período (${reais(decisao.valorCents)}).`,
         referencia: `troca:${b.subscription_id}`,
+        assinatura: subId,
         });
       } catch (e) {
         await desfazer(async () => undefined);

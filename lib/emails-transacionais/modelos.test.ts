@@ -100,7 +100,8 @@ describe("e-mails de relacionamento", () => {
     expect(e.text).toContain("Pix");
     expect(e.text).not.toContain("Boleto:");
     const todas = montarReembolso({ marca, nome: null, valorEmCentavos: null, forma: null });
-    expect(todas.text).toContain("Boleto:");
+    expect(todas.text).not.toContain("Boleto:");
+    expect(todas.text).toContain("Cartão de crédito:");
   });
 
   it("o cancelamento diz até quando o acesso vale e não deixa marcador cru", () => {
