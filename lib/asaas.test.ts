@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { deleteSubscription, renovacaoPagaDesde } from "./asaas";
+import {
+  criarAssinaturaMensal,
+  criarCobrancaAvulsa,
+  deleteSubscription,
+  renovacaoPagaDesde,
+} from "./asaas";
 
 const configuracao = vi.hoisted(() => ({
   ASAAS_API_KEY: "chave-ficticia-do-teste" as string | undefined,
@@ -167,5 +172,50 @@ describe("renovação paga desde a data da troca", () => {
     await expect(renovacaoPagaDesde(ASSINATURA, "2026-12-01")).rejects.toThrow();
     fetchSimulado.mockResolvedValueOnce(lista([{ status: "PENDING", dueDate: "2026-12-01" }], true));
     await expect(renovacaoPagaDesde(ASSINATURA, "2026-12-01")).rejects.toThrow();
+  });
+});
+
+describe("sem boleto (decisão do dono, 25/12/2026)", () => {
+  const cobranca = {
+    cliente: "cus_ficticio",
+    valorCents: 3000,
+    vencimento: "2027-01-10",
+    descricao: "Diferença",
+    referencia: "troca:x",
+    assinatura: ASSINATURA,
+  };
+  const resposta = (corpo: unknown) => new Response(JSON.stringify(corpo), { status: 200 });
+  const formaEnviada = (chamada: number) =>
+    JSON.parse(String(fetchSimulado.mock.calls[chamada]?.[1]?.body)).billingType as string;
+
+  it.each([
+    ["CREDIT_CARD", "CREDIT_CARD"],
+    ["PIX", "PIX"],
+    ["BOLETO", "PIX"],
+    ["UNDEFINED", "PIX"],
+  ])("assinatura em %s: a diferença sai em %s", async (daAssinatura, esperada) => {
+    fetchSimulado
+      .mockResolvedValueOnce(resposta({ billingType: daAssinatura }))
+      .mockResolvedValueOnce(
+        resposta({ id: "pay_x", invoiceUrl: "https://sandbox.asaas.com/i/x" }),
+      );
+
+    await criarCobrancaAvulsa(cobranca);
+
+    expect(formaEnviada(1)).toBe(esperada);
+  });
+
+  it("a recorrência criada pelo dono sai no Pix", async () => {
+    fetchSimulado.mockResolvedValueOnce(resposta({ id: "sub_nova" }));
+
+    await criarAssinaturaMensal({
+      cliente: "cus_ficticio",
+      valorCents: 50000,
+      primeiroVencimento: "2027-01-10",
+      descricao: "Escala sob medida",
+      organizationId: "org",
+    });
+
+    expect(formaEnviada(0)).toBe("PIX");
   });
 });

@@ -28,6 +28,7 @@ import {
   LISTA_DE_EXTRAS,
   PLANOS_COMERCIAIS,
   RECURSOS_DO_PLANO,
+  RECURSOS_NAO_ANUNCIADOS,
   planoInclui,
   type RecursoDoPlano,
 } from "@/lib/billing/catalogo";
@@ -141,7 +142,11 @@ export default async function BillingPage() {
     api_oficial: t("API oficial do WhatsApp"),
   };
   const formatDate = (date: string) =>
-    format(new Date(date), "dd 'de' MMMM 'de' yyyy", { locale: localeDeData(idioma) });
+    // Vencimento é um DIA, gravado em UTC (o dia que o Asaas cobra). No fuso de
+    // Brasília a tela mostrava a véspera.
+    format(new Date(`${new Date(date).toISOString().slice(0, 10)}T12:00:00`), "dd 'de' MMMM 'de' yyyy", {
+      locale: localeDeData(idioma),
+    });
 
   const ciclos: Record<string, string> = {
     monthly: "Mensal",
@@ -303,6 +308,7 @@ export default async function BillingPage() {
             <ul className="mt-3 space-y-2 text-sm">
               {Object.entries(RECURSOS_DO_PLANO)
                 .filter(([key]) => comDisparo || key !== "campanhas")
+                .filter(([key]) => !RECURSOS_NAO_ANUNCIADOS.has(key as RecursoDoPlano))
                 .map(([key, oferta]) => (
                   <li key={key} className="flex justify-between gap-3">
                     <span>{oferta.nome}</span>

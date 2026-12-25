@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ from: vi.fn(), warn: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: mocks.from }) }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: mocks.warn } }));
 
-import { canUse, getOrganizationBilling, type OrganizationBilling } from "./billing";
+import { canUse, dentroDoPeriodo, getOrganizationBilling, type OrganizationBilling } from "./billing";
 
 const ORG = "org-validada";
 const assinatura = {
@@ -241,6 +241,26 @@ describe("plano persistido da organização", () => {
       ok: true,
       billing: { status, is_active: ativo },
     });
+  });
+});
+
+describe("folga no dia do vencimento", () => {
+  // Mensalidade paga em 01/01: o período acaba 01/02 00:00 UTC (31/01 21h em Brasília).
+  const fim = "2027-02-01T00:00:00.000Z";
+  const em = (hora: string) => Date.parse(hora);
+
+  it("em dia não cai antes de o Asaas cobrar; depois do dia do vencimento, cai", () => {
+    for (const status of ["active", "trialing"]) {
+      expect(dentroDoPeriodo(status, fim, em("2027-01-31T22:00:00-03:00"))).toBe(true);
+      expect(dentroDoPeriodo(status, fim, em("2027-02-01T23:59:00-03:00"))).toBe(true);
+      expect(dentroDoPeriodo(status, fim, em("2027-02-02T00:01:00-03:00"))).toBe(false);
+    }
+  });
+
+  it("cancelada não ganha folga, e atraso ou pendente seguem sem acesso", () => {
+    expect(dentroDoPeriodo("canceled", fim, em("2027-01-31T22:00:00-03:00"))).toBe(false);
+    expect(dentroDoPeriodo("past_due", fim, em("2027-01-15T12:00:00-03:00"))).toBe(false);
+    expect(dentroDoPeriodo("pending", fim, em("2027-01-15T12:00:00-03:00"))).toBe(false);
   });
 });
 

@@ -45,6 +45,10 @@ Prova automática: `tests/e2e/planos-pela-tela.spec.ts` (entra como admin de emp
 | Usuários | 2 | 4 | 6 |
 
 - Três planos, os três contratados pelo checkout, com 7 dias grátis **só no cartão**.
+- **Em todos os planos** (25/12/2026): relatórios completos e metas, distribuição de leads
+  (automática, por número e por time), permissões avançadas e telefone oculto, logs e auditoria.
+- **Não anunciar** (25/12/2026): "IA ligada ao banco de dados" e "Marca própria" continuam no
+  Escala, vendidos só se alguém pedir; "Atendimento prioritário" não é oferecido.
 - Cada plano libera só o que o card promete (`RECURSOS_DO_PLANO`). Para isso valer na VPS,
   `EXIGIR_ASSINATURA=true` no `.env`.
 - Subir de plano: paga a diferença proporcional e vale quando o pagamento confirma. Descer: o plano
@@ -87,3 +91,12 @@ tamanhos, cartões, menu em pílula), com o laranja trocado pelo roxo `#432dd7`,
 **nenhuma função entra ou sai** com a mudança de visual, e tudo continua no modelo da Umbler Talk (quem entra
 cai nas Conversas). A tela "Início" com cartões de resumo, que apareceu só na prévia, **não** foi feita.
 Onde mexer: `docs/chataionline/RAIZ-DO-DESIGN.md`.
+
+## E-mails (25/12/2026)
+
+- **Nada de e-mail repetido.** Quem escolheu um plano (cartão com teste ou pagamento que entrou) recebe **um**
+  e-mail só: boas-vindas + plano. Só quem criou conta sem plano recebe as boas-vindas sozinhas.
+  Regra em `lib/emails-transacionais/aplicar.ts`.
+- **Sem boleto** na venda nem na cobrança: só cartão e Pix.
+- **WhatsApp em destaque** no fim dos e-mails: número grande e botão que já abre a conversa.
+- O dono **vê os e-mails antes** de publicar a versão nova.

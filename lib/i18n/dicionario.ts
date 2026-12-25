@@ -12879,7 +12879,7 @@ export const DICIONARIO: Traducoes = {
   "Ativar o plano sob medida": { es: "Activar el plan a medida" },
   "Atualizar o plano sob medida": { es: "Actualizar el plan a medida" },
   "CPF ou CNPJ (só se a empresa ainda não pagou pelo Asaas)": { es: "CPF o CNPJ (solo si la empresa aún no pagó por Asaas)" },
-  "Cobrar todo mês pelo Asaas (Pix, boleto ou cartão, à escolha do cliente)": { es: "Cobrar cada mes por Asaas (Pix, boleto o tarjeta, a elección del cliente)" },
+  "Cobrar todo mês pelo Asaas, no Pix": { es: "Cobrar cada mes por Asaas, con Pix" },
   "Link da primeira fatura — mande para o cliente pelo WhatsApp ou e-mail:": { es: "Enlace de la primera factura — envíalo al cliente por WhatsApp o correo:" },
   "Monte os números e o valor que você combinou com esta empresa — acima ou abaixo dos pacotes da página. Os recursos são os do Escala.": { es: "Arma los números y el valor que acordaste con esta empresa — por encima o por debajo de los paquetes de la página. Los recursos son los del Escala." },
   "Não foi possível ativar o plano sob medida.": { es: "No fue posible activar el plan a medida." },
@@ -18914,10 +18914,9 @@ export const DICIONARIO: Traducoes = {
   "Já existe uma troca de plano em andamento. Desista dela antes de pedir outra.": {
     es: "Ya hay un cambio de plan en curso. Desiste de él antes de pedir otro.",
   },
-  "Esta assinatura não é cobrada pelo cartão ou boleto automático. Fale com o suporte para trocar de plano.":
+  "Esta assinatura não tem cobrança automática. Fale com o suporte para trocar de plano.":
     {
-      es: "Esta suscripción no se cobra con tarjeta o boleto automático. Habla con soporte para cambiar de plan.",
-    },
+      es: "Esta suscripción no tiene cobro automático. Habla con soporte para cambiar de plan." },
   "Não foi possível consultar o preço dos planos. Tente novamente.": {
     es: "No fue posible consultar el precio de los planes. Inténtalo de nuevo.",
   },

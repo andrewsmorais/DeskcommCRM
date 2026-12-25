@@ -39,7 +39,7 @@ export const RECURSOS_DO_PLANO = {
   comandas_e_propostas: { nome: "Comandas e propostas", desde: "impulso" },
   processos: { nome: "Processos avançados para agentes de IA", desde: "impulso" },
   skills: { nome: "Skills para IA", desde: "impulso" },
-  distribuicao_automatica: { nome: "Distribuição automática de leads", desde: "impulso" },
+  distribuicao_automatica: { nome: "Distribuição automática de leads", desde: "essencial" },
   api: { nome: "API", desde: "impulso" },
   webhooks: { nome: "Webhooks", desde: "impulso" },
   // Avisos de LOJA e de plataforma de venda (Shopify, Yampi, WooCommerce,
@@ -53,16 +53,29 @@ export const RECURSOS_DO_PLANO = {
     nome: "Lojas e plataformas de venda (recuperar carrinho, Pix e boleto)",
     desde: "essencial",
   },
-  relatorios_completos: { nome: "Relatórios completos", desde: "impulso" },
-  distribuicao_avancada: { nome: "Distribuição por número e por time", desde: "escala" },
-  permissoes_avancadas: { nome: "Permissões avançadas", desde: "escala" },
-  auditoria: { nome: "Logs e auditoria", desde: "escala" },
+  // Em todos os planos desde 25/12/2026 (decisão do dono): relatórios completos,
+  // distribuição (automática, por número e por time), permissões e auditoria.
+  // IA ligada ao banco e marca própria seguem no Escala e NÃO são anunciadas.
+  relatorios_completos: { nome: "Relatórios completos", desde: "essencial" },
+  distribuicao_avancada: { nome: "Distribuição por número e por time", desde: "essencial" },
+  permissoes_avancadas: { nome: "Permissões avançadas", desde: "essencial" },
+  auditoria: { nome: "Logs e auditoria", desde: "essencial" },
   integracoes_avancadas: { nome: "Integrações avançadas para IA", desde: "escala" },
   multimarca: { nome: "Marca própria", desde: "escala" },
   jev: { nome: "Segundo agente que confere as respostas da IA (Jev)", desde: "escala" },
 } as const;
 
 export type RecursoDoPlano = keyof typeof RECURSOS_DO_PLANO;
+
+/**
+ * Existem no código e NÃO são vendidos (decisão do dono, 25/12/2026): a página
+ * não os promete, e a tela de Plano e cobrança não os lista.
+ */
+export const RECURSOS_NAO_ANUNCIADOS: ReadonlySet<RecursoDoPlano> = new Set([
+  "integracoes_avancadas",
+  "multimarca",
+  "jev",
+]);
 
 /** Quantidades que o CRM conta e barra. -1 = sem limite. */
 export type LimiteDoPlano = "whatsapp" | "pipelines" | "agentes_ia" | "chatbots" | "usuarios";

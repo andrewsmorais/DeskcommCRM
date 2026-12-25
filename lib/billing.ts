@@ -46,6 +46,25 @@ export interface OrganizationBilling {
   extras?: ExtraCobradoAParte[];
 }
 
+/**
+ * O período pago termina à meia-noite UTC do dia do vencimento (21h da véspera
+ * em Brasília), e o Asaas só cobra AO LONGO desse dia. Sem folga, quem está em
+ * dia ficava sem IA e sem CRM da noite anterior até o pagamento cair, em toda
+ * renovação. 27 horas = até o fim do dia do vencimento em Brasília. Cobrança que
+ * falha continua cortando na hora, pelo aviso de atraso (`past_due`). Cancelada
+ * não tem folga: não há cobrança para esperar. A mesma conta mora no banco, em
+ * `fn_plano_vigente_da_org` (migration 0605).
+ */
+export const FOLGA_DO_VENCIMENTO_MS = 27 * 60 * 60 * 1000;
+
+export function dentroDoPeriodo(status: string, fim: string | null, agora = Date.now()): boolean {
+  if (!fim) return false;
+  if (status === "active" || status === "trialing") {
+    return Date.parse(fim) + FOLGA_DO_VENCIMENTO_MS > agora;
+  }
+  return status === "canceled" && Date.parse(fim) > agora;
+}
+
 export type BillingReadResult =
   | { ok: true; billing: OrganizationBilling | null }
   | { ok: false; reason: "consulta_indisponivel" | "plano_desconhecido" };
@@ -118,16 +137,7 @@ export async function getOrganizationBilling(orgId: string): Promise<BillingRead
     }
 
     // Datas limitam o acesso mesmo se um webhook de atraso não chegar.
-    const isActive =
-      (assinatura.status === "active" &&
-        Boolean(assinatura.current_period_end) &&
-        Date.parse(assinatura.current_period_end) > Date.now()) ||
-      (assinatura.status === "trialing" &&
-        Boolean(assinatura.current_period_end) &&
-        Date.parse(assinatura.current_period_end) > Date.now()) ||
-      (assinatura.status === "canceled" &&
-        Boolean(assinatura.current_period_end) &&
-        Date.parse(assinatura.current_period_end) > Date.now());
+    const isActive = dentroDoPeriodo(assinatura.status, assinatura.current_period_end);
     return {
       ok: true,
       billing: {

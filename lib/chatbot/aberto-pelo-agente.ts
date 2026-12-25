@@ -32,6 +32,8 @@
 import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
 import { grafoSchema, lerConfig } from "@/lib/chatbot/passos";
 import { inicioPeloAgente } from "@/lib/chatbot/motor";
+import { PASSOS_AVANCADOS } from "@/lib/chatbot/passos-avancados";
+import { recursoNegadoAoMotor } from "@/lib/billing/acesso";
 
 /** O que o agente precisa de um banco: só `query`. */
 export interface BancoDoMenu {
@@ -63,6 +65,7 @@ export async function menusQueOAgentePodeAbrir(
     [organizationId],
   );
   const menus: MenuParaOAgente[] = [];
+  let semAvancado: boolean | null = null;
   for (const r of rows) {
     const g = grafoSchema.safeParse(r.grafo);
     if (!g.success) continue;
@@ -72,6 +75,12 @@ export async function menusQueOAgentePodeAbrir(
     // Sem o "quando abrir" o agente adivinharia pelo nome. A tela não deixa
     // ligar assim (`validar.ts`), mas um desenho antigo pode ter passado.
     if (!quandoUsar) continue;
+    // Menu com passo avançado fora do plano não abriria (`executar.ts`): se o
+    // agente o visse, ele "abriria" e o cliente ficaria sem resposta.
+    if (g.data.nodes.some((n) => PASSOS_AVANCADOS.has(String(n.type)))) {
+      semAvancado ??= await recursoNegadoAoMotor(organizationId, "chatbot_avancado");
+      if (semAvancado) continue;
+    }
     menus.push({ id: r.id, nome: (r.name ?? "").trim() || "Menu", quandoUsar });
     if (menus.length >= MAX_MENUS_NO_PROMPT) break;
   }

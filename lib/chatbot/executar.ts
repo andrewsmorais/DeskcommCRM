@@ -1697,6 +1697,17 @@ export async function iniciarChatbotPorAutomacao(
 
   const acesso = await acessoPeloPlanoDaOrganizacao(organizationId, pool);
   if (!acesso.liberado) return "descartado";
+  // A mesma trava da mensagem que chega: fluxo com passo avançado montado antes
+  // de descer de plano não roda por automação, atendente ou agente de IA.
+  if (
+    g.data.nodes.some((n) => PASSOS_AVANCADOS.has(String(n.type))) &&
+    (await recursoNegadoAoMotor(organizationId, "chatbot_avancado"))
+  ) {
+    log.info("chatbot: fluxo com passo avançado fora do plano — não inicia", {
+      flow_id: pedido.flow_id,
+    });
+    return "descartado";
+  }
 
   const abre = await adiarAteAJanelaAbrir(admin, organizationId, pedido.channel_session_id);
   if (abre) return { adiarAte: abre };

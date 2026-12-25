@@ -303,7 +303,7 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
             data-testid="cobrar-no-asaas"
             onChange={(e) => setCobrarNoAsaas(e.target.checked)}
           />
-          {t("Cobrar todo mês pelo Asaas (Pix, boleto ou cartão, à escolha do cliente)")}
+          {t("Cobrar todo mês pelo Asaas, no Pix")}
         </label>
         {cobrarNoAsaas ? (
           <div className="space-y-1 sm:max-w-xs">
