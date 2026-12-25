@@ -31,7 +31,9 @@ const outros = [randomUUID(), randomUUID(), randomUUID()];
 const canalImpulso = randomUUID();
 
 const futuro = new Date(Date.now() + 20 * 86_400_000).toISOString();
-const passado = new Date(Date.now() - 86_400_000).toISOString();
+// Além da folga de 27 h do dia do vencimento (0605).
+const passado = new Date(Date.now() - 2 * 86_400_000).toISOString();
+const venceAgora = new Date(Date.now() - 3 * 3_600_000).toISOString();
 
 async function comoUsuario<T>(
   run: (db: pg.PoolClient) => Promise<T>,
@@ -117,6 +119,26 @@ afterAll(async () => {
   await pool.query("delete from organizations where id = any($1::uuid[])", [orgs]);
   await pool.query("delete from auth.users where id = any($1::uuid[])", [[dono, ...outros]]);
   await pool.end();
+});
+
+describe("0605 — folga no dia do vencimento", () => {
+  const plano = async (org: string) =>
+    (await pool.query("select public.fn_plano_vigente_da_org($1) as p", [org])).rows[0].p;
+
+  it("em dia segue no plano no dia do vencimento; cancelada não", async () => {
+    await pool.query("update subscriptions set current_period_end = $2 where organization_id = $1", [
+      impulso,
+      venceAgora,
+    ]);
+    expect(await plano(impulso)).toBe("impulso");
+    await pool.query("update subscriptions set status = 'canceled' where organization_id = $1", [impulso]);
+    expect(await plano(impulso)).toBe("inativo");
+    await pool.query(
+      "update subscriptions set status = 'active', current_period_end = $2 where organization_id = $1",
+      [impulso, futuro],
+    );
+    expect(await plano(parado)).toBe("inativo");
+  });
 });
 
 describe("0563 — limites do plano dentro do banco", () => {

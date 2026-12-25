@@ -133,6 +133,14 @@ export function formatarData(data: Date): string {
   return data.toLocaleDateString(tagDeIdioma(IDIOMA_PADRAO), { timeZone: "America/Sao_Paulo" });
 }
 
+/**
+ * O dia do vencimento é gravado em UTC (é o dia em que o Asaas cobra). No fuso
+ * de Brasília o e-mail dizia a véspera.
+ */
+function formatarVencimento(data: Date): string {
+  return data.toLocaleDateString(tagDeIdioma(IDIOMA_PADRAO), { timeZone: "UTC" });
+}
+
 /** Um bloco do corpo. O mesmo dado vira HTML e texto puro, sem duas verdades. */
 type Bloco =
   | { tipo: "p"; texto: string }
@@ -379,7 +387,7 @@ function linhasDoResumo(plano: PlanoComEmail, r: ResumoDaAssinatura): [string, s
     ["Plano", `${PLANOS_COMERCIAIS[plano].nome}${r.ciclo ? ` (${ROTULO_DO_CICLO[r.ciclo]})` : ""}`],
   ];
   if (r.valorEmCentavos !== null) linhas.push(["Valor", formatarReais(r.valorEmCentavos)]);
-  if (r.proximaCobranca) linhas.push(["Próxima cobrança", formatarData(r.proximaCobranca)]);
+  if (r.proximaCobranca) linhas.push(["Próxima cobrança", formatarVencimento(r.proximaCobranca)]);
   return linhas;
 }
 

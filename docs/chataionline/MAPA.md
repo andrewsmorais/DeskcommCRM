@@ -1034,3 +1034,16 @@ nomes no menu). Conferido no código:
 - Conferido no Resend: domínio `chataionline.io` verificado e envio de teste entregue.
 - Corrigido: quem comprava pela página de vendas não recebia o boas-vindas (agora sai ao confirmar o e-mail); quem pagava por Pix/boleto era convidado a escolher plano e a 7 dias grátis (grátis é só no cartão); o convite mostrava "agent" em vez de "Atendente". Sem mudança de banco.
 - CRM e página já tinham sido atualizados na VPS na 2.8.0; falta atualizar para a 2.8.1 e fazer a compra de teste.
+
+## Auditoria dos planos: página x CRM (25/12/2026)
+
+Guia `security-audit` do repositório `andrewsmorais/Auditoria-Claude`, modo de revisão focada (não as seis fases), Opus 5.6 alto.
+Escopo: cada item dos cards contra a trava do CRM, e o caminho pagamento → liberação → renovação.
+
+- Consertado: acesso caía às 21h da véspera do vencimento em toda renovação (migration **0605**, `FOLGA_DO_VENCIMENTO_MS` em
+  `lib/billing.ts`); data da próxima cobrança aparecia um dia antes; chatbot com passo avançado rodava por automação, atendente
+  e agente de IA depois de descer de plano; termos de uso com a divisão antiga dos planos; tela de Plano e cobrança listava
+  recurso que não é vendido (`RECURSOS_NAO_ANUNCIADOS`).
+- **Depende de configuração em produção** (lido no banco em 25/12): `MODULO_PROPOSTAS` e `MODULO_FLUXOS_DE_ATENDIMENTO` sem
+  linha em `platform_config` = desligados, e o card do Impulso promete propostas e processos. `platform_google_oauth` vazia: a
+  agenda do Google só funciona se as chaves estiverem no `.env` da VPS (não conferido).

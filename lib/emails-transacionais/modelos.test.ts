@@ -85,6 +85,17 @@ describe("e-mails de relacionamento", () => {
     expect(e.html).not.toMatch(/undefined|null/);
   });
 
+  it("a próxima cobrança é o dia em que o Asaas cobra, não a véspera", () => {
+    const e = montarPlanoContratado({
+      marca,
+      nome: null,
+      plano: "essencial",
+      resumo: { ...resumo, proximaCobranca: new Date("2027-02-01T00:00:00.000Z") },
+      urlDoApp: url,
+    });
+    expect(e.text).toContain("Próxima cobrança: 01/02/2027");
+  });
+
   it("escapa o nome da pessoa", () => {
     const e = montarBoasVindas({
       marca,

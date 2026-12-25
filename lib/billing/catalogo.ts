@@ -67,6 +67,16 @@ export const RECURSOS_DO_PLANO = {
 
 export type RecursoDoPlano = keyof typeof RECURSOS_DO_PLANO;
 
+/**
+ * Existem no código e NÃO são vendidos (decisão do dono, 25/12/2026): a página
+ * não os promete, e a tela de Plano e cobrança não os lista.
+ */
+export const RECURSOS_NAO_ANUNCIADOS: ReadonlySet<RecursoDoPlano> = new Set([
+  "integracoes_avancadas",
+  "multimarca",
+  "jev",
+]);
+
 /** Quantidades que o CRM conta e barra. -1 = sem limite. */
 export type LimiteDoPlano = "whatsapp" | "pipelines" | "agentes_ia" | "chatbots" | "usuarios";
 
