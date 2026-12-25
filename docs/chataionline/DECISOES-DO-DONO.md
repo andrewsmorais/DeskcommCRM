@@ -45,6 +45,10 @@ Prova automática: `tests/e2e/planos-pela-tela.spec.ts` (entra como admin de emp
 | Usuários | 2 | 4 | 6 |
 
 - Três planos, os três contratados pelo checkout, com 7 dias grátis **só no cartão**.
+- **Em todos os planos** (25/12/2026): relatórios completos e metas, distribuição de leads
+  (automática, por número e por time), permissões avançadas e telefone oculto, logs e auditoria.
+- **Não anunciar** (25/12/2026): "IA ligada ao banco de dados" e "Marca própria" continuam no
+  Escala, vendidos só se alguém pedir; "Atendimento prioritário" não é oferecido.
 - Cada plano libera só o que o card promete (`RECURSOS_DO_PLANO`). Para isso valer na VPS,
   `EXIGIR_ASSINATURA=true` no `.env`.
 - Subir de plano: paga a diferença proporcional e vale quando o pagamento confirma. Descer: o plano

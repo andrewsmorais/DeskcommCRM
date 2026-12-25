@@ -105,8 +105,6 @@ const DESTAQUES: ReadonlyArray<{
   { texto: "Distribuição de leads por número e por time", recurso: "distribuicao_avancada" },
   { texto: "Permissões avançadas e telefone oculto para a equipe", recurso: "permissoes_avancadas" },
   { texto: "Logs e auditoria de tudo o que acontece no CRM", recurso: "auditoria" },
-  { texto: "IA ligada ao banco de dados do seu sistema", recurso: "integracoes_avancadas" },
-  { texto: "Marca própria", recurso: "multimarca" },
 ];
 
 export function destaquesDoPlano(plano: PlanoComEmail): string[] {
@@ -468,7 +466,7 @@ export function montarPlanoMelhorado(ctx: ContextoDaMudanca): EmailMontado {
         texto:
           ctx.anterior === "essencial"
             ? "Por onde começar: que tal ligar o follow-up automático? Ele chama de volta quem perguntou o preço e sumiu, e costuma ser o recurso que mais recupera venda. Com mais agentes e chatbots, você também pode dedicar cada um a um número e a um tipo de conversa."
-            : "Por onde começar: com mais números, agentes e chatbots, dedique cada um a um tipo de conversa, e use a distribuição por número e por time para cada cliente cair direto com quem deve atender.",
+            : "Por onde começar: com mais números, agentes e chatbots, dedique cada um a um tipo de conversa, para cada cliente cair direto com quem deve atender.",
       },
       { tipo: "resumo", titulo: "Sua assinatura agora", linhas: linhasDoResumo(plano, ctx.resumo) },
       { tipo: "botao", rotulo: "Explorar os novos recursos", url: `${ctx.urlDoApp}/app` },
@@ -527,21 +525,6 @@ export function montarPlanoReduzido(ctx: ContextoDaMudanca): EmailMontado {
 
 // ── 6. Escala ativado ───────────────────────────────────────────────────────
 
-/**
- * O que só o Escala tem. Cada linha aponta o recurso do catálogo:
- * `modelos.test.ts` reprova se algum deixar de ser exclusivo do Escala.
- */
-export const EXCLUSIVOS_DO_ESCALA: ReadonlyArray<{
-  texto: string;
-  recurso: keyof typeof RECURSOS_DO_PLANO;
-}> = [
-  { texto: "Distribuição de leads por número e por time", recurso: "distribuicao_avancada" },
-  { texto: "Permissões avançadas e telefone oculto para a equipe", recurso: "permissoes_avancadas" },
-  { texto: "Logs e auditoria de tudo o que acontece no CRM", recurso: "auditoria" },
-  { texto: "IA ligada ao banco de dados do seu sistema", recurso: "integracoes_avancadas" },
-  { texto: "Marca própria", recurso: "multimarca" },
-];
-
 export type ContextoDoEscala = {
   marca: MarcaDeSaida;
   nome: string | null;
@@ -590,12 +573,10 @@ export function montarEscalaAtivo(ctx: ContextoDoEscala): EmailMontado {
           plural(limites.usuarios, "usuário na equipe", "usuários na equipe"),
         ],
       },
-      { tipo: "forte", texto: "O que só o Escala tem" },
-      { tipo: "lista", itens: EXCLUSIVOS_DO_ESCALA.map((e) => e.texto) },
       {
         tipo: "p",
         texto:
-          "Tudo o que já existia no Impulso continua aqui: follow-up automático, agente que organiza o CRM, IA nos grupos, automações, API, webhooks e relatórios completos.",
+          "E todos os recursos continuam com você: follow-up automático, agente que organiza o CRM, IA nos grupos, automações, distribuição de leads, permissões, auditoria, API, webhooks e relatórios completos.",
       },
       {
         tipo: "p",

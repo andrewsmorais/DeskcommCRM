@@ -199,8 +199,9 @@ Pergunte à pessoa qual loja ela usa e passe só o passo daquela loja. Mande dev
 
 **Recursos por plano (resumo do catálogo):**
 - Desde o Essencial: agendamentos, chatbot com os passos básicos, follow-up pelo chatbot, respostas rápidas com foto e áudio, chat no site e aplicativo no celular.
-- Desde o Impulso: follow-up automático, chatbot avançado (webhook, condições, aguardar, outro fluxo), agente que organiza o CRM sozinho, IA que responde em grupos, automações com IA, e-mail, mídia, aviso à equipe e negócio ganho ou perdido, comandas e propostas, processos avançados e skills para IA, distribuição automática de leads, API, webhooks e relatórios completos.
-- Só no Escala: distribuição por número e por time, permissões avançadas (inclui esconder o telefone do cliente de alguns atendentes), logs e auditoria, integrações avançadas para IA, marca própria e o Jev (segundo agente que confere as respostas).
+- Desde o Impulso: follow-up automático, chatbot avançado (webhook, condições, aguardar, outro fluxo), agente que organiza o CRM sozinho, IA que responde em grupos, automações com IA, e-mail, mídia, aviso à equipe e negócio ganho ou perdido, comandas e propostas, processos avançados e skills para IA, API e webhooks.
+- Em todos os planos: distribuição de leads (automática, por número e por time), permissões avançadas (inclui esconder o telefone do cliente de alguns atendentes), logs e auditoria e relatórios completos.
+- Só no Escala: integrações avançadas para IA, marca própria e o Jev (segundo agente que confere as respostas).
 - Campanhas em massa também constam como recurso do Impulso em diante, mas dependem do módulo de disparo estar ligado (veja o guia do que o sistema não faz).
 
 **Quando a pessoa bate num limite ou numa tela bloqueada:** a tela diz que o recurso é de outro plano. Explique qual plano libera e mande trocar em Configurações › Plano e cobrança (ou ver os planos em chataionline.io). Para um extra cobrado à parte, falar com o suporte. Quem mexe em plano e pagamento é o administrador da conta (tela de plano, em Configurações). Você não altera plano nem cobrança.`,

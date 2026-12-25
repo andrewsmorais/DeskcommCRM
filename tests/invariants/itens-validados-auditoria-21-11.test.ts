@@ -107,23 +107,19 @@ describe("V6 (0574) · o endereço secreto da Captação só para gerente", () =
   });
 });
 
-describe("V9 (0575) · permissões avançadas só no plano que as inclui", () => {
+describe("V9 (0575, 0604) · permissões avançadas em todos os planos", () => {
   const doAtendente = `organization_id = '${ESSENCIAL}' and user_id = '${ATENDENTE}'`;
 
-  it("admin do Essencial não liga o telefone oculto pela API do banco (antes: passava)", () => {
+  it("admin do Essencial liga o telefone oculto e a interface por membro (0604)", () => {
     expect(
       tenta(ADMIN, `update public.user_organizations set ocultar_telefone = true where ${doAtendente}`),
-    ).toBe("erro:plano_sem_recurso:permissoes_avancadas");
-    expect(como(ATENDENTE, `select public.fn_eu_oculto_telefone('${ESSENCIAL}');`)).toBe("f");
-  });
-
-  it("...nem a interface por membro", () => {
+    ).toBe("ok:1");
     expect(
       tenta(
         ADMIN,
         `update public.user_organizations set interface_settings = '{"preset":"simplificada"}'::jsonb where ${doAtendente}`,
       ),
-    ).toBe("erro:plano_sem_recurso:permissoes_avancadas");
+    ).toBe("ok:1");
   });
 
   it("desligar e voltar ao padrão continuam livres (quem desceu de plano não fica preso)", () => {

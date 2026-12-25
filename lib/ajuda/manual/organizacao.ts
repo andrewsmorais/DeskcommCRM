@@ -194,7 +194,7 @@ export const MANUAL_ORGANIZACAO: ManualDoGrupo = {
       'O plano limita quantas pessoas a equipe pode ter. Convite pendente ocupa uma vaga até ser aceito, revogado ou expirar. Os números de cada plano estão na seção Planos; os da conta dele, em "Sobre este cliente". Agentes de IA não ocupam vaga. Se as vagas acabarem, o convite é recusado com a mensagem de que é preciso revogar um convite ou mudar de plano em Plano e cobrança.',
       "Se o e-mail do convite não saiu, a coluna mostra “Não saiu”. Use “Copiar link” e mande o link à pessoa por outro meio.",
       "Convidar quem já faz parte da empresa falha com “Já é membro desta organização.”",
-      "Trocar o menu de um membro que já existe (botão da coluna “Interface”) é o recurso “Permissões avançadas”, do plano Escala.",
+      "Trocar o menu de um membro que já existe (botão da coluna “Interface”) é o recurso “Permissões avançadas”, presente em todos os planos.",
       "Sem janelas de horário, o rodízio aceita conversa a qualquer hora, mas a Agenda não oferece nenhum horário para marcar com aquela pessoa. A coluna “Horário” mostra “Não publicado”.",
       "O modo “Balanceamento por carga” aparece como “em breve” e não pode ser escolhido.",
       "Quem é atendente e não gerente não edita horários: precisa pedir a um gerente que use o botão “Editar horário” ao lado do nome dela.",
@@ -217,7 +217,7 @@ export const MANUAL_ORGANIZACAO: ManualDoGrupo = {
     cuidados: [
       "Combinar “Só os seus” com distribuição manual deixa ninguém enxergando a fila: nenhum cliente é atendido. A tela avisa; ligue o rodízio.",
       "Quando alguém assume uma conversa, o agente de IA para de responder nela até ser devolvido. A devolução automática só vale onde há agente publicado. Desligada, a IA só volta quando alguém clica em Devolver.",
-      "“Responsáveis por número” depende do plano (“Distribuição por número e por time”, a partir do Escala). A capacidade e o horário de cada pessoa valem para todos os números.",
+      "“Responsáveis por número” (“Distribuição por número e por time”) está em todos os planos. A capacidade e o horário de cada pessoa valem para todos os números.",
       "Só gerente ou administrador abre esta tela.",
     ],
   },

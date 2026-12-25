@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { PLANOS_COMERCIAIS, RECURSOS_DO_PLANO } from "@/lib/billing/catalogo";
 import type { MarcaDeSaida } from "@/lib/branding/saida";
 import {
-  EXCLUSIVOS_DO_ESCALA,
   comContato,
   montarBoasVindas,
   montarEscalaAtivo,
@@ -70,10 +69,6 @@ describe("e-mails de relacionamento", () => {
     }
     expect(all[2]!.text.toLowerCase()).toContain("chatbot");
     expect(all[3]!.text.toLowerCase()).toContain("chatbot");
-  });
-
-  it("os exclusivos do Escala são mesmo do Escala no catálogo", () => {
-    for (const e of EXCLUSIVOS_DO_ESCALA) expect(RECURSOS_DO_PLANO[e.recurso].desde).toBe("escala");
   });
 
   it("Escala sem contato configurado não mostra linha vazia", () => {

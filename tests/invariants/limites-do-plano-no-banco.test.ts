@@ -232,14 +232,12 @@ describe("0563 — limites do plano dentro do banco", () => {
     await recusado(chatbot(descendo, true));
   });
 
-  it("o jeito de distribuir POR NÚMERO exige o Escala; voltar ao padrão é livre", async () => {
-    await expect(
-      comoUsuario(
-        (db) =>
-          db.query("select public.fn_set_channel_distribution_mode($1,$2,'round_robin')", [impulso, canalImpulso]),
-        "aal2",
-      ),
-    ).rejects.toThrow(/routing_plan_required/);
+  it("o jeito de distribuir POR NÚMERO vale fora do Escala (0604)", async () => {
+    await comoUsuario(
+      (db) =>
+        db.query("select public.fn_set_channel_distribution_mode($1,$2,'round_robin')", [impulso, canalImpulso]),
+      "aal2",
+    );
     await comoUsuario(
       (db) => db.query("select public.fn_set_channel_distribution_mode($1,$2,null)", [impulso, canalImpulso]),
       "aal2",
