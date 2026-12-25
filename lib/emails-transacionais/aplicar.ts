@@ -28,6 +28,7 @@ import type { MarcaDeSaida } from "@/lib/branding/saida";
 import { escalaComProposta, limitesEfetivos, planoComercial } from "@/lib/billing/catalogo";
 import { decidirEmailDePlano } from "@/lib/emails-transacionais/decisao";
 import {
+  comContato,
   montarBoasVindas,
   montarCancelamento,
   montarEscalaAtivo,
@@ -436,7 +437,7 @@ async function entregar(
   });
   if (reserva === "ja_registrado") return resultado("skipped", "ja_enviado");
 
-  const email = a.montar();
+  const email = comContato(a.montar(), await deps.contato());
   const envio = await deps.enviar({
     to: a.quem.email,
     subject: email.subject,

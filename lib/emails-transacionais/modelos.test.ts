@@ -3,6 +3,7 @@ import { PLANOS_COMERCIAIS, RECURSOS_DO_PLANO } from "@/lib/billing/catalogo";
 import type { MarcaDeSaida } from "@/lib/branding/saida";
 import {
   EXCLUSIVOS_DO_ESCALA,
+  comContato,
   montarBoasVindas,
   montarEscalaAtivo,
   montarPlanoContratado,
@@ -136,5 +137,23 @@ describe("boas-vindas de quem já pagou", () => {
     const e = montarBoasVindas({ marca, nome: "Ana", emTeste: false, temPlano: true, urlDoApp: url });
     expect(e.text).not.toContain("Escolha o seu plano");
     expect(e.text).not.toContain("grátis");
+  });
+});
+
+describe("rodapé de contato", () => {
+  const contato = { email: "suporte@x.com", whatsapp: "5512981667389" };
+
+  it("entra no fim do e-mail, com o link do WhatsApp", () => {
+    const e = comContato(montarBoasVindas({ marca, nome: "Ana", emTeste: true, urlDoApp: url }), contato);
+    expect(e.html).toContain('href="https://wa.me/5512981667389"');
+    expect(e.text).toContain("WhatsApp: (12) 98166-7389");
+    expect(e.text).toContain("suporte@x.com");
+  });
+
+  it("sem contato configurado não muda nada, e não repete o que já está lá", () => {
+    const base = montarBoasVindas({ marca, nome: "Ana", emTeste: true, urlDoApp: url });
+    expect(comContato(base, { email: "", whatsapp: "" })).toBe(base);
+    const uma = comContato(base, contato);
+    expect(comContato(uma, contato)).toBe(uma);
   });
 });

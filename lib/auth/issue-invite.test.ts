@@ -3,7 +3,10 @@ const h = vi.hoisted(() => ({ send: vi.fn(), audit: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "http://localhost:3013" } }));
 vi.mock("@/lib/email/roteador", () => ({ sendEmail: h.send }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: async () => ({ nome: "Local", cor: "#000000" }) }));
+vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: async () => ({ nome: "Local", cor: "#000000" }),
+  emailDeSuporte: async () => "",
+  whatsappDeSuporte: async () => "",
+}));
 vi.mock("@/lib/email/templates/invite", () => ({ buildInviteEmail: () => ({ subject: "Convite", html: "Convite", text: "Convite" }) }));
 import { issueInvite } from "./issue-invite";
 import { verifyInviteToken } from "./invite-token";
