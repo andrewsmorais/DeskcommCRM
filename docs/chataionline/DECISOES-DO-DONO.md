@@ -100,3 +100,9 @@ Onde mexer: `docs/chataionline/RAIZ-DO-DESIGN.md`.
 - **Sem boleto** na venda nem na cobrança: só cartão e Pix.
 - **WhatsApp em destaque** no fim dos e-mails: número grande e botão que já abre a conversa.
 - O dono **vê os e-mails antes** de publicar a versão nova.
+
+## Pix e avisos de vencimento (29/12/2026)
+
+- Teste grátis de 7 dias **só no cartão**. No Pix paga na hora (com devolução em até 7 dias).
+- Aviso de vencimento **só para quem paga por Pix**: 7 dias antes, 5 dias antes e no dia, enquanto não paga. Cartão não recebe.
+- O e-mail do plano diz a forma de pagamento. O e-mail do cadastro traz o link para voltar ao sistema.

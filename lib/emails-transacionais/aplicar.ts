@@ -62,6 +62,7 @@ export type TipoDeEmail =
   | "escala_ativo"
   | "troca_agendada"
   | "troca_aguardando_pagamento"
+  | "lembrete_vencimento"
   /** Não é e-mail: registra o plano de uma mudança que não gera texto. */
   | "baseline";
 
@@ -81,6 +82,7 @@ export type AssinaturaLida = {
   troca_valor_cents?: number | null;
   troca_link?: string | null;
   troca_pedida_em?: string | null;
+  billing_type?: string | null;
 };
 
 export interface DbDosEmails {
@@ -455,6 +457,7 @@ function resumoDaAssinatura(a: AssinaturaLida) {
     ciclo: ciclo(a.billing_cycle),
     valorEmCentavos: a.contracted_amount_cents,
     proximaCobranca: dataOuNula(a.expires_at ?? a.current_period_end),
+    forma: forma(a.billing_type),
   };
 }
 
@@ -464,7 +467,7 @@ function dataOuNula(v: string | null): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-async function entregar(
+export async function entregar(
   deps: DepsDosEmails,
   a: {
     org: string;

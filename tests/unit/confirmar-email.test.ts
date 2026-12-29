@@ -244,6 +244,7 @@ describe("o e-mail", () => {
       } as never,
       nome: "<b>Ana</b>",
       url: "https://crm.exemplo.com.br/auth/confirmar-email?t=abc",
+      urlDoApp: "https://crm.exemplo.com.br",
     });
     expect(e.subject).toContain("Confirme seu e-mail");
     expect(e.html).toContain("Confirmar meu e-mail");

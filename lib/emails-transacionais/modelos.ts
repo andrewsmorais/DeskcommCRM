@@ -147,6 +147,7 @@ type Bloco =
   | { tipo: "lista"; itens: string[] }
   | { tipo: "resumo"; titulo: string; linhas: [string, string][] }
   | { tipo: "botao"; rotulo: string; url: string }
+  | { tipo: "link"; antes: string; url: string }
   | { tipo: "whatsapp"; numero: string };
 
 /**
@@ -190,6 +191,8 @@ function renderizar(marca: MarcaDeSaida, corpo: Corpo): EmailMontado {
             .join("<br>")}</div>`;
         case "whatsapp":
           return quadroDoWhatsapp(b.numero);
+        case "link":
+          return `<p style="margin:0 0 16px;font-size:15px;line-height:1.6">${escapeHtml(b.antes)}<br><a href="${escapeHtml(b.url)}">${escapeHtml(b.url)}</a></p>`;
         case "botao":
           return `<p style="margin:24px 0"><a href="${escapeHtml(b.url)}" style="display:inline-block;padding:12px 24px;background:${marca.accent};color:${marca.accentFg};border-radius:6px;text-decoration:none;font-weight:600">${escapeHtml(b.rotulo)}</a></p>`;
       }
@@ -221,6 +224,8 @@ function renderizar(marca: MarcaDeSaida, corpo: Corpo): EmailMontado {
           return [b.titulo, ...b.linhas.map(([k, v]) => `${k}: ${v}`)].join("\n");
         case "botao":
           return `${b.rotulo}: ${b.url}`;
+        case "link":
+          return `${b.antes}\n${b.url}`;
         case "whatsapp":
           return whatsappEmTexto(b.numero);
       }
@@ -281,6 +286,8 @@ export type ContextoDaConfirmacao = {
   marca: MarcaDeSaida;
   nome: string | null;
   url: string;
+  /** O endereço do sistema, para a pessoa voltar depois que sair. */
+  urlDoApp: string;
 };
 
 /** Ver `lib/auth/email-a-confirmar.ts`. */
@@ -297,6 +304,11 @@ export function montarConfirmacaoDeEmail(ctx: ContextoDaConfirmacao): EmailMonta
       },
       { tipo: "botao", rotulo: "Confirmar meu e-mail", url: ctx.url },
       { tipo: "p", texto: "O link vale por 48 horas. Se ele vencer, entre no sistema e peça outro." },
+      {
+        tipo: "link",
+        antes: "Saiu e quer voltar depois? Guarde este endereço, é por ele que você entra:",
+        url: `${ctx.urlDoApp}/login`,
+      },
       {
         tipo: "p",
         texto: "Não foi você que criou esta conta? Ignore este e-mail: sem a confirmação, ninguém entra com ele.",
@@ -379,6 +391,8 @@ export type ResumoDaAssinatura = {
   ciclo: CicloDeCobranca | null;
   valorEmCentavos: number | null;
   proximaCobranca: Date | null;
+  /** Pix ou cartão, como a assinatura foi feita. Sem o dado, a linha não aparece. */
+  forma?: FormaDePagamento | null;
 };
 
 function linhasDoResumo(plano: PlanoComEmail, r: ResumoDaAssinatura): [string, string][] {
@@ -386,6 +400,8 @@ function linhasDoResumo(plano: PlanoComEmail, r: ResumoDaAssinatura): [string, s
     ["Plano", `${PLANOS_COMERCIAIS[plano].nome}${r.ciclo ? ` (${ROTULO_DO_CICLO[r.ciclo]})` : ""}`],
   ];
   if (r.valorEmCentavos !== null) linhas.push(["Valor", formatarReais(r.valorEmCentavos)]);
+  if (r.forma === "PIX") linhas.push(["Forma de pagamento", "Pix"]);
+  if (r.forma === "CREDIT_CARD") linhas.push(["Forma de pagamento", "Cartão de crédito"]);
   if (r.proximaCobranca) linhas.push(["Próxima cobrança", formatarVencimento(r.proximaCobranca)]);
   return linhas;
 }
@@ -867,6 +883,53 @@ export function montarCancelamento(ctx: ContextoDoCancelamento): EmailMontado {
       { tipo: "botao", rotulo: `Abrir o ${marca.nome}`, url: `${ctx.urlDoApp}/app` },
       { tipo: "p", texto: "Obrigado por ter estado com a gente 💜" },
       assinatura(marca),
+    ],
+  });
+}
+
+// ── Aviso de vencimento (só Pix) ────────────────────────────────────────────
+
+/**
+ * No cartão a cobrança é automática; no Pix a pessoa precisa pagar. Três avisos,
+ * só enquanto não paga: 7 dias antes, 5 dias antes e no dia (decisão do dono,
+ * 29/12/2026).
+ */
+export function montarLembreteDeVencimento(ctx: {
+  marca: MarcaDeSaida;
+  nome: string | null;
+  plano: PlanoComEmail;
+  diasQueFaltam: number;
+  vencimento: Date;
+  valorEmCentavos: number | null;
+  linkDePagamento: string;
+}): EmailMontado {
+  const nomeDoPlano = PLANOS_COMERCIAIS[ctx.plano].nome;
+  const hoje = ctx.diasQueFaltam <= 0;
+  const quando = hoje
+    ? "vence hoje"
+    : ctx.diasQueFaltam === 1
+      ? "vence amanhã"
+      : `vence em ${ctx.diasQueFaltam} dias`;
+  const titulo = `Seu plano ${nomeDoPlano} ${quando}`;
+  const linhas: [string, string][] = [["Plano", nomeDoPlano]];
+  if (ctx.valorEmCentavos !== null) linhas.push(["Valor", formatarReais(ctx.valorEmCentavos)]);
+  linhas.push(["Vencimento", formatarVencimento(ctx.vencimento)]);
+  linhas.push(["Forma de pagamento", "Pix"]);
+  return renderizar(ctx.marca, {
+    assunto: titulo,
+    titulo,
+    blocos: [
+      { tipo: "p", texto: saudacao(ctx.nome) },
+      {
+        tipo: "p",
+        texto: hoje
+          ? "Hoje é o último dia. Pague o Pix para o seu atendimento não parar."
+          : "Você paga por Pix, então a renovação não é automática. Pague até o vencimento para o seu atendimento não parar.",
+      },
+      { tipo: "resumo", titulo: "Sua renovação", linhas },
+      { tipo: "botao", rotulo: "Pagar com Pix", url: ctx.linkDePagamento },
+      { tipo: "p", texto: "Já pagou? Então está tudo certo e pode ignorar este e-mail." },
+      assinatura(ctx.marca),
     ],
   });
 }

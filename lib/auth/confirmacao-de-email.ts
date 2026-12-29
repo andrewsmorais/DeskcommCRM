@@ -126,7 +126,12 @@ export async function enviarLinkDeConfirmacao(
     whatsappDeSuporte(),
   ]);
   const email = comContato(
-    montarConfirmacaoDeEmail({ marca, nome: nome?.split(" ")[0] ?? null, url }),
+    montarConfirmacaoDeEmail({
+      marca,
+      nome: nome?.split(" ")[0] ?? null,
+      url,
+      urlDoApp: env.NEXT_PUBLIC_APP_URL,
+    }),
     { email: suporteEmail, whatsapp: suporteWhatsapp },
   );
 

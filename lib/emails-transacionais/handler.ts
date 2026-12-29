@@ -22,22 +22,13 @@ import {
   EVENTO_REEMBOLSO_CONFIRMADO,
   EVENTO_TROCA_PEDIDA,
   aplicaEmailTransacional,
+  type DepsDosEmails,
 } from "@/lib/emails-transacionais/aplicar";
 import { criarDbDosEmails } from "@/lib/emails-transacionais/db";
 
-export const emailsTransacionaisHandler: EventHandler = {
-  key: EMAIL_TRANSACIONAL_HANDLER_KEY,
-  events: [
-    EVENTO_CONTA_CRIADA,
-    EVENTO_PLANO_ALTERADO,
-    EVENTO_REEMBOLSO_CONFIRMADO,
-    EVENTO_ASSINATURA_CANCELADA,
-    EVENTO_TROCA_PEDIDA,
-  ],
-  async handle(row): Promise<HandlerResult> {
-    try {
-      return await aplicaEmailTransacional(
-        {
+/** Banco, transporte e marca de produção. Também usado pelo aviso de vencimento. */
+export function criarDepsDosEmails(): DepsDosEmails {
+  return {
           db: criarDbDosEmails(createAdminClient()),
           enviar: async (a) => {
             const r = await sendEmail({
@@ -57,9 +48,21 @@ export const emailsTransacionaisHandler: EventHandler = {
           },
           urlDoApp: env.NEXT_PUBLIC_APP_URL,
           agora: () => new Date(),
-        },
-        row,
-      );
+        };
+}
+
+export const emailsTransacionaisHandler: EventHandler = {
+  key: EMAIL_TRANSACIONAL_HANDLER_KEY,
+  events: [
+    EVENTO_CONTA_CRIADA,
+    EVENTO_PLANO_ALTERADO,
+    EVENTO_REEMBOLSO_CONFIRMADO,
+    EVENTO_ASSINATURA_CANCELADA,
+    EVENTO_TROCA_PEDIDA,
+  ],
+  async handle(row): Promise<HandlerResult> {
+    try {
+      return await aplicaEmailTransacional(criarDepsDosEmails(), row);
     } catch (err) {
       logger.warn("[emails-transacionais] falha inesperada", {
         event_id: row.id,

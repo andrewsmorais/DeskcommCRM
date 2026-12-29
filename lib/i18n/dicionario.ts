@@ -10824,8 +10824,8 @@ export const DICIONARIO: Traducoes = {
     {
       es: "El período de prueba terminó o el pago no se confirmó. Mientras tanto, el CRM y los agentes quedan en pausa.",
     },
-  "Sua conta foi criada, mas ainda não tem um plano. Todos os planos começam com 7 dias grátis.": {
-    es: "Tu cuenta fue creada, pero todavía no tiene un plan. Todos los planes empiezan con 7 días gratis.",
+  "Sua conta foi criada, mas ainda não tem um plano. No cartão de crédito, os primeiros 7 dias são grátis.": {
+    es: "Tu cuenta fue creada, pero todavía no tiene un plan. Con tarjeta de crédito, los primeros 7 días son gratis.",
   },
   "Seus contatos, conversas e configurações continuam guardados.": {
     es: "Tus contactos, conversaciones y configuraciones siguen guardados.",
