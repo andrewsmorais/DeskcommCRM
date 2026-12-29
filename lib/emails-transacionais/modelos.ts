@@ -98,11 +98,10 @@ const DESTAQUES: ReadonlyArray<{
     texto: "Automações que mandam e-mail, foto e aviso para a equipe",
     recurso: "automacoes_avancadas",
   },
-  { texto: "Distribuição automática de leads", recurso: "distribuicao_automatica" },
   { texto: "Skills e processos para os agentes de IA", recurso: "skills" },
   { texto: "API e webhooks", recurso: "api" },
   { texto: "Relatórios completos e metas", recurso: "relatorios_completos" },
-  { texto: "Distribuição de leads por número e por time", recurso: "distribuicao_avancada" },
+  { texto: "Distribuição de leads automática, por número e por time", recurso: "distribuicao_avancada" },
   { texto: "Permissões avançadas e telefone oculto para a equipe", recurso: "permissoes_avancadas" },
   { texto: "Logs e auditoria de tudo o que acontece no CRM", recurso: "auditoria" },
 ];
