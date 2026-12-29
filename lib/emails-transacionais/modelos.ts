@@ -603,7 +603,7 @@ export function montarEscalaAtivo(ctx: ContextoDoEscala): EmailMontado {
 
   return renderizar(marca, {
     assunto: `${ctx.nome ? `${ctx.nome}, o` : "O"} seu Escala está no ar 🚀`,
-    titulo: "Seu plano Escala está ativo",
+    titulo: "Parabéns, você escolheu o plano Escala!",
     blocos: [
       { tipo: "p", texto: saudacao(ctx.nome) },
       {
