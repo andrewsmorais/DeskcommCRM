@@ -287,8 +287,8 @@ export type ContextoDaConfirmacao = {
 export function montarConfirmacaoDeEmail(ctx: ContextoDaConfirmacao): EmailMontado {
   const { marca } = ctx;
   return renderizar(marca, {
-    assunto: `Confirme seu e-mail para entrar no ${marca.nome}`,
-    titulo: "Confirme seu e-mail",
+    assunto: `Parabéns pelo seu cadastro! Confirme seu e-mail no ${marca.nome}`,
+    titulo: "Parabéns pelo seu cadastro!",
     blocos: [
       { tipo: "p", texto: saudacao(ctx.nome) },
       {
@@ -420,11 +420,10 @@ export function montarPlanoContratado(
       emTeste && rotulo === "Próxima cobrança" ? ["Primeira cobrança", valor] : [rotulo, valor],
   );
 
+  const parabens = `você escolheu o plano ${nomeDoPlano}`;
   return renderizar(marca, {
-    assunto: boasVindas
-      ? `Bem-vindo ao ${marca.nome}${comNome}! ${situacao}`
-      : `${situacao}${comNome}`,
-    titulo: boasVindas ? `Bem-vindo ao ${marca.nome}${comNome}` : situacao,
+    assunto: boasVindas ? `Bem-vindo${comNome}! Parabéns, ${parabens}` : `Parabéns${comNome}, ${parabens}`,
+    titulo: `Parabéns, ${parabens}!`,
     blocos: [
       { tipo: "p", texto: saudacao(ctx.nome) },
       {
