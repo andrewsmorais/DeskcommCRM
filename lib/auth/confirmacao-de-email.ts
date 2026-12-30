@@ -96,6 +96,8 @@ export type ResultadoDoEnvio =
 export async function enviarLinkDeConfirmacao(
   userId: string,
   agora = Date.now(),
+  /** O primeiro envio, sozinho: não repete se a tela já mandou. */
+  opts: { soSeNuncaEnviou?: boolean } = {},
 ): Promise<ResultadoDoEnvio> {
   const admin = createAdminClient();
   const { data, error } = await admin.auth.admin.getUserById(userId);
@@ -103,6 +105,9 @@ export async function enviarLinkDeConfirmacao(
   if (error || !user?.email) return { ok: false, motivo: "sem_conta" };
   if (!precisaConfirmarEmail(user)) return { ok: true, ja_confirmado: true };
 
+  if (opts.soSeNuncaEnviou && user.app_metadata?.confirmacao_enviada_em) {
+    return { ok: false, motivo: "aguarde" };
+  }
   const ultimo = Date.parse(String(user.app_metadata?.confirmacao_enviada_em ?? ""));
   if (!Number.isNaN(ultimo) && agora - ultimo < ESPERA_ENTRE_ENVIOS_MS) {
     return { ok: false, motivo: "aguarde" };
@@ -129,6 +134,7 @@ export async function enviarLinkDeConfirmacao(
     montarConfirmacaoDeEmail({
       marca,
       nome: nome?.split(" ")[0] ?? null,
+      email: user.email,
       url,
       urlDoApp: env.NEXT_PUBLIC_APP_URL,
     }),

@@ -1200,6 +1200,8 @@ export const AUDIT_ACTIONS = [
   "billing.plan_change_due_run",
   /** Rodada que mandou os avisos de vencimento de quem paga por Pix. */
   "billing.pix_reminder_run",
+  /** Rodada que mandou os avisos do cliente: teste acabando, recibo, atraso, Pix não pago. */
+  "billing.customer_emails_run",
   /** Dono da plataforma ligou ou desligou extras cobrados à parte de uma organização. */
   "billing.extras_alterados",
   // Pergunta respondida pelo assistente do botão Ajuda (app/api/v1/ajuda).

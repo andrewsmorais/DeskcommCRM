@@ -54681,7 +54681,8 @@ alter table public.transactional_email_log
   add constraint transactional_email_log_tipo_check check (tipo in (
     'boas_vindas','plano_contratado','plano_melhorado','plano_reduzido','reembolso',
     'escala_ativo','baseline','cancelamento','troca_agendada','troca_aguardando_pagamento',
-    'lembrete_vencimento'
+    'lembrete_vencimento','confirmar_email','pix_pendente','whatsapp_nao_conectado',
+    'teste_acabando','pagamento_recebido','pagamento_atrasado'
   ));
 
 update public.plans set

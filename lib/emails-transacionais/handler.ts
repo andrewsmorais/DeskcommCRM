@@ -9,6 +9,7 @@
  * `skipped`, e falha de envio é `retry`.
  */
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
+import { enviarLinkDeConfirmacao } from "@/lib/auth/confirmacao-de-email";
 import { emailDeSuporte, marcaDaSaida, whatsappDeSuporte } from "@/lib/branding/saida";
 import { sendEmail } from "@/lib/email/roteador";
 import { env } from "@/lib/env";
@@ -17,6 +18,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import {
   EMAIL_TRANSACIONAL_HANDLER_KEY,
   EVENTO_ASSINATURA_CANCELADA,
+  EVENTO_CONTA_A_CONFIRMAR,
   EVENTO_CONTA_CRIADA,
   EVENTO_PLANO_ALTERADO,
   EVENTO_REEMBOLSO_CONFIRMADO,
@@ -41,6 +43,8 @@ export function criarDepsDosEmails(): DepsDosEmails {
             });
             return r.ok ? { ok: true } : { ok: false, error: r.error ?? "send_failed" };
           },
+          confirmarEmail: (userId, opts) =>
+            enviarLinkDeConfirmacao(userId, Date.now(), { soSeNuncaEnviou: !opts?.lembrete }),
           marca: (org) => marcaDaSaida(org),
           contato: async () => {
             const [email, whatsapp] = await Promise.all([emailDeSuporte(), whatsappDeSuporte()]);
@@ -54,6 +58,7 @@ export function criarDepsDosEmails(): DepsDosEmails {
 export const emailsTransacionaisHandler: EventHandler = {
   key: EMAIL_TRANSACIONAL_HANDLER_KEY,
   events: [
+    EVENTO_CONTA_A_CONFIRMAR,
     EVENTO_CONTA_CRIADA,
     EVENTO_PLANO_ALTERADO,
     EVENTO_REEMBOLSO_CONFIRMADO,

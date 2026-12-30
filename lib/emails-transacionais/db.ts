@@ -6,6 +6,7 @@
  * membro vivo (aceito e não revogado) DAQUELA organização.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { precisaConfirmarEmail } from "@/lib/auth/email-a-confirmar";
 import type { AssinaturaLida, DbDosEmails, Destinatario } from "@/lib/emails-transacionais/aplicar";
 
 // O client tipado não conhece a tabela nova até `database.types.ts` ser
@@ -18,7 +19,12 @@ export function criarDbDosEmails(admin: Admin): DbDosEmails {
     if (error || !data?.user?.email) return null;
     const meta = (data.user.user_metadata ?? {}) as Record<string, unknown>;
     const nome = typeof meta.full_name === "string" ? meta.full_name : null;
-    return { userId, email: data.user.email, nome };
+    return {
+      userId,
+      email: data.user.email,
+      nome,
+      emailPendente: precisaConfirmarEmail(data.user),
+    };
   }
 
   return {

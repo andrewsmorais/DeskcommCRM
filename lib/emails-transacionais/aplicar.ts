@@ -46,6 +46,12 @@ import {
 export const EMAIL_TRANSACIONAL_HANDLER_KEY = "emails-transacionais.v1";
 
 export const EVENTO_CONTA_CRIADA = "conta.criada";
+/**
+ * A página de vendas acabou de criar a conta: manda o link de confirmação na
+ * hora. Antes ele só saía quando a pessoa abria a tela de entrada do CRM, e quem
+ * fechava a página depois de comprar não recebia nada.
+ */
+export const EVENTO_CONTA_A_CONFIRMAR = "conta.a_confirmar";
 export const EVENTO_PLANO_ALTERADO = "plano.alterado";
 export const EVENTO_REEMBOLSO_CONFIRMADO = "reembolso.confirmado";
 export const EVENTO_ASSINATURA_CANCELADA = "assinatura.cancelada";
@@ -63,10 +69,23 @@ export type TipoDeEmail =
   | "troca_agendada"
   | "troca_aguardando_pagamento"
   | "lembrete_vencimento"
+  // Os avisos que dependem do tempo (`avisos-do-cliente.ts`).
+  | "confirmar_email"
+  | "pix_pendente"
+  | "whatsapp_nao_conectado"
+  | "teste_acabando"
+  | "pagamento_recebido"
+  | "pagamento_atrasado"
   /** Não é e-mail: registra o plano de uma mudança que não gera texto. */
   | "baseline";
 
-export type Destinatario = { userId: string; email: string; nome: string | null };
+export type Destinatario = {
+  userId: string;
+  email: string;
+  nome: string | null;
+  /** Conta da página de vendas que ainda não abriu o link de confirmação. */
+  emailPendente?: boolean;
+};
 
 export type AssinaturaLida = {
   plan_type: string | null;
@@ -116,6 +135,11 @@ export interface DepsDosEmails {
     fromName: string;
     tipo: TipoDeEmail;
   }): Promise<ResultadoDoEnvio>;
+  /** O link de confirmação. Sem `lembrete`, só sai se nunca saiu antes. */
+  confirmarEmail(
+    userId: string,
+    opts?: { lembrete?: boolean },
+  ): Promise<{ ok: true } | { ok: false; motivo: string }>;
   marca(organizationId: string): Promise<MarcaDeSaida>;
   /** Contatos de suporte da instalação; vazio = não aparece no e-mail. */
   contato(): Promise<{ email: string; whatsapp: string }>;
@@ -164,6 +188,17 @@ export async function aplicaEmailTransacional(
   const org = row.organization_id;
 
   switch (row.event_type) {
+    case EVENTO_CONTA_A_CONFIRMAR: {
+      const quem = await deps.db.destinatario(org, texto(row.payload?.user_id));
+      if (!quem) return resultado("skipped", "sem_destinatario");
+      if (!quem.emailPendente) return resultado("skipped", "ja_confirmado");
+      const r = await deps.confirmarEmail(quem.userId);
+      if (r.ok) return resultado("ok", "confirmar_email");
+      return r.motivo === "falha_no_envio"
+        ? resultado("retry", r.motivo, deps)
+        : resultado("skipped", r.motivo);
+    }
+
     case EVENTO_CONTA_CRIADA: {
       const quem = await deps.db.destinatario(org, texto(row.payload?.user_id));
       if (!quem) return resultado("skipped", "sem_destinatario");
@@ -198,6 +233,7 @@ export async function aplicaEmailTransacional(
             montarPlanoContratado({
               marca,
               nome: primeiroNome(quem.nome),
+              email: quem.email,
               plano: escolhido,
               urlDoApp: deps.urlDoApp,
               emTeste: status === "trialing",
@@ -252,6 +288,11 @@ export async function aplicaEmailTransacional(
 
       const quem = await deps.db.destinatario(org, null);
       if (!quem) return resultado("skipped", "sem_destinatario");
+      // Um e-mail de cada vez: primeiro o link de confirmação. Ao confirmar, a
+      // conta emite `conta.criada`, e é ele que manda este mesmo e-mail do plano.
+      if (decisao.tipo === "contratado" && quem.emailPendente) {
+        return resultado("skipped", "aguardando_confirmacao_do_email");
+      }
       const marca = await deps.marca(org);
 
       if (decisao.tipo === "escala_ativo") {
@@ -305,6 +346,7 @@ export async function aplicaEmailTransacional(
           decisao.tipo === "contratado"
             ? montarPlanoContratado({
                 ...base,
+                email: quem.email,
                 boasVindas,
                 emTeste: assinatura.status === "trialing",
               })

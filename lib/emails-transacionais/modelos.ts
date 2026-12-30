@@ -32,7 +32,6 @@
  */
 import {
   PLANOS_COMERCIAIS,
-  RECURSOS_DO_PLANO,
   type LimiteDoPlano,
   type PlanoComercial,
   type RecursoDoPlano,
@@ -160,6 +159,10 @@ type Bloco =
   | { tipo: "resumo"; titulo: string; linhas: [string, string][] }
   | { tipo: "botao"; rotulo: string; url: string }
   | { tipo: "link"; antes: string; url: string }
+  /** Passos numerados: o que fazer (em negrito) e uma frase de como fazer. */
+  | { tipo: "passos"; itens: [string, string][] }
+  /** Aviso pequeno e cinza: validade de link, "não foi você?". */
+  | { tipo: "nota"; texto: string }
   | { tipo: "whatsapp"; numero: string };
 
 /**
@@ -178,12 +181,17 @@ function whatsappEmTexto(numero: string): string {
 type Corpo = {
   assunto: string;
   titulo: string;
+  /** A linha cinza que a caixa de entrada mostra ao lado do assunto. */
+  previa?: string;
   blocos: Bloco[];
 };
 
 function renderizar(marca: MarcaDeSaida, corpo: Corpo): EmailMontado {
   const logo = marca.logoUrl
     ? `<p style="margin:0 0 24px"><img src="${escapeHtml(marca.logoUrl)}" alt="${escapeHtml(marca.nome)}" height="40" style="height:40px;width:auto;max-width:200px;border:0;display:block"></p>`
+    : `<p style="margin:0 0 20px;font-size:18px;font-weight:700;color:${marca.accent}">${escapeHtml(marca.nome)}</p>`;
+  const previa = corpo.previa
+    ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(corpo.previa)}</div>`
     : "";
 
   const html = corpo.blocos
@@ -205,6 +213,15 @@ function renderizar(marca: MarcaDeSaida, corpo: Corpo): EmailMontado {
           return quadroDoWhatsapp(b.numero);
         case "link":
           return `<p style="margin:0 0 16px;font-size:15px;line-height:1.6">${escapeHtml(b.antes)}<br><a href="${escapeHtml(b.url)}">${escapeHtml(b.url)}</a></p>`;
+        case "passos":
+          return `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:0 0 20px;border-collapse:collapse">${b.itens
+            .map(
+              ([oQue, como], i) =>
+                `<tr><td style="width:40px;padding:0 0 14px;vertical-align:top"><div style="width:28px;height:28px;line-height:28px;border-radius:14px;background:${marca.accent};color:${marca.accentFg};text-align:center;font-size:14px;font-weight:700">${i + 1}</div></td><td style="padding:2px 0 14px;vertical-align:top;font-size:15px;line-height:1.5"><strong>${escapeHtml(oQue)}</strong><br>${escapeHtml(como)}</td></tr>`,
+            )
+            .join("")}</table>`;
+        case "nota":
+          return `<p style="margin:0 0 12px;font-size:13px;line-height:1.6;color:${NEUTROS_DE_SAIDA.suave}">${escapeHtml(b.texto)}</p>`;
         case "botao":
           return `<p style="margin:24px 0"><a href="${escapeHtml(b.url)}" style="display:inline-block;padding:12px 24px;background:${marca.accent};color:${marca.accentFg};border-radius:6px;text-decoration:none;font-weight:600">${escapeHtml(b.rotulo)}</a></p>`;
       }
@@ -214,10 +231,13 @@ function renderizar(marca: MarcaDeSaida, corpo: Corpo): EmailMontado {
   const emHtml = `<!doctype html>
 <html lang="pt-BR">
 <body style="margin:0;padding:0;background:${NEUTROS_DE_SAIDA.fundo};font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:${NEUTROS_DE_SAIDA.texto}">
-  <div style="max-width:560px;margin:0 auto;padding:32px 24px">
+  ${previa}
+  <div style="max-width:560px;margin:0 auto;padding:24px 16px">
     ${logo}
+    <div style="background:#ffffff;border:1px solid ${NEUTROS_DE_SAIDA.linha};border-radius:12px;padding:28px 24px 12px">
     <h1 style="font-size:22px;line-height:1.3;margin:0 0 16px;color:${NEUTROS_DE_SAIDA.texto}">${escapeHtml(corpo.titulo)}</h1>
     ${html}
+    </div>
   </div>
 </body>
 </html>`;
@@ -229,7 +249,10 @@ function renderizar(marca: MarcaDeSaida, corpo: Corpo): EmailMontado {
       switch (b.tipo) {
         case "p":
         case "forte":
+        case "nota":
           return b.texto;
+        case "passos":
+          return b.itens.map(([oQue, como], i) => `${i + 1}. ${oQue}\n${como}`).join("\n\n");
         case "lista":
           return b.itens.map((i) => `- ${i}`).join("\n");
         case "resumo":
@@ -284,7 +307,7 @@ export function comContato(
       : "Ficou com alguma dúvida ou precisa de ajuda? Escreva para";
     interior += `<div style="font-size:13px;line-height:1.7;text-align:center;color:${NEUTROS_DE_SAIDA.suave}">${abre} <a href="mailto:${escapeHtml(endereco)}">${escapeHtml(endereco)}</a></div>`;
   }
-  const bloco = `<div style="max-width:560px;margin:0 auto;padding:0 24px 32px">${interior}</div>`;
+  const bloco = `<div style="max-width:560px;margin:0 auto;padding:0 16px 32px">${interior}</div>`;
   return {
     subject: email.subject,
     html: email.html.replace("</body>", () => `${bloco}\n</body>`),
@@ -297,6 +320,8 @@ export function comContato(
 export type ContextoDaConfirmacao = {
   marca: MarcaDeSaida;
   nome: string | null;
+  /** O e-mail do cadastro, para a pessoa conferir se digitou certo. */
+  email: string;
   url: string;
   /** O endereço do sistema, para a pessoa voltar depois que sair. */
   urlDoApp: string;
@@ -306,26 +331,28 @@ export type ContextoDaConfirmacao = {
 export function montarConfirmacaoDeEmail(ctx: ContextoDaConfirmacao): EmailMontado {
   const { marca } = ctx;
   return renderizar(marca, {
-    assunto: `Parabéns pelo seu cadastro! Confirme seu e-mail no ${marca.nome}`,
+    assunto: `${ctx.nome ? `${ctx.nome}, confirme` : "Confirme"} seu e-mail para entrar no ${marca.nome}`,
     titulo: "Parabéns pelo seu cadastro!",
+    previa: "Falta só um clique para liberar a sua conta.",
     blocos: [
       { tipo: "p", texto: saudacao(ctx.nome) },
       {
         tipo: "p",
-        texto: `Sua conta no ${marca.nome} foi criada. Para entrar, confirme que este e-mail é seu clicando no botão abaixo.`,
+        texto: `Sua conta no ${marca.nome} foi criada. Falta só confirmar que este e-mail é seu para liberar a entrada.`,
       },
+      { tipo: "resumo", titulo: "Seu cadastro", linhas: [["E-mail", ctx.email]] },
       { tipo: "botao", rotulo: "Confirmar meu e-mail", url: ctx.url },
       {
-        tipo: "p",
-        texto: "O link vale por 48 horas. Se ele vencer, entre no sistema e peça outro.",
-      },
-      {
         tipo: "link",
-        antes: "Saiu e quer voltar depois? Guarde este endereço, é por ele que você entra:",
+        antes: "Depois de confirmar, é por este endereço que você entra. Guarde:",
         url: `${ctx.urlDoApp}/login`,
       },
       {
-        tipo: "p",
+        tipo: "nota",
+        texto: "O link vale por 48 horas. Se ele vencer, entre no sistema e peça outro.",
+      },
+      {
+        tipo: "nota",
         texto:
           "Não foi você que criou esta conta? Ignore este e-mail: sem a confirmação, ninguém entra com ele.",
       },
@@ -333,6 +360,15 @@ export function montarConfirmacaoDeEmail(ctx: ContextoDaConfirmacao): EmailMonta
     ],
   });
 }
+
+const PASSOS_PARA_COMECAR: [string, string][] = [
+  ["Conecte o seu WhatsApp", "Leia um QR code com o celular, igual ao WhatsApp Web."],
+  [
+    "Crie o seu agente de IA ou chatbot",
+    "Conte como é o seu negócio, o que você vende e como gosta de atender.",
+  ],
+  ["Teste antes de ligar", "Use o botão Testar e só ligue para os clientes quando gostar do resultado."],
+];
 
 // ── 1. Boas-vindas ──────────────────────────────────────────────────────────
 
@@ -351,32 +387,13 @@ export function montarBoasVindas(ctx: ContextoDasBoasVindas): EmailMontado {
   return renderizar(marca, {
     assunto: `Bem-vindo ao ${marca.nome}${ctx.nome ? `, ${ctx.nome}` : ""} 👋`,
     titulo: `Bem-vindo ao ${marca.nome}${ctx.nome ? `, ${ctx.nome}` : ""}`,
+    previa: "Sua conta está pronta. Veja os 3 passos para começar.",
     blocos: [
       { tipo: "p", texto: saudacao(ctx.nome) },
       {
         tipo: "p",
         texto:
-          "Que bom ter você com a gente. A partir de agora, o seu WhatsApp tem um time trabalhando junto com você: agentes de IA e chatbots que atendem, respondem dúvidas, agendam e levam o cliente até a venda, a qualquer hora, inclusive enquanto você dorme.",
-      },
-      {
-        tipo: "p",
-        texto:
-          "E você não precisa ser técnico para nada disso. Em poucos minutos dá para deixar tudo rodando:",
-      },
-      {
-        tipo: "p",
-        texto:
-          "1. Conecte o seu WhatsApp. É só ler um QR code com o celular, igual ao WhatsApp Web. O seu número continua seu, no seu aparelho.",
-      },
-      {
-        tipo: "p",
-        texto:
-          "2. Crie o seu primeiro agente de IA ou chatbot. O agente conversa de forma natural: você conta como é o seu negócio, o que vende e como gosta de atender, e ele aprende o seu jeito. O chatbot segue um fluxo que você desenha, com menus e respostas prontas, ótimo para o suporte e para as perguntas que se repetem. Dá para usar os dois juntos.",
-      },
-      {
-        tipo: "p",
-        texto:
-          "3. Teste antes de ligar. Use o botão Testar para conversar com o agente ou com o chatbot e ajuste o que quiser. Você só liga para os clientes quando estiver satisfeito.",
+          "Que bom ter você com a gente. Sua conta está pronta para ter agentes de IA e chatbots atendendo no seu WhatsApp, a qualquer hora.",
       },
       // Teste grátis é só no cartão de crédito; quem pagou na hora já tem plano.
       ...(ctx.temPlano && !ctx.emTeste
@@ -390,6 +407,8 @@ export function montarBoasVindas(ctx: ContextoDasBoasVindas): EmailMontado {
             },
           ] as Bloco[])),
       { tipo: "botao", rotulo: `Entrar no ${marca.nome}`, url: `${ctx.urlDoApp}/app` },
+      { tipo: "forte", texto: "Para começar, são 3 passos:" },
+      { tipo: "passos", itens: PASSOS_PARA_COMECAR },
       {
         tipo: "p",
         texto:
@@ -430,6 +449,9 @@ export type ContextoDoPlano = {
   urlDoApp: string;
 };
 
+/** A lista completa (18 itens) empurrava os passos para fora da tela do celular. */
+const MAXIMO_DE_DESTAQUES = 4;
+
 /**
  * O e-mail ÚNICO de quem escolheu um plano: boas-vindas e plano juntos (decisão
  * do dono, 25/12/2026: nada de dois e-mails dizendo a mesma coisa). Quem já
@@ -437,7 +459,7 @@ export type ContextoDoPlano = {
  * parte do plano.
  */
 export function montarPlanoContratado(
-  ctx: ContextoDoPlano & { emTeste?: boolean; boasVindas?: boolean },
+  ctx: ContextoDoPlano & { emTeste?: boolean; boasVindas?: boolean; email?: string | null },
 ): EmailMontado {
   const { marca, plano } = ctx;
   const nomeDoPlano = PLANOS_COMERCIAIS[plano].nome;
@@ -452,11 +474,13 @@ export function montarPlanoContratado(
   );
 
   const parabens = `você escolheu o plano ${nomeDoPlano}`;
+  const destaques = destaquesDoPlano(plano);
   return renderizar(marca, {
     assunto: boasVindas
-      ? `Bem-vindo${comNome}! Parabéns, ${parabens}`
+      ? `Bem-vindo${comNome}! ${situacao}`
       : `Parabéns${comNome}, ${parabens}`,
     titulo: `Parabéns, ${parabens}!`,
+    previa: "Veja o resumo do seu plano e os primeiros passos.",
     blocos: [
       { tipo: "p", texto: saudacao(ctx.nome) },
       {
@@ -466,34 +490,41 @@ export function montarPlanoContratado(
           : `Obrigado por escolher o ${marca.nome}. ${situacao}.`,
       },
       {
-        tipo: "forte",
+        tipo: "resumo",
+        titulo: "Resumo da sua assinatura",
+        linhas: [
+          ...linhas,
+          ...(ctx.email ? ([["E-mail de acesso", ctx.email]] as [string, string][]) : []),
+        ],
+      },
+      {
+        tipo: "p",
         texto: emTeste
-          ? "Você tem 7 dias grátis para conhecer tudo com calma. Nesse tempo, nenhuma cobrança."
+          ? `Você tem 7 dias grátis para conhecer tudo com calma. ${
+              ctx.resumo.proximaCobranca
+                ? `Se não quiser continuar, cancele antes de ${formatarVencimento(ctx.resumo.proximaCobranca)} e nada é cobrado.`
+                : "Nesse tempo, nenhuma cobrança."
+            }`
           : "Se nos primeiros 7 dias você sentir que não é para você, devolvemos 100% do valor, sem precisar explicar o motivo.",
       },
-      { tipo: "p", texto: `O que vem no seu plano ${nomeDoPlano}:` },
-      { tipo: "lista", itens: [...limitesDoPlano(plano), ...destaquesDoPlano(plano)] },
+      { tipo: "botao", rotulo: `Entrar no ${marca.nome}`, url: `${ctx.urlDoApp}/app` },
       ...(boasVindas
         ? ([
             { tipo: "forte", texto: "Para começar, são 3 passos:" },
-            {
-              tipo: "p",
-              texto:
-                "1. Conecte o seu WhatsApp, lendo um QR code com o celular (igual ao WhatsApp Web).",
-            },
-            {
-              tipo: "p",
-              texto:
-                "2. Crie o seu agente de IA ou chatbot, contando como é o seu negócio e como gosta de atender.",
-            },
-            {
-              tipo: "p",
-              texto: "3. Use o botão Testar e só ligue para os clientes quando estiver satisfeito.",
-            },
+            { tipo: "passos", itens: PASSOS_PARA_COMECAR },
           ] as Bloco[])
         : []),
-      { tipo: "resumo", titulo: "Resumo da sua assinatura", linhas },
-      { tipo: "botao", rotulo: `Entrar no ${marca.nome}`, url: `${ctx.urlDoApp}/app` },
+      { tipo: "forte", texto: `O que vem no seu plano ${nomeDoPlano}:` },
+      {
+        tipo: "lista",
+        itens: [
+          ...limitesDoPlano(plano),
+          ...destaques.slice(0, MAXIMO_DE_DESTAQUES),
+          ...(destaques.length > MAXIMO_DE_DESTAQUES
+            ? ["E os outros recursos do plano, já liberados na sua conta"]
+            : []),
+        ],
+      },
       { tipo: "p", texto: "Conte com a gente," },
       assinatura(marca),
     ],
@@ -962,6 +993,176 @@ export function montarLembreteDeVencimento(ctx: {
       { tipo: "resumo", titulo: "Sua renovação", linhas },
       { tipo: "botao", rotulo: "Pagar com Pix", url: ctx.linkDePagamento },
       { tipo: "p", texto: "Já pagou? Então está tudo certo e pode ignorar este e-mail." },
+      assinatura(ctx.marca),
+    ],
+  });
+}
+
+// ── Avisos que dependem do tempo (`avisos-do-cliente.ts`) ───────────────────
+
+/** Comprou no Pix, gerou o código e não pagou. */
+export function montarPixPendente(ctx: ContextoDoPlano & { link: string }): EmailMontado {
+  const nomeDoPlano = PLANOS_COMERCIAIS[ctx.plano].nome;
+  return renderizar(ctx.marca, {
+    assunto: `${ctx.nome ? `${ctx.nome}, falta` : "Falta"} só o Pix para liberar o seu plano ${nomeDoPlano}`,
+    titulo: "Falta só o Pix",
+    previa: "Seu cadastro está guardado. É só pagar para começar.",
+    blocos: [
+      { tipo: "p", texto: saudacao(ctx.nome) },
+      {
+        tipo: "p",
+        texto: `Você escolheu o plano ${nomeDoPlano} e gerou um Pix, mas o pagamento ainda não chegou. Assim que ele entrar, o seu acesso é liberado sozinho.`,
+      },
+      {
+        tipo: "resumo",
+        titulo: "Seu pedido",
+        linhas: linhasDoResumo(ctx.plano, { ...ctx.resumo, proximaCobranca: null }),
+      },
+      { tipo: "botao", rotulo: "Pagar com Pix", url: ctx.link },
+      {
+        tipo: "p",
+        texto:
+          "Ficou com alguma dúvida antes de pagar? Chame a gente. E se nos primeiros 7 dias você sentir que não é para você, devolvemos 100% do valor.",
+      },
+      { tipo: "nota", texto: "Já pagou? Então está tudo certo e pode ignorar este e-mail." },
+      assinatura(ctx.marca),
+    ],
+  });
+}
+
+/** Dois dias de conta e nenhum número conectado: é onde a maioria trava. */
+export function montarWhatsappNaoConectado(ctx: ContextoDoPlano): EmailMontado {
+  const { marca } = ctx;
+  return renderizar(marca, {
+    assunto: `${ctx.nome ? `${ctx.nome}, falta` : "Falta"} conectar o seu WhatsApp`,
+    titulo: "Falta conectar o seu WhatsApp",
+    previa: "É só ler um QR code com o celular.",
+    blocos: [
+      { tipo: "p", texto: saudacao(ctx.nome) },
+      {
+        tipo: "p",
+        texto:
+          "Sua conta está pronta, mas ainda não tem nenhum WhatsApp conectado. É ele que faz o seu agente de IA ou chatbot começar a atender.",
+      },
+      {
+        tipo: "passos",
+        itens: [
+          [`Entre no ${marca.nome}`, "Use o botão abaixo, de preferência no computador."],
+          ["Abra Conexões e clique em Conectar novo WhatsApp", "Um QR code aparece na tela."],
+          [
+            "Leia o código com o celular",
+            "No WhatsApp, abra Aparelhos conectados e toque em Conectar um aparelho.",
+          ],
+        ],
+      },
+      { tipo: "botao", rotulo: "Conectar meu WhatsApp", url: `${ctx.urlDoApp}/app` },
+      { tipo: "p", texto: "Travou em algum passo? Chame a gente que ajudamos você a conectar." },
+      assinatura(marca),
+    ],
+  });
+}
+
+/** Só cartão: a primeira cobrança é automática, então ela é avisada antes. */
+export function montarTesteAcabando(ctx: ContextoDoPlano): EmailMontado {
+  const nomeDoPlano = PLANOS_COMERCIAIS[ctx.plano].nome;
+  const quando = ctx.resumo.proximaCobranca ? formatarVencimento(ctx.resumo.proximaCobranca) : null;
+  return renderizar(ctx.marca, {
+    assunto: `Seu teste grátis termina${quando ? ` em ${quando}` : " em breve"}`,
+    titulo: "Seu teste grátis está terminando",
+    previa: "Veja o que acontece depois do teste.",
+    blocos: [
+      { tipo: "p", texto: saudacao(ctx.nome) },
+      {
+        tipo: "p",
+        texto: `Seus 7 dias grátis do plano ${nomeDoPlano} estão chegando ao fim. Para continuar, você não precisa fazer nada: a primeira cobrança é feita no seu cartão${quando ? ` em ${quando}` : ""}, e tudo segue funcionando.`,
+      },
+      {
+        tipo: "resumo",
+        titulo: "Sua assinatura",
+        linhas: linhasDoResumo(ctx.plano, ctx.resumo).map(([rotulo, valor]): [string, string] =>
+          rotulo === "Próxima cobrança" ? ["Primeira cobrança", valor] : [rotulo, valor],
+        ),
+      },
+      {
+        tipo: "p",
+        texto: `Não quer continuar? Cancele em Plano e cobrança${quando ? ` antes de ${quando}` : ""} e nada é cobrado.`,
+      },
+      {
+        tipo: "botao",
+        rotulo: "Ver o meu plano",
+        url: `${ctx.urlDoApp}/app/settings/billing`,
+      },
+      assinatura(ctx.marca),
+    ],
+  });
+}
+
+/** O recibo de cada renovação e da primeira cobrança depois do teste. */
+export function montarPagamentoRecebido(ctx: ContextoDoPlano): EmailMontado {
+  const nomeDoPlano = PLANOS_COMERCIAIS[ctx.plano].nome;
+  return renderizar(ctx.marca, {
+    assunto: `Pagamento confirmado: plano ${nomeDoPlano}`,
+    titulo: "Recebemos o seu pagamento",
+    previa: "Está tudo certo com a sua assinatura.",
+    blocos: [
+      { tipo: "p", texto: saudacao(ctx.nome) },
+      {
+        tipo: "p",
+        texto: `Seu pagamento foi confirmado e o plano ${nomeDoPlano} continua ativo. Você não precisa fazer nada.`,
+      },
+      {
+        tipo: "resumo",
+        titulo: "Resumo do pagamento",
+        linhas: linhasDoResumo(ctx.plano, ctx.resumo),
+      },
+      {
+        tipo: "botao",
+        rotulo: "Ver o meu plano",
+        url: `${ctx.urlDoApp}/app/settings/billing`,
+      },
+      { tipo: "p", texto: "Obrigado por continuar com a gente," },
+      assinatura(ctx.marca),
+    ],
+  });
+}
+
+/** Cartão recusado, ou Pix que venceu sem pagamento. */
+export function montarPagamentoAtrasado(
+  ctx: ContextoDoPlano & { nuncaPagou: boolean; link: string },
+): EmailMontado {
+  const nomeDoPlano = PLANOS_COMERCIAIS[ctx.plano].nome;
+  const pix = ctx.resumo.forma === "PIX";
+  const primeiroPix = pix && ctx.nuncaPagou;
+  return renderizar(ctx.marca, {
+    assunto: primeiroPix
+      ? `Seu Pix do plano ${nomeDoPlano} venceu`
+      : `Não recebemos o pagamento do seu plano ${nomeDoPlano}`,
+    titulo: primeiroPix ? "Seu Pix venceu" : "Seu pagamento não foi concluído",
+    previa: primeiroPix
+      ? "Ainda dá tempo de liberar o seu plano."
+      : "Regularize para o seu atendimento não ficar parado.",
+    blocos: [
+      { tipo: "p", texto: saudacao(ctx.nome) },
+      {
+        tipo: "p",
+        texto: primeiroPix
+          ? `O Pix do plano ${nomeDoPlano} venceu sem pagamento, então o seu acesso ainda não foi liberado. Se ainda quiser começar, é só pagar pelo botão abaixo.`
+          : pix
+            ? `O Pix da renovação do seu plano ${nomeDoPlano} venceu e o pagamento não chegou. Pague pelo botão abaixo para o seu atendimento não ficar parado.`
+            : `Tentamos cobrar o plano ${nomeDoPlano} no seu cartão e não deu certo. Pode ser limite, cartão vencido ou uma recusa do banco. Pague pelo botão abaixo para o seu atendimento não ficar parado.`,
+      },
+      {
+        tipo: "resumo",
+        titulo: "O que falta pagar",
+        linhas: linhasDoResumo(ctx.plano, { ...ctx.resumo, proximaCobranca: null }),
+      },
+      { tipo: "botao", rotulo: "Pagar agora", url: ctx.link },
+      {
+        tipo: "p",
+        texto:
+          "Assim que o pagamento entrar, tudo é liberado sozinho. Seus contatos, conversas e agentes continuam guardados.",
+      },
+      { tipo: "nota", texto: "Já pagou? Então está tudo certo e pode ignorar este e-mail." },
       assinatura(ctx.marca),
     ],
   });

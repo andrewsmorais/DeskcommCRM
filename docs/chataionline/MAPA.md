@@ -1086,3 +1086,24 @@ tem chave. Corrigido, cada um com teste:
 Aceito como está: fonte sem chave aceita aviso de quem tiver o endereço secreto (vale para todas as lojas; a tela
 orienta a pôr a chave). A 1ª fatura do plano sob medida é avisada pelo e-mail de acesso e pelo Asaas; os nossos avisos
 de Pix começam na 2ª.
+
+## E-mails do cliente, do cadastro ao pagamento (30/12/2026, Opus 5.6)
+
+Pedido do dono: seguir o padrão dos SaaS. A ordem, e onde mora cada um:
+
+| Quando | E-mail | Onde |
+|---|---|---|
+| Logo após a compra | Confirme seu e-mail | evento `conta.a_confirmar`, emitido pela página de vendas |
+| 1 dia depois, sem confirmar | O mesmo link, de novo | cron `avisos-do-cliente` |
+| Confirmou (e, no Pix, pagou) | Bem-vindo, com o plano | `aplicar.ts` |
+| 2 h depois, Pix não pago | Falta só o Pix | cron `avisos-do-cliente` |
+| 2 dias depois, sem número | Conecte o seu WhatsApp | cron `avisos-do-cliente` |
+| 2 dias antes da 1ª cobrança no cartão | Teste acabando | cron `avisos-do-cliente` |
+| 7 e 5 dias antes e no dia, só Pix | Vencimento | cron `lembrete-vencimento-pix` |
+| A cada pagamento (menos o do e-mail do plano) | Pagamento confirmado | cron `avisos-do-cliente` |
+| No atraso e 3 dias depois | Pagamento não entrou | cron `avisos-do-cliente` |
+
+- O e-mail do plano **espera** a confirmação (`aguardando_confirmacao_do_email`), para não chegarem dois de uma vez.
+- Antes, o link de confirmação só saía ao abrir o CRM: quem comprava e fechava a página não recebia nada.
+- Cada aviso sai uma vez (livro `transactional_email_log`, tipos na migration 0608), só das 8h às 21h, e tem janela: assinatura antiga não recebe aviso atrasado.
+- Publicar o CRM ANTES da página: o CRM antigo não conhece `conta.a_confirmar`.
