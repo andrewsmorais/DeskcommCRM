@@ -1107,3 +1107,10 @@ Pedido do dono: seguir o padrão dos SaaS. A ordem, e onde mora cada um:
 - Antes, o link de confirmação só saía ao abrir o CRM: quem comprava e fechava a página não recebia nada.
 - Cada aviso sai uma vez (livro `transactional_email_log`, tipos na migration 0608), só das 8h às 21h, e tem janela: assinatura antiga não recebe aviso atrasado.
 - Publicar o CRM ANTES da página: o CRM antigo não conhece `conta.a_confirmar`.
+
+## Versão 2.9.0 (30/12/2026)
+
+- Aprovada pelo dono em 30/12/2026, com os e-mails. Sem clientes ainda: o sistema está em construção.
+- O corte foi feito no próprio pedido nº 68, para uma rodada só de testes. A tag nasce no CI, do merge.
+- `SUPPORT_WHATSAPP` e `SUPPORT_EMAIL` já gravados em produção (Admin › Configuração).
+- Na VPS: primeiro o CRM, depois a página de vendas.
