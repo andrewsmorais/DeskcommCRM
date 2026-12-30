@@ -229,7 +229,7 @@ async function receber(req: NextRequest, ctx: RouteCtx): Promise<NextResponse> {
       return fail(
         acessoDoPlano.code,
         !ehAvisoDeVenda && acessoDoPlano.code === "billing_feature"
-          ? "No seu plano, a Captação recebe os avisos de lojas e plataformas de venda (Shopify, Yampi, WooCommerce, CartPanda, Wix, Kiwify, Hotmart, Cakto). Formulários, Zapier e outros sistemas são do plano Impulso."
+          ? "No seu plano, a Captação recebe os avisos de lojas e plataformas de venda (Shopify, Yampi, WooCommerce, CartPanda, Wix, Kiwify, Hotmart, Cakto, Kirvano). Formulários, Zapier e outros sistemas são do plano Impulso."
           : acessoDoPlano.message,
         acessoDoPlano.status,
         { requestId },
@@ -300,6 +300,7 @@ async function receber(req: NextRequest, ctx: RouteCtx): Promise<NextResponse> {
         req.nextUrl.searchParams.get("signature"),
         sourceSecret,
         req.headers.get("x-hotmart-hottok"),
+        req.headers.get("security-token"),
       ) ||
       // Shopify, WooCommerce e Yampi: HMAC-SHA256 em base64 no cabeçalho delas.
       avisoDaLojaAutentico(rawBody, req.headers, sourceSecret)

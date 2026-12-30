@@ -12,7 +12,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { getOrganizationBilling } from "@/lib/billing";
 import { assinaturaExigida } from "@/lib/billing/exigencia";
-import { RECURSOS_DO_PLANO, planoInclui, type RecursoDoPlano } from "@/lib/billing/catalogo";
+import { RECURSOS_DO_PLANO, organizacaoTem, type RecursoDoPlano } from "@/lib/billing/catalogo";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +37,7 @@ export async function GET() {
     {
       plano: billing ? { slug: billing.plan_slug, nome: billing.plan_name } : null,
       recursos: Object.fromEntries(
-        chaves.map((k) => [k, Boolean(billing && planoInclui(billing.plan_slug, k))]),
+        chaves.map((k) => [k, Boolean(billing && organizacaoTem(billing, k))]),
       ),
       limites: billing?.limits ?? null,
     },

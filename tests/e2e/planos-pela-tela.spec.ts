@@ -200,8 +200,19 @@ test.describe.serial("os três planos pela tela, com a cobrança ligada", () => 
       });
     });
 
+    await test.step("no dia do vencimento, quem está em dia continua dentro do CRM", async () => {
+      // O Asaas cobra ao longo do dia: a folga é de 27 h (migration 0605).
+      await mudarAssinatura({ current_period_end: diasDaqui(-0.25) });
+      await page.goto("/app/settings/billing");
+      await expect(page.getByRole("heading", { name: "Plano e cobrança" })).toBeVisible();
+      await page.goto("/app/inbox");
+      await expect(page).toHaveURL(/\/app\/inbox/);
+      await expect(page.getByTestId("assinatura-pendente")).toHaveCount(0);
+    });
+
     await test.step("período vencido fecha o CRM e leva para a assinatura", async () => {
-      await mudarAssinatura({ current_period_end: diasDaqui(-1) });
+      // Além da folga do dia do vencimento.
+      await mudarAssinatura({ current_period_end: diasDaqui(-2) });
       await page.goto("/app/inbox");
       await expect(page).toHaveURL(/\/assinatura/);
       await expect(page.getByTestId("assinatura-pendente")).toBeVisible();

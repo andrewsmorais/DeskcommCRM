@@ -110,7 +110,7 @@ async function rodarLoja(
   for (let pagina = 0; pagina < PAGINAS_POR_LOJA; pagina++) {
     let lote: Carrinho[];
     try {
-      lote = await api.get<Carrinho[]>(`/checkouts?since_id=${desde}&per_page=${POR_PAGINA}`);
+      lote = await api.list<Carrinho>(`/checkouts?since_id=${desde}&per_page=${POR_PAGINA}`);
     } catch (err) {
       if (err instanceof NuvemshopApiError && (err.status === 401 || err.status === 403)) {
         await marcarTokenRecusado(admin, loja, `api_${err.status}_ao_ler_carrinhos`);
@@ -124,7 +124,7 @@ async function rodarLoja(
       conta.falhas++;
       return conta;
     }
-    if (!Array.isArray(lote) || lote.length === 0) return conta;
+    if (lote.length === 0) return conta;
 
     const { entregar, cursor } = triarCarrinhos(lote, agora);
     let ate = desde;

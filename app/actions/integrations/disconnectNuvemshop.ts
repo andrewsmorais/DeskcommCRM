@@ -13,6 +13,7 @@ import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/audit";
 import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 
 export type DisconnectResult =
   | { ok: true }
@@ -45,13 +46,19 @@ export async function disconnectNuvemshop(): Promise<DisconnectResult> {
   if (lookupErr) return { ok: false, error: "db_error" };
   if (!existing) return { ok: false, error: "not_connected" };
 
+  // Desligada, a loja não precisa mais do acesso guardado: ligar de novo sempre
+  // pede um novo. A coluna é obrigatória, então entra um valor sem uso. Sem chave
+  // de cifra a conexão é desligada do mesmo jeito.
+  const semUso = await encryptWebhookSecret(admin, "desconectada");
   const { error: updErr } = await admin
     .from("tenant_integrations")
     .update({
+      ...(semUso ? { oauth_access_token_encrypted: semUso } : {}),
       status: "disconnected",
       status_reason: "user_disconnected",
     })
-    .eq("id", existing.id);
+    .eq("id", existing.id)
+    .eq("organization_id", activeOrg.orgId);
 
   if (updErr) return { ok: false, error: "db_error" };
 

@@ -115,7 +115,7 @@ export function verifyInboundSignature(
  * segredo da fonte (plataformas-de-venda.ts) — mesmo numa fonte sem segredo
  * cadastrado, ele continua sendo a credencial da conta.
  */
-const CABECALHOS_DE_PROVA = new Set(["x-hotmart-hottok"]);
+const CABECALHOS_DE_PROVA = new Set(["x-hotmart-hottok", "security-token"]);
 
 /**
  * Os cabeçalhos do pedido como vão para `webhook_events_log.headers`.

@@ -45,8 +45,14 @@ Prova automática: `tests/e2e/planos-pela-tela.spec.ts` (entra como admin de emp
 | Usuários | 2 | 4 | 6 |
 
 - Três planos, os três contratados pelo checkout, com 7 dias grátis **só no cartão**.
+- **Em todos os planos** (25/12/2026): relatórios completos e metas, distribuição de leads
+  (automática, por número e por time), permissões avançadas e telefone oculto, logs e auditoria.
+- **Não anunciar** (25/12/2026): "IA ligada ao banco de dados" e "Marca própria" continuam no
+  Escala, vendidos só se alguém pedir; "Atendimento prioritário" não é oferecido.
 - Cada plano libera só o que o card promete (`RECURSOS_DO_PLANO`). Para isso valer na VPS,
   `EXIGIR_ASSINATURA=true` no `.env`.
+- **Plano sob medida** (30/12/2026): no painel do dono ele abre a conta do cliente com nome, e-mail, CPF e telefone, escolhe
+  quantidades (até 1000 de cada), recursos e extras, com ou sem cobrança; o acesso vai por e-mail e o cliente cria a senha.
 - Subir de plano: paga a diferença proporcional e vale quando o pagamento confirma. Descer: o plano
   atual segue até o fim do período pago, o próximo vem mais barato, e só desce se caber no plano novo.
   Regra em `lib/billing/troca-de-plano.ts`.
@@ -87,3 +93,26 @@ tamanhos, cartões, menu em pílula), com o laranja trocado pelo roxo `#432dd7`,
 **nenhuma função entra ou sai** com a mudança de visual, e tudo continua no modelo da Umbler Talk (quem entra
 cai nas Conversas). A tela "Início" com cartões de resumo, que apareceu só na prévia, **não** foi feita.
 Onde mexer: `docs/chataionline/RAIZ-DO-DESIGN.md`.
+
+## E-mails (25/12/2026)
+
+- **Nada de e-mail repetido.** Quem escolheu um plano (cartão com teste ou pagamento que entrou) recebe **um**
+  e-mail só: boas-vindas + plano. Só quem criou conta sem plano recebe as boas-vindas sozinhas.
+  Regra em `lib/emails-transacionais/aplicar.ts`.
+- **Sem boleto** na venda nem na cobrança: só cartão e Pix.
+- **WhatsApp em destaque** no fim dos e-mails: número grande e botão que já abre a conversa.
+- O dono **vê os e-mails antes** de publicar a versão nova.
+
+## Pix e avisos de vencimento (29/12/2026)
+
+- Teste grátis de 7 dias **só no cartão**. No Pix paga na hora (com devolução em até 7 dias).
+- Aviso de vencimento **só para quem paga por Pix**: 7 dias antes, 5 dias antes e no dia, enquanto não paga. Cartão não recebe.
+- O e-mail do plano diz a forma de pagamento. O e-mail do cadastro traz o link para voltar ao sistema.
+
+## Lojas, Escala e cobrança pelo agente (30/12/2026)
+
+- **Kirvano**: avisos de venda lidos (Pix gerado, carrinho, compra aprovada e recusada, reembolso), em todos os planos.
+- **Nuvemshop**: conecta pelo endereço da loja e pelo código que o lojista gera no painel dele. A página de
+  vendas só tira o "Em breve" depois do teste com uma loja de verdade.
+- **Escala fica como está**: só quantidades maiores, sem recurso exclusivo anunciado.
+- **"Cobrança pelo agente"** aparece no card do Essencial (já valia em todos os planos).

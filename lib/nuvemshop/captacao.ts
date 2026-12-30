@@ -128,7 +128,23 @@ export async function gravarNaLoja(
   loja: LojaConectada,
   valores: Record<string, unknown>,
 ): Promise<void> {
-  const meta = { ...loja.storeMetadata, ...valores };
+  // Relê antes de juntar: as rodadas de pedidos e de carrinhos gravam na mesma
+  // linha, e a cópia do começo da rodada apagaria o que a outra acabou de gravar.
+  const { data: atual, error: erroDaLeitura } = await admin
+    .from("tenant_integrations")
+    .select("store_metadata")
+    .eq("id", loja.integracaoId)
+    .eq("organization_id", loja.organizationId)
+    .maybeSingle();
+  if (erroDaLeitura) throw new Error(`tenant_integrations: ${erroDaLeitura.message}`);
+  const guardado = (atual?.store_metadata ?? {}) as Record<string, unknown>;
+  // Trocaram ou religaram a loja no meio da rodada: o ponto de leitura não é mais desta.
+  if (
+    String(guardado.store_id ?? "") !== loja.storeId ||
+    guardado.conectada_em !== loja.storeMetadata.conectada_em
+  )
+    return;
+  const meta = { ...guardado, ...valores };
   const { error } = await admin
     .from("tenant_integrations")
     .update({ store_metadata: meta })

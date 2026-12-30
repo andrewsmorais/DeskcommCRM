@@ -22,7 +22,7 @@ import http from "node:http";
 import https from "node:https";
 import type { LookupFunction } from "node:net";
 import { isIP } from "node:net";
-import { Readable } from "node:stream";
+import { pipeline, Readable, type Transform } from "node:stream";
 import zlib from "node:zlib";
 
 import { ipEhEspecial } from "@/lib/automation/outbound-ip";
@@ -92,9 +92,14 @@ export function lookupFixo(
 
 function descompactar(resposta: http.IncomingMessage): Readable {
   const codificacao = String(resposta.headers["content-encoding"] ?? "").toLowerCase().trim();
-  if (codificacao === "gzip" || codificacao === "x-gzip") return resposta.pipe(zlib.createGunzip());
-  if (codificacao === "deflate") return resposta.pipe(zlib.createInflate());
-  if (codificacao === "br") return resposta.pipe(zlib.createBrotliDecompress());
+  // `pipeline`, e não `.pipe()`: quando a conexão cai ou o prazo vence, o `.pipe()`
+  // não encerra o descompactador, e quem lê o corpo espera para sempre (um site que
+  // manda meio gzip prendia a requisição; auditoria de 30/12/2026). O erro chega a
+  // quem lê pelo próprio stream devolvido.
+  const por = (t: Transform): Readable => pipeline(resposta, t, () => undefined);
+  if (codificacao === "gzip" || codificacao === "x-gzip") return por(zlib.createGunzip());
+  if (codificacao === "deflate") return por(zlib.createInflate());
+  if (codificacao === "br") return por(zlib.createBrotliDecompress());
   return resposta;
 }
 

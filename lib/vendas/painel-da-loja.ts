@@ -35,6 +35,7 @@ const NOME_DA_LOJA: Record<string, string> = {
   kiwify: "Kiwify",
   cakto: "Cakto",
   hotmart: "Hotmart",
+  kirvano: "Kirvano",
   shopify: "Shopify",
   woocommerce: "WooCommerce",
   yampi: "Yampi",

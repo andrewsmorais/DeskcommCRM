@@ -30,6 +30,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { normalizePhoneBR } from "./inbound";
 import {
+  centavosDoTexto,
   chave,
   emReais,
   eventoDaVenda,
@@ -88,15 +89,6 @@ function produtoDe(raiz: unknown, lista: string, campos: string[]): string | nul
   const primeiroItem = texto(itens[0], campos);
   if (!primeiroItem) return null;
   return itens.length > 1 ? `${primeiroItem} e mais ${itens.length - 1}` : primeiroItem;
-}
-
-/** "199.90", 199.9 ou "R$ 199,90" → centavos; null quando não é número. */
-function centavos(bruto: string | null): number | null {
-  if (bruto === null) return null;
-  let t = bruto.replace(/[^\d.,-]/g, "");
-  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
-  const n = Number(t);
-  return t && Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null;
 }
 
 /** Evento pela situação do pagamento — o vocabulário é parecido entre as lojas. */
@@ -348,7 +340,7 @@ export function mapearAvisoDaLoja(
 
   const telefone = normalizePhoneBR(lido.telefone);
   const email = lido.email ? lido.email.toLowerCase() : null;
-  const valor = centavos(lido.valor);
+  const valor = centavosDoTexto(lido.valor);
   const { evento, produto, link } = lido;
   const plataforma: PlataformaDeVenda = loja;
   // No formato ChatAI, quem manda pode dizer o nome da loja ("wix", "minha loja").

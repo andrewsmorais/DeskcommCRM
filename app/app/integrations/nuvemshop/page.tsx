@@ -1,13 +1,9 @@
 /**
  * Nuvemshop integration status page.
  *
- * Three states:
- *   1. not_configured — env vars empty: shows "configure env" card.
- *   2. not_connected  — env ok, no tenant_integrations row: shows Connect button.
- *   3. connected      — row exists with status=healthy: shows store info + Disconnect.
- *
- * The Connect Server Action redirects to Nuvemshop's authorize URL. Callback
- * lives at /api/v1/integrations/nuvemshop/callback.
+ * Dois jeitos de ligar: pelo código que o lojista gera (sempre disponível) e
+ * pelo aplicativo de parceiro (só quando a instalação tem as credenciais). Loja
+ * com o código recusado volta ao formulário, dizendo o que aconteceu.
  */
 
 import { Storefront } from "@/lib/ui/icons";
@@ -16,18 +12,23 @@ import { Badge } from "@/components/ui/badge";
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isConfigured } from "@/lib/nuvemshop/config";
+import { MODO_CODIGO } from "@/lib/nuvemshop/pedidos-por-leitura";
 import { ConnectButton, DisconnectButton } from "./_components/ConnectButton";
+import { FormularioDoCodigo } from "./_components/FormularioDoCodigo";
 import { StatusToast } from "./_components/StatusToast";
 import { Suspense } from "react";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
 import { traduzir } from "@/lib/i18n/dicionario";
 
+/** Estados em que a loja ainda responde (os mesmos de `lib/nuvemshop/captacao.ts`). */
+const CONECTADA = new Set(["healthy", "rate_limited"]);
+
 interface IntegrationRow {
   id: string;
   status: string;
   scopes: string[];
-  store_metadata: { store_id?: string } | null;
+  store_metadata: { store_id?: string; modo?: string } | null;
   webhook_subscriptions: Record<string, { id: number | null; error?: string }> | null;
   last_sync_at: string | null;
 }
@@ -49,8 +50,8 @@ export default async function NuvemshopIntegrationPage() {
   const configured = isConfigured();
   const idioma = normalizarIdioma(user?.locale ?? null);
 
-  const integration =
-    activeOrg && configured ? await loadIntegration(activeOrg.orgId) : null;
+  const integration = activeOrg ? await loadIntegration(activeOrg.orgId) : null;
+  const porCodigo = integration?.store_metadata?.modo === MODO_CODIGO;
 
   const isAdmin = activeOrg?.role === "admin" || (user?.is_platform_admin === true && !user.support);
 
@@ -75,44 +76,29 @@ export default async function NuvemshopIntegrationPage() {
         </div>
       </header>
 
-      {!configured ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>{traduzir("Integração não configurada", idioma)}</CardTitle>
-            <CardDescription>
-              {traduzir("Configure", idioma)}{" "}
-              <code className="rounded-md bg-muted px-1 py-0.5 text-xs">NUVEMSHOP_APP_ID</code>,{" "}
-              <code className="rounded-md bg-muted px-1 py-0.5 text-xs">NUVEMSHOP_CLIENT_ID</code>{" "}
-              {traduzir("e", idioma)}{" "}
-              <code className="rounded-md bg-muted px-1 py-0.5 text-xs">NUVEMSHOP_CLIENT_SECRET</code>{" "}
-              {traduzir("em", idioma)}{" "}
-              <code className="rounded-md bg-muted px-1 py-0.5 text-xs">.env.local</code>{" "}
-              {traduzir("para ativar a integração.", idioma)}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            {traduzir("Obtenha as credenciais em", idioma)}{" "}
-            <a
-              className="underline"
-              href="https://partners.tiendanube.com/"
-              target="_blank"
-              rel="noreferrer"
-            >
-              partners.tiendanube.com
-            </a>
-            .
-          </CardContent>
-        </Card>
-      ) : !integration || integration.status === "disconnected" ? (
+      {!integration || !CONECTADA.has(integration.status) ? (
         <Card>
           <CardHeader>
             <CardTitle>{traduzir("Conectar Nuvemshop", idioma)}</CardTitle>
             <CardDescription>
-              {traduzir("Você será redirecionado para autorizar o app na sua loja.", idioma)}
+              {traduzir(
+                integration && integration.status !== "disconnected"
+                  ? "A Nuvemshop parou de aceitar o código desta loja. Gere um novo e conecte de novo."
+                  : "Você precisa do endereço da loja e de um código que a própria Nuvemshop gera.",
+                idioma,
+              )}
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <ConnectButton disabled={!isAdmin} />
+          <CardContent className="flex flex-col gap-4">
+            <FormularioDoCodigo disabled={!isAdmin} />
+            {configured ? (
+              <div className="space-y-2 border-t border-border pt-4">
+                <p className="text-sm text-muted-foreground">
+                  {traduzir("Ou autorize o aplicativo direto na sua loja:", idioma)}
+                </p>
+                <ConnectButton disabled={!isAdmin} />
+              </div>
+            ) : null}
             {!isAdmin ? (
               <p className="text-xs text-muted-foreground">
                 {traduzir("Somente administradores podem conectar integrações.", idioma)}
@@ -126,7 +112,7 @@ export default async function NuvemshopIntegrationPage() {
             <div>
               <CardTitle className="flex items-center gap-2">
                 {traduzir("Conectado", idioma)}
-                <Badge variant="secondary">{integration.status}</Badge>
+                <Badge variant="success">{traduzir("Ativa", idioma)}</Badge>
               </CardTitle>
               <CardDescription>
                 {traduzir("Loja", idioma)} #{integration.store_metadata?.store_id ?? "—"} ·{" "}
@@ -145,6 +131,12 @@ export default async function NuvemshopIntegrationPage() {
                 idioma,
               )}
             </p>
+            {porCodigo ? (
+              <p className="text-muted-foreground">
+                {traduzir("Os pedidos são lidos a cada 5 minutos.", idioma)}
+              </p>
+            ) : (
+              <>
             <div>
               <span className="font-medium">{traduzir("Escopos:", idioma)}</span>{" "}
               {integration.scopes.length > 0 ? (
@@ -164,6 +156,8 @@ export default async function NuvemshopIntegrationPage() {
                 / 8
               </span>
             </div>
+              </>
+            )}
           </CardContent>
         </Card>
       )}

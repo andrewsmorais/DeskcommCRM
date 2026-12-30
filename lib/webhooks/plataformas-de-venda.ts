@@ -1,5 +1,5 @@
 /**
- * Avisos das plataformas de venda (Kiwify, Cakto, Hotmart) na rota pública de captação
+ * Avisos das plataformas de venda (Kiwify, Cakto, Hotmart, Kirvano) na rota pública de captação
  * (`/api/v1/webhooks/in/[token]`) — PURO, sem I/O.
  *
  * As duas mandam o comprador ANINHADO (`Customer.mobile`, `data.customer.phone`
@@ -36,6 +36,7 @@ export type PlataformaDeVenda =
   | "kiwify"
   | "cakto"
   | "hotmart"
+  | "kirvano"
   // Lojas (lib/webhooks/lojas.ts): o aviso de cada uma tem formato próprio.
   | "shopify"
   | "woocommerce"
@@ -102,6 +103,36 @@ const SINONIMOS: Record<EventoDaVenda, string[]> = {
   assinatura_renovada: ["subscription_renewed"],
   // Pix ou boleto que venceu sem pagamento (Hotmart `PURCHASE_EXPIRED`).
   pagamento_expirado: ["purchase_expired", "expired"],
+};
+
+/**
+ * Kirvano: o `event` da raiz do aviso, pela documentação pública
+ * (help.kirvano.com, "Exemplos de requisições Webhook", lida em 30/12/2026).
+ * Mapa próprio, e não os sinônimos acima: é ele que RECONHECE a Kirvano, e um
+ * nome solto lá faria o aviso de outra plataforma cair aqui. `null` = evento
+ * conhecido que não move o negócio (troca de plano da assinatura).
+ */
+const EVENTOS_DA_KIRVANO: Record<string, EventoDaVenda | null> = {
+  ABANDONED_CART: "carrinho_abandonado",
+  PIX_GENERATED: "aguardando_pagamento",
+  BANK_SLIP_GENERATED: "aguardando_pagamento",
+  PICPAY_GENERATED: "aguardando_pagamento",
+  NUPAY_GENERATED: "aguardando_pagamento",
+  PIX_EXPIRED: "pagamento_expirado",
+  BANK_SLIP_EXPIRED: "pagamento_expirado",
+  PICPAY_EXPIRED: "pagamento_expirado",
+  NUPAY_EXPIRED: "pagamento_expirado",
+  SALE_APPROVED: "compra_aprovada",
+  SALE_REFUSED: "compra_recusada",
+  SALE_REFUNDED: "reembolso",
+  SALE_CHARGEBACK: "chargeback",
+  // MED: a contestação do Pix no banco.
+  SALE_MED: "chargeback",
+  SUBSCRIPTION_RENEWED: "assinatura_renovada",
+  // Vem com `status: PENDING`: a renovação venceu sem pagamento.
+  SUBSCRIPTION_EXPIRED: "assinatura_atrasada",
+  SUBSCRIPTION_CANCELED: "assinatura_cancelada",
+  SUBSCRIPTION_PLAN_CHANGED: null,
 };
 
 export function eventoDaVenda(bruto: unknown): EventoDaVenda | null {
@@ -187,6 +218,14 @@ function primeiro(raiz: unknown, caminhos: string[]): string | null {
 }
 
 export function detectarPlataforma(payload: Objeto): PlataformaDeVenda | null {
+  // Kirvano: tudo na RAIZ, com `sale_id` (venda) ou `checkout_id` (carrinho).
+  if (
+    typeof payload.event === "string" &&
+    Object.hasOwn(EVENTOS_DA_KIRVANO, payload.event) &&
+    !ehObjeto(payload.data) &&
+    (typeof payload.sale_id === "string" || typeof payload.checkout_id === "string")
+  )
+    return "kirvano";
   // Hotmart (webhook 2.0.0): { event: "PURCHASE_…", data: { buyer, product, purchase } }.
   // Vem ANTES da Cakto: "PURCHASE_APPROVED" também é sinônimo de compra aprovada
   // e o envelope é parecido — o que separa é o `data.buyer`.
@@ -232,6 +271,26 @@ export function emReais(centavos: number): string {
   return `R$ ${inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${fracao}`;
 }
 
+/** "199.90", "R$ 199,90" ou "R$ 1.299,90" → centavos; null quando não é número. */
+export function centavosDoTexto(bruto: string | null): number | null {
+  if (bruto === null) return null;
+  let t = bruto.replace(/[^\d.,-]/g, "");
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+  const n = Number(t);
+  return t && Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null;
+}
+
+/**
+ * Kirvano manda a lista de produtos. Vale o principal, sem os adicionais
+ * (`is_order_bump`): o carrinho e a compra precisam dar o MESMO nome, que é a
+ * chave que faz a compra herdar o negócio do carrinho.
+ */
+function produtoPrincipal(produtos: unknown): Objeto | null {
+  if (!Array.isArray(produtos)) return null;
+  const itens = produtos.filter(ehObjeto);
+  return itens.find((p) => p.is_order_bump !== true) ?? itens[0] ?? null;
+}
+
 export function chave(...partes: (string | null)[]): string {
   return partes
     .map((p) => normalizar(p ?? "").replace(/\s+/g, "-"))
@@ -261,7 +320,9 @@ export function mapearAvisoDeVenda(payload: Objeto): AvisoDeVenda | null {
       ? payload.data
       : payload;
   const evento =
-    plataforma === "cakto" || plataforma === "hotmart"
+    plataforma === "kirvano"
+      ? EVENTOS_DA_KIRVANO[String(payload.event)] ?? null
+      : plataforma === "cakto" || plataforma === "hotmart"
       ? eventoDaVenda(payload.event)
       : (eventoDaVenda(payload.webhook_event_type) ??
         eventoDaVenda(payload.order_status) ??
@@ -284,6 +345,7 @@ export function mapearAvisoDeVenda(payload: Objeto): AvisoDeVenda | null {
       "Customer.phone",
       "customer.phone",
       "customer.cellphone",
+      "customer.phone_number",
       "customerCellphone",
       "phone",
       "mobile",
@@ -295,13 +357,13 @@ export function mapearAvisoDeVenda(payload: Objeto): AvisoDeVenda | null {
     "buyer.email",
     "email",
   ]);
-  const produto = primeiro(d, [
+  const produto = primeiro(plataforma === "kirvano" ? { product: produtoPrincipal(d.products) } : d, [
     "Product.product_name",
     "product.name",
     "product_name",
     "offer.name",
   ]);
-  const pedido = primeiro(d, ["order_id", "purchase.transaction", "id", "refId", "order.id"]);
+  const pedido = primeiro(d, ["order_id", "purchase.transaction", "sale_id", "id", "refId", "order.id"]);
   // Hotmart não manda link do checkout; manda o do boleto quando há boleto.
   const link = primeiro(d, [
     "checkout_link",
@@ -311,13 +373,22 @@ export function mapearAvisoDeVenda(payload: Objeto): AvisoDeVenda | null {
     "purchase.payment.billet_url",
   ]);
   // O Pix copia e cola da compra pendente (Hotmart): é o que a recuperação manda.
-  const pix = plataforma === "hotmart" ? primeiro(d, ["purchase.payment.pix_code"]) : null;
+  const pix =
+    plataforma === "hotmart"
+      ? primeiro(d, ["purchase.payment.pix_code"])
+      : plataforma === "kirvano" && payload.event === "PIX_GENERATED"
+        ? primeiro(d, ["payment.qrcode"])
+        : null;
   // Cakto manda o preço em reais (`offer.price: 97.9`, `amount`). Kiwify manda
   // valores em centavos em campos que mudam entre eventos — não adivinhamos.
   const reais =
     plataforma === "cakto" ? primeiro(d, ["amount", "offer.price", "baseAmount"]) : null;
   const valor =
-    reais !== null && Number.isFinite(Number(reais)) ? Math.round(Number(reais) * 100) : null;
+    plataforma === "kirvano"
+      ? centavosDoTexto(primeiro(d, ["total_price"]))
+      : reais !== null && Number.isFinite(Number(reais))
+        ? Math.round(Number(reais) * 100)
+        : null;
   const telefone = normalizePhoneBR(telefoneBruto);
 
   const custom_fields: Record<string, string> = { plataforma };
@@ -364,7 +435,8 @@ function iguais(a: string, b: string): boolean {
  *   - Kiwify: o parâmetro `?signature=` da URL é o HMAC-SHA1 do corpo cru com
  *     o token do webhook;
  *   - Hotmart: o cabeçalho `X-HOTMART-HOTTOK` é o token da conta, que vai
- *     cadastrado como segredo da fonte.
+ *     cadastrado como segredo da fonte;
+ *   - Kirvano: o cabeçalho `Security-Token` é o token digitado no webhook dela.
  */
 export function avisoDaPlataformaAutentico(
   rawBody: string,
@@ -372,9 +444,11 @@ export function avisoDaPlataformaAutentico(
   assinaturaNaUrl: string | null,
   segredo: string,
   hottok: string | null = null,
+  tokenDaKirvano: string | null = null,
 ): boolean {
   const plataforma = detectarPlataforma(payload);
   if (plataforma === "hotmart") return !!hottok && iguais(hottok.trim(), segredo);
+  if (plataforma === "kirvano") return !!tokenDaKirvano && iguais(tokenDaKirvano.trim(), segredo);
   if (plataforma === "cakto")
     return typeof payload.secret === "string" && iguais(payload.secret, segredo);
   if (plataforma === "kiwify" && assinaturaNaUrl) {

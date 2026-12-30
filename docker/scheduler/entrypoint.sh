@@ -79,9 +79,18 @@ CRONS="
 # A descida de plano agendada pelo cliente vale no dia: a assinatura passa a
 # dizer o plano novo e o e-mail de “plano reduzido” sai, mesmo sem a renovação paga.
 */10 * * * *|60|api/v1/cron/troca-de-plano-vencida
+# Quem paga por Pix: avisos 7 e 5 dias antes do vencimento e no dia. De hora em
+# hora (a rota só envia a partir das 9h de Brasília e uma vez por aviso).
+7 * * * *|90|api/v1/cron/lembrete-vencimento-pix
+# Avisos do cliente: Pix não pago, e-mail não confirmado, WhatsApp não conectado,
+# teste acabando, recibo e pagamento em atraso (só das 8h às 21h de Brasília).
+37 * * * *|90|api/v1/cron/avisos-do-cliente
 # Carrinho abandonado da Nuvemshop: a loja não avisa, o CRM lê pela API. O
 # carrinho precisa estar parado há 30 min, então 15 min de cadência basta.
 */15 * * * *|120|api/v1/cron/nuvemshop-checkouts
+# Pedidos das lojas Nuvemshop ligadas pelo código (sem aviso automático da loja).
+# Começa no minuto 2 para não cair junto com a leitura dos carrinhos.
+2-59/5 * * * *|120|api/v1/cron/nuvemshop-pedidos
 # Cobrança pelo agente (0589): confere no banco do cliente o que o aviso não
 # resolveu e, passada a espera, entrega a conversa ao agente de recuperação.
 */15 * * * *|90|api/v1/cron/conferir-pagamentos

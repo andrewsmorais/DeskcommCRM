@@ -2,9 +2,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 import {
   escalaComProposta,
+  recursosDesligadosLidos,
   extrasLidos,
   limitesEfetivos,
   planoComercial,
+  type RecursoDoPlano,
   type ExtraCobradoAParte,
   type LimiteDoPlano,
 } from "@/lib/billing/catalogo";
@@ -44,6 +46,27 @@ export interface OrganizationBilling {
   escala_com_proposta?: boolean;
   /** Extras cobrados à parte que o dono da plataforma ligou (migration 0562). */
   extras?: ExtraCobradoAParte[];
+  /** Recursos que o dono tirou do plano sob medida (0607). Vazio fora do Escala. */
+  recursos_desligados?: RecursoDoPlano[];
+}
+
+/**
+ * O período pago termina à meia-noite UTC do dia do vencimento (21h da véspera
+ * em Brasília), e o Asaas só cobra AO LONGO desse dia. Sem folga, quem está em
+ * dia ficava sem IA e sem CRM da noite anterior até o pagamento cair, em toda
+ * renovação. 27 horas = até o fim do dia do vencimento em Brasília. Cobrança que
+ * falha continua cortando na hora, pelo aviso de atraso (`past_due`). Cancelada
+ * não tem folga: não há cobrança para esperar. A mesma conta mora no banco, em
+ * `fn_plano_vigente_da_org` (migration 0605).
+ */
+export const FOLGA_DO_VENCIMENTO_MS = 27 * 60 * 60 * 1000;
+
+export function dentroDoPeriodo(status: string, fim: string | null, agora = Date.now()): boolean {
+  if (!fim) return false;
+  if (status === "active" || status === "trialing") {
+    return Date.parse(fim) + FOLGA_DO_VENCIMENTO_MS > agora;
+  }
+  return status === "canceled" && Date.parse(fim) > agora;
 }
 
 export type BillingReadResult =
@@ -68,7 +91,7 @@ export async function getOrganizationBilling(orgId: string): Promise<BillingRead
     const { data: assinatura, error } = await supabase
       .from("subscriptions")
       .select(
-        "id, updated_at, organization_id, plan_id, plan_type, status, current_period_start, current_period_end, canceled_at, asaas_subscription_id, seats, billing_cycle, limites_personalizados, troca_plano, troca_tipo, troca_efetiva_em, troca_valor_cents, troca_link, troca_pedida_em, troca_pagamento_id, extras",
+        "id, updated_at, organization_id, plan_id, plan_type, status, current_period_start, current_period_end, canceled_at, asaas_subscription_id, seats, billing_cycle, limites_personalizados, troca_plano, troca_tipo, troca_efetiva_em, troca_valor_cents, troca_link, troca_pedida_em, troca_pagamento_id, extras, recursos_desligados",
       )
       .eq("organization_id", orgId)
       .order("created_at", { ascending: false, nullsFirst: false })
@@ -118,16 +141,8 @@ export async function getOrganizationBilling(orgId: string): Promise<BillingRead
     }
 
     // Datas limitam o acesso mesmo se um webhook de atraso não chegar.
-    const isActive =
-      (assinatura.status === "active" &&
-        Boolean(assinatura.current_period_end) &&
-        Date.parse(assinatura.current_period_end) > Date.now()) ||
-      (assinatura.status === "trialing" &&
-        Boolean(assinatura.current_period_end) &&
-        Date.parse(assinatura.current_period_end) > Date.now()) ||
-      (assinatura.status === "canceled" &&
-        Boolean(assinatura.current_period_end) &&
-        Date.parse(assinatura.current_period_end) > Date.now());
+    const desligados = slug === "escala" ? recursosDesligadosLidos(assinatura.recursos_desligados) : [];
+    const isActive = dentroDoPeriodo(assinatura.status, assinatura.current_period_end);
     return {
       ok: true,
       billing: {
@@ -169,7 +184,10 @@ export async function getOrganizationBilling(orgId: string): Promise<BillingRead
                 pagamento_id: assinatura.troca_pagamento_id ?? null,
               }
             : null,
-        escala_com_proposta: slug === "escala" && escalaComProposta(assinatura.limites_personalizados),
+        escala_com_proposta:
+          slug === "escala" &&
+          (escalaComProposta(assinatura.limites_personalizados) || desligados.length > 0),
+        recursos_desligados: desligados,
         extras: extrasLidos(assinatura.extras),
       },
     };

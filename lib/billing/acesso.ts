@@ -8,7 +8,7 @@ import {
   type AcessoPeloPlano,
 } from "@/lib/billing/exigencia";
 import { fail } from "@/lib/api/wrappers";
-import { PLANOS_COMERCIAIS, RECURSOS_DO_PLANO, planoInclui, type RecursoDoPlano } from "./catalogo";
+import { PLANOS_COMERCIAIS, RECURSOS_DO_PLANO, organizacaoTem, planoInclui, type RecursoDoPlano } from "./catalogo";
 
 /**
  * SEM ASSINATURA ATIVA, SEM IA — a régua do turno do agente, para quem não é o
@@ -151,8 +151,16 @@ export async function verificarRecursoDoPlano(
       message:
         "A assinatura não está ativa. Confira Configurações → Plano e cobrança. Seus dados foram preservados.",
     };
-  if (!planoInclui(billing.plan_slug, recurso)) {
+  if (!organizacaoTem(billing, recurso)) {
     const oferta = RECURSOS_DO_PLANO[recurso];
+    // Fora por escolha da proposta: "mude de plano" seria conselho errado.
+    if (planoInclui(billing.plan_slug, recurso))
+      return {
+        ok: false,
+        code: "billing_feature",
+        status: 403,
+        message: `${oferta.nome} não faz parte do seu plano personalizado. Fale com o suporte para incluir.`,
+      };
     return {
       ok: false,
       code: "billing_feature",

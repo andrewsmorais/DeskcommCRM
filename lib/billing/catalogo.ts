@@ -39,11 +39,11 @@ export const RECURSOS_DO_PLANO = {
   comandas_e_propostas: { nome: "Comandas e propostas", desde: "impulso" },
   processos: { nome: "Processos avançados para agentes de IA", desde: "impulso" },
   skills: { nome: "Skills para IA", desde: "impulso" },
-  distribuicao_automatica: { nome: "Distribuição automática de leads", desde: "impulso" },
+  distribuicao_automatica: { nome: "Distribuição automática de leads", desde: "essencial" },
   api: { nome: "API", desde: "impulso" },
   webhooks: { nome: "Webhooks", desde: "impulso" },
   // Avisos de LOJA e de plataforma de venda (Shopify, Yampi, WooCommerce,
-  // CartPanda, Wix, Kiwify, Hotmart, Cakto) na Captação: em TODOS os planos —
+  // CartPanda, Wix, Nuvemshop, Kiwify, Hotmart, Cakto, Kirvano) na Captação: em TODOS os planos —
   // decisão do dono, 20/11/2026. Receber o aviso não custa nada; o que custa é a
   // IA escrevendo a mensagem, e essa continua no Impulso (follow-up com IA).
   // No Essencial a recuperação sai por follow-up de texto pela etapa
@@ -53,16 +53,29 @@ export const RECURSOS_DO_PLANO = {
     nome: "Lojas e plataformas de venda (recuperar carrinho, Pix e boleto)",
     desde: "essencial",
   },
-  relatorios_completos: { nome: "Relatórios completos", desde: "impulso" },
-  distribuicao_avancada: { nome: "Distribuição por número e por time", desde: "escala" },
-  permissoes_avancadas: { nome: "Permissões avançadas", desde: "escala" },
-  auditoria: { nome: "Logs e auditoria", desde: "escala" },
+  // Em todos os planos desde 25/12/2026 (decisão do dono): relatórios completos,
+  // distribuição (automática, por número e por time), permissões e auditoria.
+  // IA ligada ao banco e marca própria seguem no Escala e NÃO são anunciadas.
+  relatorios_completos: { nome: "Relatórios completos", desde: "essencial" },
+  distribuicao_avancada: { nome: "Distribuição por número e por time", desde: "essencial" },
+  permissoes_avancadas: { nome: "Permissões avançadas", desde: "essencial" },
+  auditoria: { nome: "Logs e auditoria", desde: "essencial" },
   integracoes_avancadas: { nome: "Integrações avançadas para IA", desde: "escala" },
   multimarca: { nome: "Marca própria", desde: "escala" },
   jev: { nome: "Segundo agente que confere as respostas da IA (Jev)", desde: "escala" },
 } as const;
 
 export type RecursoDoPlano = keyof typeof RECURSOS_DO_PLANO;
+
+/**
+ * Existem no código e NÃO são vendidos (decisão do dono, 25/12/2026): a página
+ * não os promete, e a tela de Plano e cobrança não os lista.
+ */
+export const RECURSOS_NAO_ANUNCIADOS: ReadonlySet<RecursoDoPlano> = new Set([
+  "integracoes_avancadas",
+  "multimarca",
+  "jev",
+]);
 
 /** Quantidades que o CRM conta e barra. -1 = sem limite. */
 export type LimiteDoPlano = "whatsapp" | "pipelines" | "agentes_ia" | "chatbots" | "usuarios";
@@ -143,9 +156,7 @@ export function limitesEfetivos(
   for (const chave of LIMITES_DO_PLANO) {
     const v = extra[chave];
     efetivos[chave] =
-      typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 1000
-        ? v
-        : base[chave];
+      typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 1000 ? v : base[chave];
   }
   return efetivos;
 }
@@ -159,6 +170,30 @@ export function escalaComProposta(personalizados: unknown): boolean {
   // Desde a 0579 a proposta pode ficar ABAIXO do pacote: qualquer número
   // diferente do pacote é preço combinado com o dono, que a troca sozinha não sabe cobrar.
   return LIMITES_DO_PLANO.some((k) => efetivos[k] !== PLANOS_COMERCIAIS.escala[k]);
+}
+
+/**
+ * Os recursos que o dono liga e desliga num plano sob medida. `campanhas` fica de
+ * fora: quem a libera é o extra "Prospecção e campanhas".
+ */
+export const RECURSOS_ESCOLHIVEIS = (Object.keys(RECURSOS_DO_PLANO) as RecursoDoPlano[]).filter(
+  (r) => r !== "campanhas",
+);
+
+/** Lê `subscriptions.recursos_desligados`: o que não for recurso conhecido some. */
+export function recursosDesligadosLidos(v: unknown): RecursoDoPlano[] {
+  return Array.isArray(v) ? RECURSOS_ESCOLHIVEIS.filter((r) => v.includes(r)) : [];
+}
+
+/** O plano DESTA organização tem o recurso? Conta o que o dono tirou da proposta. */
+export function organizacaoTem(
+  billing: { plan_slug: string; recursos_desligados?: RecursoDoPlano[] },
+  recurso: RecursoDoPlano,
+): boolean {
+  return (
+    planoInclui(billing.plan_slug, recurso) &&
+    !(billing.recursos_desligados ?? []).includes(recurso)
+  );
 }
 
 /**

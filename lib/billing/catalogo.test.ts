@@ -36,7 +36,17 @@ describe("catálogo = cards da página de vendas", () => {
     });
   });
 
-  it("recursos do Impulso não vêm no Essencial; os do Escala não vêm no Impulso", () => {
+  it("o que é de todos, o que é do Impulso em diante e o que é só do Escala", () => {
+    for (const r of [
+      "agendamentos",
+      "distribuicao_automatica",
+      "distribuicao_avancada",
+      "permissoes_avancadas",
+      "auditoria",
+      "relatorios_completos",
+    ] as const) {
+      expect(planoInclui("essencial", r), r).toBe(true);
+    }
     for (const r of [
       "chatbot_avancado",
       "follow_up",
@@ -45,22 +55,14 @@ describe("catálogo = cards da página de vendas", () => {
       "skills",
       "api",
       "webhooks",
-      "distribuicao_automatica",
-      "relatorios_completos",
     ] as const) {
       expect(planoInclui("essencial", r), r).toBe(false);
       expect(planoInclui("impulso", r), r).toBe(true);
     }
-    for (const r of [
-      "distribuicao_avancada",
-      "permissoes_avancadas",
-      "auditoria",
-      "multimarca",
-    ] as const) {
+    for (const r of ["integracoes_avancadas", "multimarca", "jev"] as const) {
       expect(planoInclui("impulso", r), r).toBe(false);
       expect(planoInclui("escala", r), r).toBe(true);
     }
-    expect(planoInclui("essencial", "agendamentos")).toBe(true);
   });
 });
 

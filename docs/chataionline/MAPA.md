@@ -1034,3 +1034,83 @@ nomes no menu). Conferido no código:
 - Conferido no Resend: domínio `chataionline.io` verificado e envio de teste entregue.
 - Corrigido: quem comprava pela página de vendas não recebia o boas-vindas (agora sai ao confirmar o e-mail); quem pagava por Pix/boleto era convidado a escolher plano e a 7 dias grátis (grátis é só no cartão); o convite mostrava "agent" em vez de "Atendente". Sem mudança de banco.
 - CRM e página já tinham sido atualizados na VPS na 2.8.0; falta atualizar para a 2.8.1 e fazer a compra de teste.
+
+## Auditoria dos planos: página x CRM (25/12/2026)
+
+Guia `security-audit` do repositório `andrewsmorais/Auditoria-Claude`, modo de revisão focada (não as seis fases), Opus 5.6 alto.
+Escopo: cada item dos cards contra a trava do CRM, e o caminho pagamento → liberação → renovação.
+
+- Consertado: acesso caía às 21h da véspera do vencimento em toda renovação (migration **0605**, `FOLGA_DO_VENCIMENTO_MS` em
+  `lib/billing.ts`); data da próxima cobrança aparecia um dia antes; chatbot com passo avançado rodava por automação, atendente
+  e agente de IA depois de descer de plano; termos de uso com a divisão antiga dos planos; tela de Plano e cobrança listava
+  recurso que não é vendido (`RECURSOS_NAO_ANUNCIADOS`).
+- **Depende de configuração em produção** (lido no banco em 25/12): `MODULO_PROPOSTAS` e `MODULO_FLUXOS_DE_ATENDIMENTO` sem
+  linha em `platform_config` = desligados, e o card do Impulso promete propostas e processos. `platform_google_oauth` vazia: a
+  agenda do Google só funciona se as chaves estiverem no `.env` da VPS (não conferido).
+
+## Kirvano e Nuvemshop pelo código (30/12/2026, Opus 5.6)
+
+- **Kirvano:** `lib/webhooks/plataformas-de-venda.ts` (`EVENTOS_DA_KIRVANO`), prova pelo cabeçalho `Security-Token`
+  (fora do arquivo de avisos). `CONFIRMA_SOZINHO.kirvano = true`.
+- **Nuvemshop:** `conectarNuvemshopPorCodigo` (endereço da loja + código do "aplicativo sob medida"); o número da loja sai
+  da vitrine (`lib/nuvemshop/id-da-loja.ts`). Pedidos lidos a cada 5 min (`cron/nuvemshop-pedidos`,
+  `lib/nuvemshop/pedidos-por-leitura.ts`), porque esse aplicativo não dá segredo para conferir aviso. Carrinhos seguem no
+  cron que já existia. O caminho pelo aplicativo de parceiro continua, só quando há credenciais no `.env`.
+- **Não medido:** loja de verdade nas duas. Os formatos vieram da documentação pública. A página mantém a Nuvemshop "Em breve".
+
+## Cliente com plano sob medida (30/12/2026, Opus 5.6)
+
+- Tela `/admin/tenants/sob-medida` (botão em Gerenciar organizações) → `POST /api/v1/admin/tenants/sob-medida`: empresa →
+  plano → e-mail com o link (7 dias). A senha é do cliente. Repetir a mesma tentativa não abre outra empresa nem cobra de novo.
+- A ativação saiu da rota para `lib/billing/plano-sob-medida.ts`; a ficha da empresa usa a mesma.
+- Recursos escolhidos: `subscriptions.recursos_desligados` (migration **0607**, lista do que fica de fora), só no Escala.
+  Quem decide é `organizacaoTem` em `lib/billing/catalogo.ts`; nunca `planoInclui` sozinho para uma organização.
+- Limite conhecido: as funções do banco de distribuição por número e de permissões avançadas conferem o plano, não a lista;
+  a escolha é cobrada nas rotas do CRM.
+
+## Auditoria das novidades da 2.9.0 (30/12/2026, Opus 5.6)
+
+Alcance: plano sob medida, Kirvano, Nuvemshop pelo código e avisos de Pix. Leitura do código e testes
+locais; nada contra o ambiente publicado. Nenhum caminho achado para uma empresa ler ou mexer nos dados
+de outra, para criar conta sem ser o dono, nem para passar por cima da assinatura da Kirvano quando a fonte
+tem chave. Corrigido, cada um com teste:
+
+1. Página que manda meio gzip prendia a leitura para sempre (`lib/net/fetch-com-ip-fixo.ts`, reproduzido).
+2. Ligar a Nuvemshop não tinha teto de tentativas: 10 a cada 10 minutos por empresa.
+3. Desconectar a Nuvemshop guardava o código da loja: agora ele é apagado.
+4. Mais de 2.000 pedidos alterados na mesma janela paravam a leitura da loja sem aviso (`pedidos_janela_ms`).
+5. Chamada à Nuvemshop sem prazo: 20 segundos.
+6. Plano sob medida mantinha "Pix" do plano anterior: cliente sem cobrança receberia aviso de vencimento.
+7. Repetir a criação do cliente com a leitura falhando apagaria as configurações da empresa.
+
+Aceito como está: fonte sem chave aceita aviso de quem tiver o endereço secreto (vale para todas as lojas; a tela
+orienta a pôr a chave). A 1ª fatura do plano sob medida é avisada pelo e-mail de acesso e pelo Asaas; os nossos avisos
+de Pix começam na 2ª.
+
+## E-mails do cliente, do cadastro ao pagamento (30/12/2026, Opus 5.6)
+
+Pedido do dono: seguir o padrão dos SaaS. A ordem, e onde mora cada um:
+
+| Quando | E-mail | Onde |
+|---|---|---|
+| Logo após a compra | Confirme seu e-mail | evento `conta.a_confirmar`, emitido pela página de vendas |
+| 1 dia depois, sem confirmar | O mesmo link, de novo | cron `avisos-do-cliente` |
+| Confirmou (e, no Pix, pagou) | Bem-vindo, com o plano | `aplicar.ts` |
+| 2 h depois, Pix não pago | Falta só o Pix | cron `avisos-do-cliente` |
+| 2 dias depois, sem número | Conecte o seu WhatsApp | cron `avisos-do-cliente` |
+| 2 dias antes da 1ª cobrança no cartão | Teste acabando | cron `avisos-do-cliente` |
+| 7 e 5 dias antes e no dia, só Pix | Vencimento | cron `lembrete-vencimento-pix` |
+| A cada pagamento (menos o do e-mail do plano) | Pagamento confirmado | cron `avisos-do-cliente` |
+| No atraso e 3 dias depois | Pagamento não entrou | cron `avisos-do-cliente` |
+
+- O e-mail do plano **espera** a confirmação (`aguardando_confirmacao_do_email`), para não chegarem dois de uma vez.
+- Antes, o link de confirmação só saía ao abrir o CRM: quem comprava e fechava a página não recebia nada.
+- Cada aviso sai uma vez (livro `transactional_email_log`, tipos na migration 0608), só das 8h às 21h, e tem janela: assinatura antiga não recebe aviso atrasado.
+- Publicar o CRM ANTES da página: o CRM antigo não conhece `conta.a_confirmar`.
+
+## Versão 2.9.0 (30/12/2026)
+
+- Aprovada pelo dono em 30/12/2026, com os e-mails. Sem clientes ainda: o sistema está em construção.
+- O corte foi feito no próprio pedido nº 68, para uma rodada só de testes. A tag nasce no CI, do merge.
+- `SUPPORT_WHATSAPP` e `SUPPORT_EMAIL` já gravados em produção (Admin › Configuração).
+- Na VPS: primeiro o CRM, depois a página de vendas.

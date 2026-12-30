@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { PLANOS_COMERCIAIS, RECURSOS_DO_PLANO } from "@/lib/billing/catalogo";
 import type { MarcaDeSaida } from "@/lib/branding/saida";
 import {
-  EXCLUSIVOS_DO_ESCALA,
   comContato,
   montarBoasVindas,
   montarEscalaAtivo,
@@ -72,10 +71,6 @@ describe("e-mails de relacionamento", () => {
     expect(all[3]!.text.toLowerCase()).toContain("chatbot");
   });
 
-  it("os exclusivos do Escala são mesmo do Escala no catálogo", () => {
-    for (const e of EXCLUSIVOS_DO_ESCALA) expect(RECURSOS_DO_PLANO[e.recurso].desde).toBe("escala");
-  });
-
   it("Escala sem contato configurado não mostra linha vazia", () => {
     const e = montarEscalaAtivo({
       marca,
@@ -88,6 +83,17 @@ describe("e-mails de relacionamento", () => {
     expect(e.text).not.toContain("E-mail: ");
     expect(e.text).toContain("3 agentes de IA e 3 chatbots");
     expect(e.html).not.toMatch(/undefined|null/);
+  });
+
+  it("a próxima cobrança é o dia em que o Asaas cobra, não a véspera", () => {
+    const e = montarPlanoContratado({
+      marca,
+      nome: null,
+      plano: "essencial",
+      resumo: { ...resumo, proximaCobranca: new Date("2027-02-01T00:00:00.000Z") },
+      urlDoApp: url,
+    });
+    expect(e.text).toContain("Próxima cobrança: 01/02/2027");
   });
 
   it("escapa o nome da pessoa", () => {
@@ -105,7 +111,8 @@ describe("e-mails de relacionamento", () => {
     expect(e.text).toContain("Pix");
     expect(e.text).not.toContain("Boleto:");
     const todas = montarReembolso({ marca, nome: null, valorEmCentavos: null, forma: null });
-    expect(todas.text).toContain("Boleto:");
+    expect(todas.text).not.toContain("Boleto:");
+    expect(todas.text).toContain("Cartão de crédito:");
   });
 
   it("o cancelamento diz até quando o acesso vale e não deixa marcador cru", () => {

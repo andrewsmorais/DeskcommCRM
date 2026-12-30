@@ -70,7 +70,7 @@ export default async function AssinaturaPage() {
                     "O período de teste terminou ou o pagamento não foi confirmado. Enquanto isso, o CRM e os agentes ficam pausados.",
                   )
                 : t(
-                    "Sua conta foi criada, mas ainda não tem um plano. Todos os planos começam com 7 dias grátis.",
+                    "Sua conta foi criada, mas ainda não tem um plano. No cartão de crédito, os primeiros 7 dias são grátis.",
                   )}
             </p>
             <p className="text-sm text-muted-foreground">

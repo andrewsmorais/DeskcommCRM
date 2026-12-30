@@ -51,6 +51,8 @@ export const AUDIT_ACTIONS = [
   "nuvemshop.webhook_invalid_signature",
   /** Rodada que trouxe carrinhos abandonados das lojas Nuvemshop (cron nuvemshop-checkouts). */
   "nuvemshop.checkouts_run",
+  /** Rodada que leu pedidos das lojas Nuvemshop ligadas pelo código (cron nuvemshop-pedidos). */
+  "nuvemshop.orders_run",
   "lead.created",
   "lead.updated",
   "lead.deleted",
@@ -1196,6 +1198,10 @@ export const AUDIT_ACTIONS = [
   "billing.plan_change_canceled",
   /** Rodada que aplicou na data as descidas de plano agendadas (cron troca-de-plano-vencida). */
   "billing.plan_change_due_run",
+  /** Rodada que mandou os avisos de vencimento de quem paga por Pix. */
+  "billing.pix_reminder_run",
+  /** Rodada que mandou os avisos do cliente: teste acabando, recibo, atraso, Pix não pago. */
+  "billing.customer_emails_run",
   /** Dono da plataforma ligou ou desligou extras cobrados à parte de uma organização. */
   "billing.extras_alterados",
   // Pergunta respondida pelo assistente do botão Ajuda (app/api/v1/ajuda).

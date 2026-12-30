@@ -1465,6 +1465,34 @@ describe("POST /api/v1/webhooks/in/[token] — Kiwify e Cakto", () => {
     )[0]!;
     expect(String(log.raw_body)).not.toContain(SEGREDO_CAKTO);
   });
+
+  it("Kirvano com segredo: Security-Token errado é 401; o certo entra em 'Pago' e não fica no log", async () => {
+    const corpo = {
+      event: "SALE_APPROVED",
+      checkout_id: "kv-chk-1",
+      sale_id: "kv-venda-1",
+      total_price: "R$ 169,80",
+      status: "APPROVED",
+      customer: { name: "Carla Kirvano", phone_number: "5531955550003", email: "carla.kirvano@exemplo.com" },
+      products: [{ id: "p1", name: "Curso de Vendas", is_order_bump: false }],
+    };
+    const envio = (tokenDela: string) => {
+      const r = jsonReq(TOKEN_CAKTO, corpo);
+      r.headers.set("security-token", tokenDela);
+      return POST(r, reqCtx(TOKEN_CAKTO));
+    };
+    expect((await envio("errado")).status).toBe(401);
+    const res = await envio(SEGREDO_CAKTO);
+    expect(res.status).toBe(200);
+    const l = lead(((await res.json()) as { data: { lead_id: string } }).data.lead_id);
+    expect(l.stage_id).toBe(VENDAS_PAGO);
+    expect(l.external_id).toBe("kirvano:kv-venda-1");
+    expect(Number(l.value_cents)).toBe(16980);
+    const log = rows(
+      `select headers::text as h from public.webhook_events_log where webhook_path_token = '${TOKEN_CAKTO}' order by received_at desc limit 1`,
+    )[0]!;
+    expect(String(log.h)).not.toContain(SEGREDO_CAKTO);
+  });
 });
 
 const WHIN_SOURCE_SHOPIFY = "dddddddd-6666-4000-8000-000000000008";

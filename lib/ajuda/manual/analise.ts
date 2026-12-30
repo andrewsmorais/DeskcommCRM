@@ -52,7 +52,7 @@ export const MANUAL_ANALISE: ManualDoGrupo = {
       'O cartão "Funil" mostra quantos negócios abertos há em cada etapa. Em seguida vem a tabela "Performance por atendente" (ou "Sua performance"), com conversas, ganhos, perdidos e tempo médio da primeira resposta.',
     ],
     cuidados: [
-      'Depende do plano: relatórios completos fazem parte do plano Impulso ou superior. Em plano abaixo, a tela mostra "Disponível a partir do plano Impulso".',
+      'Relatórios completos e metas estão em todos os planos.',
       'A "Previsão" avisa quando falta calibrar: etapas sem chance definida e negócios sem data prevista entram em avisos à parte.',
       "Moedas nunca são somadas entre si.",
       'O filtro por atendente não muda o bloco "Atrito", que é do sistema inteiro.',
@@ -170,7 +170,7 @@ export const MANUAL_ANALISE: ManualDoGrupo = {
     ],
     cuidados: [
       "Só gerentes e administradores abrem esta tela.",
-      'Depende do plano: "Logs e auditoria" faz parte do plano Escala. Em plano abaixo, a consulta e a exportação são recusadas.',
+      '"Logs e auditoria" está em todos os planos.',
       'Se o filtro não achar nada, a tela mostra "Nenhum log no período."',
       "Os nomes de ação e de recurso são técnicos (em inglês). Para o relatório de atividade em linguagem do dia a dia, use Atividades.",
       "Esta tela não aparece no menu lateral; ela está no hub de Análise e na busca do sistema.",

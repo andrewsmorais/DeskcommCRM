@@ -221,3 +221,67 @@ describe("Hotmart (webhook de compras 2.0.0)", () => {
     expect(avisoDaPlataformaAutentico(corpo, p, null, "tok", null)).toBe(false);
   });
 });
+
+/** Forma da Kirvano (help.kirvano.com, exemplos de webhook). */
+const kirvanoPix = {
+  event: "PIX_GENERATED",
+  event_description: "PIX gerado",
+  checkout_id: "Q8J1N6K3",
+  sale_id: "D2RP8RQ7",
+  payment_method: "PIX",
+  total_price: "R$ 1.169,80",
+  status: "PENDING",
+  customer: { name: "João da Silva", email: "Joao@Exemplo.com", phone_number: "5511987654321" },
+  payment: { method: "PIX", qrcode: "00020101pix", expires_at: "2027-01-01 10:00:00" },
+  products: [
+    { id: "2", name: "Adicional", is_order_bump: true },
+    { id: "1", name: "Curso de Bolos", is_order_bump: false },
+  ],
+};
+
+describe("Kirvano", () => {
+  it("Pix gerado: comprador, produto principal, valor e copia e cola", () => {
+    expect(mapearAvisoDeVenda(kirvanoPix)).toMatchObject({
+      plataforma: "kirvano",
+      evento: "aguardando_pagamento",
+      name: "João da Silva",
+      phone: "+5511987654321",
+      email: "joao@exemplo.com",
+      externalId: "kirvano:D2RP8RQ7",
+      valorEmCentavos: 116980,
+      custom_fields: { produto: "Curso de Bolos", pix_copia_e_cola: "00020101pix", valor: "R$ 1.169,80" },
+    });
+  });
+
+  it("a compra herda o negócio do carrinho, mesmo com um produto adicional", () => {
+    const { sale_id: _s, payment: _p, ...base } = kirvanoPix;
+    const carrinho = mapearAvisoDeVenda({
+      ...base,
+      event: "ABANDONED_CART",
+      status: "ABANDONED_CART",
+      checkout_url: "https://pay.kirvano.com/abc",
+      products: [kirvanoPix.products[1]],
+    })!;
+    expect(carrinho.evento).toBe("carrinho_abandonado");
+    expect(carrinho.custom_fields.link_checkout).toBe("https://pay.kirvano.com/abc");
+    expect(carrinho.externalId).toBe(mapearAvisoDeVenda(kirvanoPix)!.chaveDoCarrinho);
+  });
+
+  it("cada evento vai para o seu lugar, e troca de plano não move nada", () => {
+    const ev = (event: string) => mapearAvisoDeVenda({ ...kirvanoPix, event })?.evento;
+    expect(ev("SALE_APPROVED")).toBe("compra_aprovada");
+    expect(ev("SALE_REFUSED")).toBe("compra_recusada");
+    expect(ev("SALE_REFUNDED")).toBe("reembolso");
+    expect(ev("PIX_EXPIRED")).toBe("pagamento_expirado");
+    expect(ev("SUBSCRIPTION_CANCELED")).toBe("assinatura_cancelada");
+    expect(ev("SUBSCRIPTION_PLAN_CHANGED")).toBeNull();
+    expect(detectarPlataforma({ event: "QUALQUER_COISA", sale_id: "1" })).toBeNull();
+  });
+
+  it("só vale com o Security-Token igual ao segredo da fonte", async () => {
+    const { avisoDaPlataformaAutentico } = await import("./plataformas-de-venda");
+    expect(avisoDaPlataformaAutentico("{}", kirvanoPix, null, "segredo", null, "segredo")).toBe(true);
+    expect(avisoDaPlataformaAutentico("{}", kirvanoPix, null, "segredo", null, "outro")).toBe(false);
+    expect(avisoDaPlataformaAutentico("{}", kirvanoPix, null, "segredo", null, null)).toBe(false);
+  });
+});

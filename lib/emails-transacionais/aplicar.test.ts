@@ -36,7 +36,11 @@ function montar(o: {
   assinatura?: Partial<AssinaturaLida> | null;
   ultimoPlano?: string | null;
   destinatario?: boolean;
+  emailPendente?: boolean;
+  confirmacao?: { ok: true } | { ok: false; motivo: string };
   jaRegistrado?: boolean;
+  /** As boas-vindas já saíram para esta organização. */
+  jaDeuBoasVindas?: boolean;
   envio?: { ok: true } | { ok: false; error: string };
 }) {
   const reservas: unknown[] = [];
@@ -44,10 +48,16 @@ function montar(o: {
   const enviar = vi.fn(
     async (_a: { to: string; subject: string; tipo: string }) => o.envio ?? { ok: true as const },
   );
+  const confirmarEmail = vi.fn(async (_id: string) => o.confirmacao ?? { ok: true as const });
   const deps: DepsDosEmails = {
     db: {
       destinatario: async () =>
-        o.destinatario === false ? null : { userId: "u1", email: "ana@x.com", nome: "Ana Souza" },
+        o.destinatario === false ? null : {
+              userId: "u1",
+              email: "ana@x.com",
+              nome: "Ana Souza",
+              emailPendente: o.emailPendente ?? false,
+            },
       assinatura: async () =>
         o.assinatura === null
           ? null
@@ -61,6 +71,7 @@ function montar(o: {
               ...o.assinatura,
             },
       ultimoPlano: async () => o.ultimoPlano ?? null,
+      jaEnviou: async () => o.jaDeuBoasVindas ?? false,
       reservar: async (e) => {
         reservas.push(e);
         return o.jaRegistrado ? "ja_registrado" : "reservado";
@@ -70,15 +81,54 @@ function montar(o: {
       },
     },
     enviar,
+    confirmarEmail,
     marca: async () => marca,
     contato: async () => ({ email: "suporte@x.com", whatsapp: "5512981667389" }),
     urlDoApp: "https://crm.x.com",
     agora: () => agora,
   };
-  return { deps, reservas, devolvidas, enviar };
+  return { deps, reservas, devolvidas, enviar, confirmarEmail };
 }
 
 describe("aplicaEmailTransacional", () => {
+  it("conta nova da página de vendas: o link de confirmação sai na hora", async () => {
+    const m = montar({ emailPendente: true });
+    const r = await aplicaEmailTransacional(m.deps, evento("conta.a_confirmar", { user_id: "u1" }));
+    expect(r.status).toBe("ok");
+    expect(m.confirmarEmail).toHaveBeenCalledWith("u1");
+    expect(m.enviar).not.toHaveBeenCalled();
+  });
+
+  it("e-mail já confirmado não recebe outro link; falha de envio tenta de novo", async () => {
+    const ja = montar({});
+    await aplicaEmailTransacional(ja.deps, evento("conta.a_confirmar", { user_id: "u1" }));
+    expect(ja.confirmarEmail).not.toHaveBeenCalled();
+    const falhou = montar({
+      emailPendente: true,
+      confirmacao: { ok: false, motivo: "falha_no_envio" },
+    });
+    const r = await aplicaEmailTransacional(
+      falhou.deps,
+      evento("conta.a_confirmar", { user_id: "u1" }),
+    );
+    expect(r.status).toBe("retry");
+  });
+
+  it("o e-mail do plano espera a confirmação e sai quando ela acontece", async () => {
+    const antes = montar({ emailPendente: true, assinatura: { status: "trialing" } });
+    const r = await aplicaEmailTransacional(antes.deps, evento("plano.alterado"));
+    expect(r.detail).toBe("aguardando_confirmacao_do_email");
+    expect(antes.enviar).not.toHaveBeenCalled();
+    expect(antes.reservas).toHaveLength(0);
+
+    const depois = montar({ assinatura: { status: "trialing" } });
+    await aplicaEmailTransacional(depois.deps, evento("conta.criada", { user_id: "u1" }));
+    const arg = depois.enviar.mock.calls[0]![0] as unknown as { text: string };
+    expect(arg.text).toContain("Plano: Essencial");
+    expect(arg.text).toContain("E-mail de acesso: ana@x.com");
+    expect(arg.text).toContain("https://wa.me/5512981667389");
+  });
+
   it("boas-vindas: envia uma vez, com o primeiro nome", async () => {
     const m = montar({ assinatura: { status: "trialing" } });
     const r = await aplicaEmailTransacional(m.deps, evento("conta.criada", { user_id: "u1" }));
@@ -87,6 +137,48 @@ describe("aplicaEmailTransacional", () => {
     const arg = m.enviar.mock.calls[0]![0];
     expect(arg.subject).toContain("Ana");
     expect(arg.to).toBe("ana@x.com");
+  });
+
+  it("quem escolheu plano recebe um e-mail só: boas-vindas com o plano", async () => {
+    const m = montar({ assinatura: { status: "trialing", plan_type: "impulso" } });
+    await aplicaEmailTransacional(m.deps, evento("conta.criada", { user_id: "u1" }));
+    expect(m.reservas[0]).toMatchObject({ dedupeKey: "boas_vindas", planType: "impulso" });
+    const arg = m.enviar.mock.calls[0]![0] as unknown as { subject: string; text: string };
+    expect(arg.subject).toContain("Bem-vindo");
+    expect(arg.subject).toContain("Impulso");
+    expect(arg.text).toContain("4 números de WhatsApp");
+    expect(arg.text).toContain("https://wa.me/5512981667389");
+  });
+
+  it("plano já contado num e-mail: a confirmação da conta não manda outro", async () => {
+    const m = montar({ assinatura: { status: "active" }, ultimoPlano: "essencial" });
+    const r = await aplicaEmailTransacional(m.deps, evento("conta.criada", { user_id: "u1" }));
+    expect(r.detail).toBe("ja_no_email_do_plano");
+    expect(m.enviar).not.toHaveBeenCalled();
+  });
+
+  it("pagamento ainda não entrou: espera o plano ativar", async () => {
+    for (const status of ["pending", "suspended"] as const) {
+      const m = montar({ assinatura: { status } });
+      const r = await aplicaEmailTransacional(m.deps, evento("conta.criada", { user_id: "u1" }));
+      expect(r.detail).toBe("aguardando_pagamento");
+      expect(m.enviar).not.toHaveBeenCalled();
+    }
+  });
+
+  it("sem plano: só as boas-vindas", async () => {
+    const m = montar({ assinatura: null });
+    await aplicaEmailTransacional(m.deps, evento("conta.criada", { user_id: "u1" }));
+    expect(m.enviar.mock.calls[0]![0].tipo).toBe("boas_vindas");
+    expect(m.reservas[0]).toMatchObject({ planType: null });
+  });
+
+  it("quem já recebeu as boas-vindas não as lê de novo no e-mail do plano", async () => {
+    const m = montar({ jaDeuBoasVindas: true });
+    await aplicaEmailTransacional(m.deps, evento("plano.alterado"));
+    const arg = m.enviar.mock.calls[0]![0] as unknown as { subject: string; text: string };
+    expect(arg.subject).not.toContain("Bem-vindo");
+    expect(arg.text).not.toContain("3 passos");
   });
 
   it("reentrega: ja_registrado não envia de novo", async () => {

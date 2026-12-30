@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const plano = vi.hoisted(() => ({ negado: vi.fn() }));
+vi.mock("@/lib/billing/acesso", () => ({ recursoNegadoAoMotor: plano.negado }));
+beforeEach(() => plano.negado.mockReset().mockResolvedValue(false));
 
 import {
   abrirMenuPeloAgente,
@@ -54,6 +58,22 @@ describe("menusQueOAgentePodeAbrir", () => {
     expect(await menusQueOAgentePodeAbrir(db, ORG)).toEqual([
       { id: "a", nome: "Agendar corte", quandoUsar: "quando o cliente quiser marcar horário" },
     ]);
+  });
+
+  it("menu com passo avançado some quando o plano não o inclui", async () => {
+    const g = grafoComInicioDoAgente("quando quiser agendar");
+    const avancado = {
+      ...g,
+      nodes: [...g.nodes, { id: "w", type: "aguardar_intervalo", position: { x: 0, y: 0 }, data: {} }],
+    };
+    const db: BancoDoMenu = {
+      async query<T>() {
+        return { rows: [{ id: "a", name: "Avançado", grafo: avancado }] as unknown as T[] };
+      },
+    };
+    expect(await menusQueOAgentePodeAbrir(db, ORG)).toHaveLength(1);
+    plano.negado.mockResolvedValue(true);
+    expect(await menusQueOAgentePodeAbrir(db, ORG)).toEqual([]);
   });
 
   it("pergunta só pela organização do turno e só por fluxo ligado", async () => {

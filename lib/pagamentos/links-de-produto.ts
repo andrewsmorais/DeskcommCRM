@@ -11,8 +11,7 @@
  * A confirmação do pagamento NÃO mora aqui: ela vem pelo aviso de venda que a
  * plataforma manda para o CRM (Conexões › webhook de entrada,
  * `lib/webhooks/plataformas-de-venda.ts`), que leva o negócio a "Pago". A
- * Kirvano ainda não tem esse aviso lido pelo CRM (o formato dela não é público);
- * a tela diz isso. Stone e Ton também não: o link delas é criado à mão no app da
+ * Kirvano entrou em 30/12/2026. Stone e Ton não têm esse aviso: o link delas é criado à mão no app da
  * conta, sem aviso de venda para o CRM, então a confirmação é manual.
  *
  * Tudo pelo service role, sempre com `organization_id` no filtro.
@@ -36,7 +35,7 @@ export const CONFIRMA_SOZINHO: Record<PlataformaDeProduto, boolean> = {
   kiwify: true,
   cakto: true,
   hotmart: true,
-  kirvano: false,
+  kirvano: true,
   stone: false,
   ton: false,
 };

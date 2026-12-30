@@ -11,7 +11,7 @@ import { signInviteToken, INVITE_TTL_SECONDS } from "@/lib/auth/invite-token";
 import { buildInviteEmail } from "@/lib/email/templates/invite";
 import { comContato } from "@/lib/emails-transacionais/modelos";
 import { sendEmail, type EmailDeliveryError, type TransporteDeEmail } from "@/lib/email/roteador";
-import { emailDeSuporte, marcaDaSaida, whatsappDeSuporte } from "@/lib/branding/saida";
+import { emailDeSuporte, marcaDaSaida, whatsappDeSuporte, type MarcaDeSaida } from "@/lib/branding/saida";
 
 /** Link sempre existe, inclusive quando a instalação não configurou e-mail. */
 export async function issueInvite(input: {
@@ -26,6 +26,14 @@ export async function issueInvite(input: {
   inviteId?: string;
   issuedAt?: number;
   dispatch?: boolean;
+  /** Prazo do link em segundos; sem isto, o do convite de equipe. */
+  validadeSegundos?: number;
+  /** E-mail próprio no lugar do convite de equipe. */
+  mensagem?: (c: { acceptUrl: string; expiresAt: Date; marca: MarcaDeSaida }) => {
+    subject: string;
+    html: string;
+    text: string;
+  };
 }) {
   const interfaceSettings = interfaceSettingsSchema.parse(
     input.interfaceSettings ?? INTERFACE_COMPLETA,
@@ -35,7 +43,7 @@ export async function issueInvite(input: {
   const email = input.email.trim().toLowerCase();
   const inviteId = input.inviteId ?? randomUUID();
   const iat = input.issuedAt ?? Math.floor(Date.now() / 1000);
-  const exp = iat + INVITE_TTL_SECONDS;
+  const exp = iat + (input.validadeSegundos ?? INVITE_TTL_SECONDS);
   const token = signInviteToken({
     invite_id: inviteId,
     email,
@@ -69,14 +77,16 @@ export async function issueInvite(input: {
         whatsappDeSuporte(),
       ]);
       const message = comContato(
-        buildInviteEmail({
-          inviterName: input.inviterName,
-          orgName: input.orgName,
-          acceptUrl,
-          role: input.role,
-          expiresAt: new Date(exp * 1000),
-          marca,
-        }),
+        input.mensagem
+          ? input.mensagem({ acceptUrl, expiresAt: new Date(exp * 1000), marca })
+          : buildInviteEmail({
+              inviterName: input.inviterName,
+              orgName: input.orgName,
+              acceptUrl,
+              role: input.role,
+              expiresAt: new Date(exp * 1000),
+              marca,
+            }),
         { email: suporteEmail, whatsapp: suporteWhatsapp },
       );
       const result = await sendEmail({

@@ -25,7 +25,7 @@
  */
 import type { EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import type { MarcaDeSaida } from "@/lib/branding/saida";
-import { escalaComProposta, limitesEfetivos, planoComercial } from "@/lib/billing/catalogo";
+import { escalaComProposta, limitesEfetivos, planoComercial, recursosDesligadosLidos } from "@/lib/billing/catalogo";
 import { decidirEmailDePlano } from "@/lib/emails-transacionais/decisao";
 import {
   comContato,
@@ -46,6 +46,12 @@ import {
 export const EMAIL_TRANSACIONAL_HANDLER_KEY = "emails-transacionais.v1";
 
 export const EVENTO_CONTA_CRIADA = "conta.criada";
+/**
+ * A página de vendas acabou de criar a conta: manda o link de confirmação na
+ * hora. Antes ele só saía quando a pessoa abria a tela de entrada do CRM, e quem
+ * fechava a página depois de comprar não recebia nada.
+ */
+export const EVENTO_CONTA_A_CONFIRMAR = "conta.a_confirmar";
 export const EVENTO_PLANO_ALTERADO = "plano.alterado";
 export const EVENTO_REEMBOLSO_CONFIRMADO = "reembolso.confirmado";
 export const EVENTO_ASSINATURA_CANCELADA = "assinatura.cancelada";
@@ -62,10 +68,24 @@ export type TipoDeEmail =
   | "escala_ativo"
   | "troca_agendada"
   | "troca_aguardando_pagamento"
+  | "lembrete_vencimento"
+  // Os avisos que dependem do tempo (`avisos-do-cliente.ts`).
+  | "confirmar_email"
+  | "pix_pendente"
+  | "whatsapp_nao_conectado"
+  | "teste_acabando"
+  | "pagamento_recebido"
+  | "pagamento_atrasado"
   /** Não é e-mail: registra o plano de uma mudança que não gera texto. */
   | "baseline";
 
-export type Destinatario = { userId: string; email: string; nome: string | null };
+export type Destinatario = {
+  userId: string;
+  email: string;
+  nome: string | null;
+  /** Conta da página de vendas que ainda não abriu o link de confirmação. */
+  emailPendente?: boolean;
+};
 
 export type AssinaturaLida = {
   plan_type: string | null;
@@ -81,6 +101,8 @@ export type AssinaturaLida = {
   troca_valor_cents?: number | null;
   troca_link?: string | null;
   troca_pedida_em?: string | null;
+  billing_type?: string | null;
+  recursos_desligados?: unknown;
 };
 
 export interface DbDosEmails {
@@ -89,6 +111,8 @@ export interface DbDosEmails {
   assinatura(organizationId: string): Promise<AssinaturaLida | null>;
   /** O último plano dito à pessoa, ou registrado como base. */
   ultimoPlano(organizationId: string): Promise<string | null>;
+  /** Já existe no livro um e-mail com esta chave? */
+  jaEnviou(organizationId: string, dedupeKey: string): Promise<boolean>;
   reservar(entrada: {
     organizationId: string;
     tipo: TipoDeEmail;
@@ -111,6 +135,11 @@ export interface DepsDosEmails {
     fromName: string;
     tipo: TipoDeEmail;
   }): Promise<ResultadoDoEnvio>;
+  /** O link de confirmação. Sem `lembrete`, só sai se nunca saiu antes. */
+  confirmarEmail(
+    userId: string,
+    opts?: { lembrete?: boolean },
+  ): Promise<{ ok: true } | { ok: false; motivo: string }>;
   marca(organizationId: string): Promise<MarcaDeSaida>;
   /** Contatos de suporte da instalação; vazio = não aparece no e-mail. */
   contato(): Promise<{ email: string; whatsapp: string }>;
@@ -159,11 +188,59 @@ export async function aplicaEmailTransacional(
   const org = row.organization_id;
 
   switch (row.event_type) {
+    case EVENTO_CONTA_A_CONFIRMAR: {
+      const quem = await deps.db.destinatario(org, texto(row.payload?.user_id));
+      if (!quem) return resultado("skipped", "sem_destinatario");
+      if (!quem.emailPendente) return resultado("skipped", "ja_confirmado");
+      const r = await deps.confirmarEmail(quem.userId);
+      if (r.ok) return resultado("ok", "confirmar_email");
+      return r.motivo === "falha_no_envio"
+        ? resultado("retry", r.motivo, deps)
+        : resultado("skipped", r.motivo);
+    }
+
     case EVENTO_CONTA_CRIADA: {
       const quem = await deps.db.destinatario(org, texto(row.payload?.user_id));
       if (!quem) return resultado("skipped", "sem_destinatario");
       const assinatura = await deps.db.assinatura(org);
+      const status = assinatura?.status ?? "";
+      const escolhido = assinatura ? planoComercial(assinatura.plan_type ?? "") : null;
+
+      // Um e-mail só para quem escolheu um plano (decisão do dono, 25/12/2026).
+      // Pagamento ainda não entrou (a reserva do checkout fica `suspended`, o Pix
+      // fica `pending`): o e-mail único sai quando o plano ativar.
+      if (escolhido && (status === "pending" || status === "suspended")) {
+        return resultado("skipped", "aguardando_pagamento");
+      }
+      const ativo = status === "trialing" || status === "active";
+      const comProposta =
+        escolhido === "escala" && escalaComProposta(assinatura?.limites_personalizados ?? null);
+      if (escolhido && ativo && (await deps.db.ultimoPlano(org))) {
+        return resultado("skipped", "ja_no_email_do_plano");
+      }
+
       const marca = await deps.marca(org);
+      // Escala por proposta tem números próprios: quem os conta é o `escala_ativo`.
+      if (assinatura && escolhido && ativo && !comProposta) {
+        return entregar(deps, {
+          org,
+          tipo: "plano_contratado",
+          dedupeKey: "boas_vindas",
+          planType: escolhido,
+          quem,
+          marca,
+          montar: () =>
+            montarPlanoContratado({
+              marca,
+              nome: primeiroNome(quem.nome),
+              email: quem.email,
+              plano: escolhido,
+              urlDoApp: deps.urlDoApp,
+              emTeste: status === "trialing",
+              resumo: resumoDaAssinatura(assinatura),
+            }),
+        });
+      }
       return entregar(deps, {
         org,
         tipo: "boas_vindas",
@@ -175,8 +252,8 @@ export async function aplicaEmailTransacional(
           montarBoasVindas({
             marca,
             nome: primeiroNome(quem.nome),
-            emTeste: assinatura?.status === "trialing",
-            temPlano: ["active", "pending", "past_due"].includes(assinatura?.status ?? ""),
+            emTeste: status === "trialing",
+            temPlano: ["active", "past_due"].includes(status),
             urlDoApp: deps.urlDoApp,
           }),
       });
@@ -211,6 +288,11 @@ export async function aplicaEmailTransacional(
 
       const quem = await deps.db.destinatario(org, null);
       if (!quem) return resultado("skipped", "sem_destinatario");
+      // Um e-mail de cada vez: primeiro o link de confirmação. Ao confirmar, a
+      // conta emite `conta.criada`, e é ele que manda este mesmo e-mail do plano.
+      if (decisao.tipo === "contratado" && quem.emailPendente) {
+        return resultado("skipped", "aguardando_confirmacao_do_email");
+      }
       const marca = await deps.marca(org);
 
       if (decisao.tipo === "escala_ativo") {
@@ -229,6 +311,7 @@ export async function aplicaEmailTransacional(
               marca,
               nome: primeiroNome(quem.nome),
               limites: limitesEfetivos("escala", assinatura.limites_personalizados ?? null),
+              desligados: recursosDesligadosLidos(assinatura.recursos_desligados),
               urlDoApp: deps.urlDoApp,
               contato,
             }),
@@ -242,12 +325,10 @@ export async function aplicaEmailTransacional(
         nome: primeiroNome(quem.nome),
         plano,
         urlDoApp: deps.urlDoApp,
-        resumo: {
-          ciclo: ciclo(assinatura.billing_cycle),
-          valorEmCentavos: assinatura.contracted_amount_cents,
-          proximaCobranca: dataOuNula(assinatura.expires_at ?? assinatura.current_period_end),
-        },
+        resumo: resumoDaAssinatura(assinatura),
       };
+      const boasVindas =
+        decisao.tipo === "contratado" && !(await deps.db.jaEnviou(org, "boas_vindas"));
       const tipo: TipoDeEmail =
         decisao.tipo === "contratado"
           ? "plano_contratado"
@@ -263,7 +344,12 @@ export async function aplicaEmailTransacional(
         marca,
         montar: () =>
           decisao.tipo === "contratado"
-            ? montarPlanoContratado(base)
+            ? montarPlanoContratado({
+                ...base,
+                email: quem.email,
+                boasVindas,
+                emTeste: assinatura.status === "trialing",
+              })
             : decisao.tipo === "melhorado"
               ? montarPlanoMelhorado({ ...base, anterior: decisao.anterior })
               : montarPlanoReduzido({ ...base, anterior: decisao.anterior }),
@@ -410,13 +496,22 @@ function linkDePagamento(v: string | null): string | null {
   }
 }
 
+function resumoDaAssinatura(a: AssinaturaLida) {
+  return {
+    ciclo: ciclo(a.billing_cycle),
+    valorEmCentavos: a.contracted_amount_cents,
+    proximaCobranca: dataOuNula(a.expires_at ?? a.current_period_end),
+    forma: forma(a.billing_type),
+  };
+}
+
 function dataOuNula(v: string | null): Date | null {
   if (!v) return null;
   const d = new Date(v);
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-async function entregar(
+export async function entregar(
   deps: DepsDosEmails,
   a: {
     org: string;

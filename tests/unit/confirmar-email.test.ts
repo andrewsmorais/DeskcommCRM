@@ -243,9 +243,11 @@ describe("o e-mail", () => {
         logoUrl: null,
       } as never,
       nome: "<b>Ana</b>",
+      email: "ana@x.com",
       url: "https://crm.exemplo.com.br/auth/confirmar-email?t=abc",
+      urlDoApp: "https://crm.exemplo.com.br",
     });
-    expect(e.subject).toContain("Confirme seu e-mail");
+    expect(e.subject).toMatch(/confirme seu e-mail/i);
     expect(e.html).toContain("Confirmar meu e-mail");
     expect(e.html).toContain("https://crm.exemplo.com.br/auth/confirmar-email?t=abc");
     expect(e.html).not.toContain("<b>Ana</b>");
