@@ -51,6 +51,8 @@ export const AUDIT_ACTIONS = [
   "nuvemshop.webhook_invalid_signature",
   /** Rodada que trouxe carrinhos abandonados das lojas Nuvemshop (cron nuvemshop-checkouts). */
   "nuvemshop.checkouts_run",
+  /** Rodada que leu pedidos das lojas Nuvemshop ligadas pelo código (cron nuvemshop-pedidos). */
+  "nuvemshop.orders_run",
   "lead.created",
   "lead.updated",
   "lead.deleted",

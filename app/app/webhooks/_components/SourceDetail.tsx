@@ -267,6 +267,25 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
                   </p>
                 </div>
                 <div>
+                  <p className="font-medium text-text">Kirvano</p>
+                  <p>
+                    {t(
+                      "Na Kirvano: Integrações › Webhooks › Criar Webhook, com o endereço acima. No campo Token, escreva uma senha só para isto e coloque a mesma no campo “Chave de assinatura da loja”. Marque: Pix gerado, carrinho abandonado, compra aprovada, compra recusada e reembolso.",
+                    )}
+                  </p>
+                </div>
+                <div>
+                  <p className="font-medium text-text">Nuvemshop</p>
+                  <p>
+                    {t(
+                      "A Nuvemshop se conecta por outra tela: cole o endereço da loja e o código que ela gera, e os pedidos e carrinhos abandonados entram sozinhos.",
+                    )}{" "}
+                    <a className="underline" href="/app/integrations/nuvemshop">
+                      {t("Conectar Nuvemshop")}
+                    </a>
+                  </p>
+                </div>
+                <div>
                   <p className="font-medium text-text">{t("Recuperar a venda pelo WhatsApp")}</p>
                   <p>
                     {t(
@@ -287,7 +306,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
             </div>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Shopify, Yampi, WooCommerce, Kiwify, Cakto e Hotmart confirmam cada aviso com uma chave. Com a chave aqui, aviso sem a assinatura certa é recusado. Com ela definida, o botão “Enviar lead de teste” é recusado também, porque ele não assina.",
+                "Shopify, Yampi, WooCommerce, Kiwify, Cakto, Hotmart e Kirvano confirmam cada aviso com uma chave. Com a chave aqui, aviso sem a assinatura certa é recusado. Com ela definida, o botão “Enviar lead de teste” é recusado também, porque ele não assina.",
               )}
             </p>
             <div className="flex items-center gap-2">

@@ -43,7 +43,7 @@ export const RECURSOS_DO_PLANO = {
   api: { nome: "API", desde: "impulso" },
   webhooks: { nome: "Webhooks", desde: "impulso" },
   // Avisos de LOJA e de plataforma de venda (Shopify, Yampi, WooCommerce,
-  // CartPanda, Wix, Kiwify, Hotmart, Cakto) na Captação: em TODOS os planos —
+  // CartPanda, Wix, Nuvemshop, Kiwify, Hotmart, Cakto, Kirvano) na Captação: em TODOS os planos —
   // decisão do dono, 20/11/2026. Receber o aviso não custa nada; o que custa é a
   // IA escrevendo a mensagem, e essa continua no Impulso (follow-up com IA).
   // No Essencial a recuperação sai por follow-up de texto pela etapa

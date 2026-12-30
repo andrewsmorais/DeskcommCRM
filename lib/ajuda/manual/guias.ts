@@ -15,7 +15,9 @@ const PASSOS_POR_LOJA = `   - **Shopify:** Configurações › Notificações �
    - **Wix:** Automações › Criar automação, ação "Enviar solicitação HTTP" (POST) com os campos que a tela de Webhooks lista em "Como conectar no seu caso".
    - **Kiwify:** Apps › Webhooks › Criar webhook. Cole o endereço copiado, copie o Token que ela mostra para o campo “Chave de assinatura da loja” e marque: boleto gerado, Pix gerado, carrinho abandonado, compra recusada e compra aprovada.
    - **Cakto:** em Webhooks, crie um novo com o endereço copiado, copie a chave secreta que ela mostra para o campo “Chave de assinatura da loja” e marque os eventos de Pix e boleto gerados, carrinho abandonado, compra recusada e compra aprovada.
-   - **Hotmart:** Ferramentas › Webhook › Cadastrar webhook, com o endereço copiado. Marque compra aprovada, aguardando pagamento e abandono de carrinho. O Hottok, na aba Autenticação, vai no campo “Chave de assinatura da loja”.`;
+   - **Hotmart:** Ferramentas › Webhook › Cadastrar webhook, com o endereço copiado. Marque compra aprovada, aguardando pagamento e abandono de carrinho. O Hottok, na aba Autenticação, vai no campo “Chave de assinatura da loja”.
+   - **Kirvano:** Integrações › Webhooks › Criar Webhook, com o endereço copiado. No campo Token, escreva uma senha só para isto e coloque a mesma no campo “Chave de assinatura da loja”. Marque Pix gerado, carrinho abandonado, compra aprovada, compra recusada e reembolso.
+   - **Nuvemshop:** não usa este endereço. Abra a tela **Nuvemshop** (pela busca do sistema ou pelo link em "Como conectar no seu caso") e cole o endereço da loja e o código. Para gerar o código, no painel da Nuvemshop: Aplicativos › Aplicativos sob medida › Criar aplicativo sob medida, dê permissão de Pedidos, salve, abra o aplicativo, clique em Revelar e em Copiar token. O plano Começo da Nuvemshop não tem essa opção.`;
 
 export const GUIAS: Guia[] = [
   {

@@ -93,7 +93,7 @@ export function LinksDeProduto({ idioma, produtos }: { idioma: Idioma; produtos:
         </p>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
           {t(
-            "Para o negócio ir para “Pago” sozinho, ligue o aviso de venda da plataforma em Conexões (webhook de entrada). Kiwify, Cakto e Hotmart já funcionam. Kirvano, Stone e Ton ainda não: o link é enviado, mas a confirmação do pagamento é manual por enquanto. Na Stone e na Ton, crie o link no app da sua conta e cole aqui.",
+            "Para o negócio ir para “Pago” sozinho, ligue o aviso de venda da plataforma em Conexões (webhook de entrada). Kiwify, Cakto, Hotmart e Kirvano já funcionam. Stone e Ton ainda não: o link é enviado, mas a confirmação do pagamento é manual por enquanto. Na Stone e na Ton, crie o link no app da sua conta e cole aqui.",
           )}
         </p>
       </div>

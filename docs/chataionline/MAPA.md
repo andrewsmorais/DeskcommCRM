@@ -1047,3 +1047,13 @@ Escopo: cada item dos cards contra a trava do CRM, e o caminho pagamento → lib
 - **Depende de configuração em produção** (lido no banco em 25/12): `MODULO_PROPOSTAS` e `MODULO_FLUXOS_DE_ATENDIMENTO` sem
   linha em `platform_config` = desligados, e o card do Impulso promete propostas e processos. `platform_google_oauth` vazia: a
   agenda do Google só funciona se as chaves estiverem no `.env` da VPS (não conferido).
+
+## Kirvano e Nuvemshop pelo código (30/12/2026, Opus 5.6)
+
+- **Kirvano:** `lib/webhooks/plataformas-de-venda.ts` (`EVENTOS_DA_KIRVANO`), prova pelo cabeçalho `Security-Token`
+  (fora do arquivo de avisos). `CONFIRMA_SOZINHO.kirvano = true`.
+- **Nuvemshop:** `conectarNuvemshopPorCodigo` (endereço da loja + código do "aplicativo sob medida"); o número da loja sai
+  da vitrine (`lib/nuvemshop/id-da-loja.ts`). Pedidos lidos a cada 5 min (`cron/nuvemshop-pedidos`,
+  `lib/nuvemshop/pedidos-por-leitura.ts`), porque esse aplicativo não dá segredo para conferir aviso. Carrinhos seguem no
+  cron que já existia. O caminho pelo aplicativo de parceiro continua, só quando há credenciais no `.env`.
+- **Não medido:** loja de verdade nas duas. Os formatos vieram da documentação pública. A página mantém a Nuvemshop "Em breve".

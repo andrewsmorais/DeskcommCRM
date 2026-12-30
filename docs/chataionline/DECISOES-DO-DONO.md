@@ -106,3 +106,11 @@ Onde mexer: `docs/chataionline/RAIZ-DO-DESIGN.md`.
 - Teste grátis de 7 dias **só no cartão**. No Pix paga na hora (com devolução em até 7 dias).
 - Aviso de vencimento **só para quem paga por Pix**: 7 dias antes, 5 dias antes e no dia, enquanto não paga. Cartão não recebe.
 - O e-mail do plano diz a forma de pagamento. O e-mail do cadastro traz o link para voltar ao sistema.
+
+## Lojas, Escala e cobrança pelo agente (30/12/2026)
+
+- **Kirvano**: avisos de venda lidos (Pix gerado, carrinho, compra aprovada e recusada, reembolso), em todos os planos.
+- **Nuvemshop**: conecta pelo endereço da loja e pelo código que o lojista gera no painel dele. A página de
+  vendas só tira o "Em breve" depois do teste com uma loja de verdade.
+- **Escala fica como está**: só quantidades maiores, sem recurso exclusivo anunciado.
+- **"Cobrança pelo agente"** aparece no card do Essencial (já valia em todos os planos).

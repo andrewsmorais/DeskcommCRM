@@ -85,6 +85,9 @@ CRONS="
 # Carrinho abandonado da Nuvemshop: a loja não avisa, o CRM lê pela API. O
 # carrinho precisa estar parado há 30 min, então 15 min de cadência basta.
 */15 * * * *|120|api/v1/cron/nuvemshop-checkouts
+# Pedidos das lojas Nuvemshop ligadas pelo código (sem aviso automático da loja).
+# Começa no minuto 2 para não cair junto com a leitura dos carrinhos.
+2-59/5 * * * *|120|api/v1/cron/nuvemshop-pedidos
 # Cobrança pelo agente (0589): confere no banco do cliente o que o aviso não
 # resolveu e, passada a espera, entrega a conversa ao agente de recuperação.
 */15 * * * *|90|api/v1/cron/conferir-pagamentos

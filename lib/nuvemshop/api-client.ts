@@ -64,7 +64,10 @@ export class NuvemshopApiClient {
 
   private headers(extra?: HeadersInit): HeadersInit {
     return {
+      // A documentação atual pede `Authorization`; a antiga pedia `Authentication`.
+      // As duas vão juntas, com o mesmo código.
       Authentication: `bearer ${this.accessToken}`,
+      Authorization: `Bearer ${this.accessToken}`,
       "User-Agent": APP_USER_AGENT,
       "Content-Type": "application/json",
       Accept: "application/json",
@@ -115,6 +118,17 @@ export class NuvemshopApiClient {
 
   get<T>(path: string): Promise<T> {
     return this.request<T>("GET", path);
+  }
+
+  /** Lista: a Nuvemshop responde 404 quando a busca não acha nada, e isso é lista vazia. */
+  async list<T>(path: string): Promise<T[]> {
+    try {
+      const r = await this.get<T[]>(path);
+      return Array.isArray(r) ? r : [];
+    } catch (err) {
+      if (err instanceof NuvemshopApiError && err.status === 404) return [];
+      throw err;
+    }
   }
 
   post<T>(path: string, body: unknown): Promise<T> {
