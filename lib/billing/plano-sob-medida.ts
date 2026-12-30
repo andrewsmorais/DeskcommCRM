@@ -260,6 +260,10 @@ export async function ativarPlanoSobMedida(pedido: {
     contracted_currency: "BRL",
     contracted_at: agora,
     price_source: "manual",
+    // A forma vem do 1º pagamento (aviso do Asaas). A de um plano anterior não
+    // sobrevive: com "PIX" sobrando, quem ficou sem cobrança recebia aviso de
+    // vencimento, e o fim do período daqui não é o dia da fatura.
+    billing_type: null,
     limites_personalizados: body.limites,
     recursos_desligados: desligados,
     ...(body.extras ? { extras: [...new Set(body.extras)] } : {}),

@@ -56,6 +56,8 @@ async function handle(req: NextRequest): Promise<Response> {
     .eq("billing_type", "PIX")
     .eq("status", "active")
     .is("canceled_at", null)
+    // Plano combinado sem Asaas não tem Pix a pagar.
+    .not("asaas_subscription_id", "is", null)
     .gte("current_period_end", new Date(agora - DIA_MS).toISOString())
     .lte("current_period_end", new Date(agora + 8 * DIA_MS).toISOString())
     .order("current_period_end", { ascending: true })

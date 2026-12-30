@@ -12,7 +12,9 @@
  * um endereço interno é recusado sem conexão nenhuma.
  */
 import http from "node:http";
+import { randomBytes } from "node:crypto";
 import type { AddressInfo } from "node:net";
+import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -106,5 +108,33 @@ describe("fetch com IP fixado", () => {
       ip = String(address);
     });
     expect(ip).toBe("203.0.113.5");
+  });
+});
+
+describe("corpo compactado que para no meio", () => {
+  it("o prazo encerra a leitura; antes ela esperava para sempre", async () => {
+    const lento = http.createServer((_req, res) => {
+      res.writeHead(200, { "content-encoding": "gzip" });
+      res.write(gzipSync(randomBytes(4096)).subarray(0, 512));
+    });
+    await new Promise<void>((r) => lento.listen(0, "127.0.0.1", r));
+    const buscar = criarFetchComIpFixo(
+      async () => [{ address: "127.0.0.1", family: 4 }],
+      () => false,
+    );
+    try {
+      const res = await buscar(`http://loja.exemplo:${(lento.address() as AddressInfo).port}/`, {
+        signal: AbortSignal.timeout(300),
+      });
+      await expect(
+        Promise.race([
+          res.text(),
+          new Promise((_r, recusar) => setTimeout(() => recusar(new Error("preso")), 3000)),
+        ]),
+      ).rejects.not.toThrow("preso");
+    } finally {
+      lento.closeAllConnections();
+      lento.close();
+    }
   });
 });

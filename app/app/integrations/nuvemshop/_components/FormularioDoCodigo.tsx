@@ -19,6 +19,7 @@ const ERROS: Record<ErroAoConectar, string> = {
   forbidden: "Apenas admins podem conectar integrações.",
   mfa_required: "Confirme o código do seu aplicativo de duas etapas e tente de novo.",
   dados_invalidos: "Confira o endereço da loja e o código.",
+  muitas_tentativas: "Muitas tentativas. Aguarde alguns minutos.",
   loja_nao_encontrada:
     "Não achei uma loja Nuvemshop nesse endereço. Confira se a loja está no ar e sem senha de acesso.",
   codigo_recusado: "A Nuvemshop não aceitou esse código para esta loja. Gere um código novo e tente de novo.",

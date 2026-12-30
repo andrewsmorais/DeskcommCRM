@@ -41,6 +41,9 @@ export interface NuvemshopStore {
   main_language?: string;
 }
 
+/** Sem prazo, uma loja que não responde segurava a rodada de todas as outras. */
+const PRAZO_MS = 20_000;
+
 interface ApiClientOptions {
   storeId: string;
   accessToken: string;
@@ -77,18 +80,20 @@ export class NuvemshopApiClient {
 
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
     let res: Response;
+    let text: string;
     try {
       res = await fetch(this.url(path), {
         method,
         headers: this.headers(),
         body: body !== undefined ? JSON.stringify(body) : undefined,
         cache: "no-store",
+        signal: AbortSignal.timeout(PRAZO_MS),
       });
+      text = await res.text();
     } catch (err) {
       throw new NuvemshopApiError(0, "network_error", String((err as Error).message));
     }
 
-    const text = await res.text();
     if (res.status === 204 || text.length === 0) {
       return undefined as T;
     }

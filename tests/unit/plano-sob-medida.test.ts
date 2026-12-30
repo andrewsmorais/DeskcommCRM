@@ -231,6 +231,13 @@ describe("POST /api/v1/admin/tenants/[id]/plano — plano sob medida", () => {
     });
   });
 
+  it("a forma de pagamento do plano anterior não sobra (senão quem não paga recebe aviso de Pix)", async () => {
+    estado.assinatura = { plan_type: "impulso", status: "canceled", billing_type: "PIX" };
+    const res = await pedir({ valor_mensal_cents: 0, limites: ABAIXO, ate: daqui(300) });
+    expect(res.status).toBe(200);
+    expect(estado.upserts[0]).toMatchObject({ billing_type: null, asaas_subscription_id: null });
+  });
+
   it("se cancelar a recorrência antiga falha, desfaz a nova e não grava", async () => {
     estado.clienteSalvo = "cus_existente";
     estado.assinatura = { plan_type: "impulso", status: "active", asaas_subscription_id: "sub_antiga" };

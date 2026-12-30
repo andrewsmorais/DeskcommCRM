@@ -1067,3 +1067,22 @@ Escopo: cada item dos cards contra a trava do CRM, e o caminho pagamento → lib
   Quem decide é `organizacaoTem` em `lib/billing/catalogo.ts`; nunca `planoInclui` sozinho para uma organização.
 - Limite conhecido: as funções do banco de distribuição por número e de permissões avançadas conferem o plano, não a lista;
   a escolha é cobrada nas rotas do CRM.
+
+## Auditoria das novidades da 2.9.0 (30/12/2026, Opus 5.6)
+
+Alcance: plano sob medida, Kirvano, Nuvemshop pelo código e avisos de Pix. Leitura do código e testes
+locais; nada contra o ambiente publicado. Nenhum caminho achado para uma empresa ler ou mexer nos dados
+de outra, para criar conta sem ser o dono, nem para passar por cima da assinatura da Kirvano quando a fonte
+tem chave. Corrigido, cada um com teste:
+
+1. Página que manda meio gzip prendia a leitura para sempre (`lib/net/fetch-com-ip-fixo.ts`, reproduzido).
+2. Ligar a Nuvemshop não tinha teto de tentativas: 10 a cada 10 minutos por empresa.
+3. Desconectar a Nuvemshop guardava o código da loja: agora ele é apagado.
+4. Mais de 2.000 pedidos alterados na mesma janela paravam a leitura da loja sem aviso (`pedidos_janela_ms`).
+5. Chamada à Nuvemshop sem prazo: 20 segundos.
+6. Plano sob medida mantinha "Pix" do plano anterior: cliente sem cobrança receberia aviso de vencimento.
+7. Repetir a criação do cliente com a leitura falhando apagaria as configurações da empresa.
+
+Aceito como está: fonte sem chave aceita aviso de quem tiver o endereço secreto (vale para todas as lojas; a tela
+orienta a pôr a chave). A 1ª fatura do plano sob medida é avisada pelo e-mail de acesso e pelo Asaas; os nossos avisos
+de Pix começam na 2ª.

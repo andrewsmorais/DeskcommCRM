@@ -11,6 +11,10 @@
  * nessa sobra. Assim pedido alterado no segundo da leitura não se perde, e o
  * mesmo estado não é entregue duas vezes.
  *
+ * Janela com pedidos demais (a loja alterou milhares de uma vez) encolhe pela
+ * metade a cada rodada até caber (`pedidos_janela_ms`), e volta ao normal depois.
+ * Sem isso o ponto de leitura parava ali para sempre, sem erro nenhum.
+ *
  * Só entra pedido CRIADO depois da conexão (`conectada_em`): mexer num pedido
  * antigo não pode mandar "pagamento confirmado" a quem comprou meses atrás.
  */
@@ -35,6 +39,8 @@ export const MODO_CODIGO = "codigo";
 const SOBRA_MS = 2 * 60_000;
 /** Depois de uma parada longa, a leitura recupera em pedaços deste tamanho. */
 const JANELA_MS = 6 * 3_600_000;
+/** Menor pedaço. Mais de 2.000 alterações nele: o ponto anda assim mesmo. */
+const JANELA_MINIMA_MS = 60_000;
 const POR_PAGINA = 100;
 const PAGINAS = 20;
 /** A Captação aceita 60 por minuto por fonte. */
@@ -76,7 +82,9 @@ export async function lerPedidosDaLoja(
   const conta: ContaDaLoja = { entregues: 0, ignorados: 0, falhas: 0 };
   const conectadaEm = instante(loja.storeMetadata.conectada_em) ?? agora;
   const desde = instante(loja.storeMetadata.pedidos_desde) ?? conectadaEm;
-  const ate = Math.min(agora, desde + JANELA_MS);
+  const guardada = Number(loja.storeMetadata.pedidos_janela_ms);
+  const janela = guardada >= JANELA_MINIMA_MS && guardada < JANELA_MS ? guardada : JANELA_MS;
+  const ate = Math.min(agora, desde + janela);
   const guardados = Array.isArray(loja.storeMetadata.pedidos_vistos)
     ? loja.storeMetadata.pedidos_vistos.map(String)
     : [];
@@ -114,8 +122,21 @@ export async function lerPedidosDaLoja(
     return { ...conta, falhas: 1 };
   }
 
-  // Onde o cursor para. Leitura incompleta não pode andar além do que leu.
-  let cursor = leuTudo ? Math.min(ate, agora - SOBRA_MS) : desde;
+  if (!leuTudo && ate - desde > JANELA_MINIMA_MS) {
+    await gravarNaLoja(admin, loja, {
+      pedidos_janela_ms: Math.max(JANELA_MINIMA_MS, Math.floor((ate - desde) / 2)),
+    });
+    return conta;
+  }
+  if (!leuTudo) {
+    logger.error("[nuvemshop-pedidos] pedidos demais no mesmo minuto; parte ficou sem leitura", {
+      organization_id: loja.organizationId,
+    });
+    conta.falhas++;
+  }
+
+  // Onde o cursor para.
+  let cursor = Math.min(ate, agora - SOBRA_MS);
   const vistos = new Set(guardados);
   for (const pedido of pedidosNovos(lote, conectadaEm, vistos)) {
     const quando = instante(pedido.updated_at)!;
@@ -147,6 +168,8 @@ export async function lerPedidosDaLoja(
     await gravarNaLoja(admin, loja, {
       pedidos_desde: new Date(cursor).toISOString(),
       pedidos_vistos: manter,
+      // Coube: a próxima tenta o dobro, até voltar ao tamanho normal.
+      ...(janela < JANELA_MS ? { pedidos_janela_ms: Math.min(JANELA_MS, janela * 2) } : {}),
     });
   }
   return conta;

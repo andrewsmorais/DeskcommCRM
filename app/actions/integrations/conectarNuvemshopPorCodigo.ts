@@ -14,6 +14,7 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { audit } from "@/lib/audit";
 import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
 import { supportWriteError } from "@/lib/impersonate/support";
@@ -40,6 +41,7 @@ export type ErroAoConectar =
   | "forbidden"
   | "mfa_required"
   | "dados_invalidos"
+  | "muitas_tentativas"
   | "loja_nao_encontrada"
   | "codigo_recusado"
   | "sem_permissao_de_pedidos"
@@ -63,6 +65,10 @@ export async function conectarNuvemshopPorCodigo(
   const lido = entradaSchema.safeParse(entrada);
   if (!lido.success) return { ok: false, error: "dados_invalidos" };
   const { loja, codigo } = lido.data;
+  // Cada tentativa faz o servidor abrir um endereço digitado por quem chama.
+  if (!(await checkRateLimit(`nuvemshop_codigo:${activeOrg.orgId}`, 10, 600)).allowed) {
+    return { ok: false, error: "muitas_tentativas" };
+  }
 
   const storeId = await acharIdDaLoja(loja);
   if (!storeId) return { ok: false, error: "loja_nao_encontrada" };

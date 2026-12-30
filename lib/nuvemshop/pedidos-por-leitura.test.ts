@@ -98,4 +98,28 @@ describe("pedidos da Nuvemshop lidos pelo código", () => {
     expect(fake.recusado).toHaveBeenCalledTimes(1);
     expect(fake.gravar).not.toHaveBeenCalled();
   });
+
+  it("pedidos demais: encolhe o pedaço até caber, em vez de parar ali para sempre", async () => {
+    // 3.000 alterações espalhadas por 10 minutos, de pedidos de antes da conexão.
+    const inicio = Date.parse("2027-01-10T11:50:00.000Z");
+    const todos = Array.from({ length: 3000 }, (_, i) =>
+      pedido(i, new Date(inicio + i * 200).toISOString(), { created_at: "2026-01-01T00:00:00Z" }),
+    );
+    fake.list.mockImplementation(async (caminho: string) => {
+      const q = new URLSearchParams(caminho.split("?")[1]);
+      const de = Date.parse(q.get("updated_at_min")!);
+      const ate = Date.parse(q.get("updated_at_max")!);
+      const pagina = Number(q.get("page"));
+      return todos
+        .filter((p) => Date.parse(p.updated_at) >= de && Date.parse(p.updated_at) <= ate)
+        .slice((pagina - 1) * 100, pagina * 100);
+    });
+    const l = loja();
+    fake.gravar.mockImplementation(async (_a, alvo: LojaConectada, v: object) => {
+      alvo.storeMetadata = { ...alvo.storeMetadata, ...v };
+    });
+    for (let i = 0; i < 6; i++) await lerPedidosDaLoja({} as never, l, AGORA);
+    expect(l.storeMetadata.pedidos_desde).toBe("2027-01-10T11:58:00.000Z");
+    expect(l.storeMetadata.pedidos_janela_ms).toBeGreaterThan(5 * 60_000);
+  });
 });

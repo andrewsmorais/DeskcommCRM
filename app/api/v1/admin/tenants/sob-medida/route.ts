@@ -102,25 +102,6 @@ export async function POST(req: NextRequest) {
       : fail("internal_error", "Não foi possível criar a conta do cliente.", 500, { requestId });
   }
 
-  const { data: linha } = await admin
-    .from("organizations")
-    .select("settings")
-    .eq("id", org.id)
-    .maybeSingle();
-  await admin
-    .from("organizations")
-    .update({
-      settings: {
-        ...((linha?.settings as Record<string, unknown> | null) ?? {}),
-        cliente_sob_medida: {
-          nome: c.nome_completo,
-          email: c.email,
-          telefone: c.telefone,
-          whatsapp_do_agente: c.whatsapp_do_agente ?? null,
-        },
-      },
-    })
-    .eq("id", org.id);
   if (org.created) {
     await audit({
       action: "tenant.created_by_platform_admin",
@@ -134,6 +115,36 @@ export async function POST(req: NextRequest) {
       metadata: { slug: org.slug, display_name: org.display_name, sob_medida: true },
     });
   }
+
+  // Leitura que falha não vira configuração vazia: numa repetição, isso apagaria o
+  // que o cliente já configurou.
+  const { data: linha, error: erroDasConfiguracoes } = await admin
+    .from("organizations")
+    .select("settings")
+    .eq("id", org.id)
+    .maybeSingle();
+  if (erroDasConfiguracoes || !linha)
+    return fail("internal_error", "Não foi possível ler a conta do cliente. Tente de novo.", 500, {
+      requestId,
+    });
+  const { error: erroAoGuardar } = await admin
+    .from("organizations")
+    .update({
+      settings: {
+        ...((linha.settings as Record<string, unknown> | null) ?? {}),
+        cliente_sob_medida: {
+          nome: c.nome_completo,
+          email: c.email,
+          telefone: c.telefone,
+          whatsapp_do_agente: c.whatsapp_do_agente ?? null,
+        },
+      },
+    })
+    .eq("id", org.id);
+  if (erroAoGuardar)
+    return fail("internal_error", "Não foi possível guardar os dados do cliente. Tente de novo.", 500, {
+      requestId,
+    });
 
   // Repetição depois de o plano já ter entrado: não cobra duas vezes.
   const { data: jaAtivo, error: erroDaLeitura } = await admin

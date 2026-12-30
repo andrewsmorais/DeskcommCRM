@@ -8,9 +8,13 @@ const f = vi.hoisted(() => ({
   list: vi.fn(),
   upsert: vi.fn(),
   audit: vi.fn(),
+  livre: true,
   guardado: null as Record<string, unknown> | null,
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
+  checkRateLimit: async () => ({ allowed: f.livre }),
+}));
 vi.mock("@/lib/audit", () => ({ audit: f.audit }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
 vi.mock("@/lib/auth/server", () => ({
@@ -55,7 +59,7 @@ const conectar = () => conectarNuvemshopPorCodigo({ loja: "123", codigo: CODIGO 
 
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.assign(f, { role: "admin", mfa: false, dona: { tipo: "nenhuma" }, guardado: null });
+  Object.assign(f, { role: "admin", mfa: false, livre: true, dona: { tipo: "nenhuma" }, guardado: null });
   f.getStore.mockResolvedValue({ id: 123, name: "Loja" });
   f.list.mockResolvedValue([]);
 });
@@ -73,6 +77,12 @@ describe("ligar a Nuvemshop pelo código", () => {
       ultimo_carrinho_id: 9,
     });
     expect(JSON.stringify([f.upsert.mock.calls, f.audit.mock.calls])).not.toContain(CODIGO);
+  });
+
+  it("tentativas demais param antes de abrir qualquer endereço", async () => {
+    f.livre = false;
+    expect(await conectar()).toEqual({ ok: false, error: "muitas_tentativas" });
+    expect(f.getStore).not.toHaveBeenCalled();
   });
 
   it("loja trocada começa do zero, sem a fonte da outra", async () => {

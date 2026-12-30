@@ -15,6 +15,7 @@ const estado = {
   assinatura: null as Record<string, unknown> | null,
   conviteEnviado: false,
   planoFalha: false,
+  leituraFalha: false,
   settings: { plan: "standard" } as Record<string, unknown>,
   convite: null as Record<string, unknown> | null,
 };
@@ -27,7 +28,9 @@ function tabela(nome: string) {
     eq: () => b,
     maybeSingle: async () => ({
       data:
-        nome === "subscriptions"
+        nome === "organizations" && estado.leituraFalha
+          ? null
+          : nome === "subscriptions"
           ? estado.assinatura
           : nome === "team_invites"
             ? { email_dispatched: estado.conviteEnviado }
@@ -142,6 +145,7 @@ beforeEach(() => {
     assinatura: null,
     conviteEnviado: false,
     planoFalha: false,
+    leituraFalha: false,
     settings: { plan: "standard" },
     convite: null,
   });
@@ -176,6 +180,14 @@ describe("cliente com plano sob medida", () => {
     estado.planoFalha = true;
     expect((await pedir()).status).toBe(503);
     expect(passos).toEqual(["empresa", "plano"]);
+  });
+
+  it("leitura da conta que falha não apaga o que o cliente já configurou", async () => {
+    estado.settings = { plan: "standard", marca: "do cliente" };
+    estado.leituraFalha = true;
+    expect((await pedir()).status).toBe(500);
+    expect(estado.settings).toEqual({ plan: "standard", marca: "do cliente" });
+    expect(passos).toEqual(["empresa"]);
   });
 
   it("repetir não cobra de novo nem manda o e-mail outra vez", async () => {
