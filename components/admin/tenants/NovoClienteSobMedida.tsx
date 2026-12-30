@@ -77,6 +77,7 @@ export function NovoClienteSobMedida() {
     }
     const dados = JSON.stringify([pessoa.nome, pessoa.empresa, pessoa.email, pessoa.documento]);
     if (intencao.current?.dados !== dados) intencao.current = { dados, chave: randomId() };
+    const chave = intencao.current.chave;
     setEnviando(true);
     setErro(null);
     try {
@@ -84,7 +85,7 @@ export function NovoClienteSobMedida() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Idempotency-Key": intencao.current!.chave,
+          "Idempotency-Key": chave,
         },
         body: JSON.stringify({
           nome_completo: pessoa.nome,
