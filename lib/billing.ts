@@ -2,9 +2,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 import {
   escalaComProposta,
+  recursosDesligadosLidos,
   extrasLidos,
   limitesEfetivos,
   planoComercial,
+  type RecursoDoPlano,
   type ExtraCobradoAParte,
   type LimiteDoPlano,
 } from "@/lib/billing/catalogo";
@@ -44,6 +46,8 @@ export interface OrganizationBilling {
   escala_com_proposta?: boolean;
   /** Extras cobrados à parte que o dono da plataforma ligou (migration 0562). */
   extras?: ExtraCobradoAParte[];
+  /** Recursos que o dono tirou do plano sob medida (0607). Vazio fora do Escala. */
+  recursos_desligados?: RecursoDoPlano[];
 }
 
 /**
@@ -87,7 +91,7 @@ export async function getOrganizationBilling(orgId: string): Promise<BillingRead
     const { data: assinatura, error } = await supabase
       .from("subscriptions")
       .select(
-        "id, updated_at, organization_id, plan_id, plan_type, status, current_period_start, current_period_end, canceled_at, asaas_subscription_id, seats, billing_cycle, limites_personalizados, troca_plano, troca_tipo, troca_efetiva_em, troca_valor_cents, troca_link, troca_pedida_em, troca_pagamento_id, extras",
+        "id, updated_at, organization_id, plan_id, plan_type, status, current_period_start, current_period_end, canceled_at, asaas_subscription_id, seats, billing_cycle, limites_personalizados, troca_plano, troca_tipo, troca_efetiva_em, troca_valor_cents, troca_link, troca_pedida_em, troca_pagamento_id, extras, recursos_desligados",
       )
       .eq("organization_id", orgId)
       .order("created_at", { ascending: false, nullsFirst: false })
@@ -137,6 +141,7 @@ export async function getOrganizationBilling(orgId: string): Promise<BillingRead
     }
 
     // Datas limitam o acesso mesmo se um webhook de atraso não chegar.
+    const desligados = slug === "escala" ? recursosDesligadosLidos(assinatura.recursos_desligados) : [];
     const isActive = dentroDoPeriodo(assinatura.status, assinatura.current_period_end);
     return {
       ok: true,
@@ -179,7 +184,10 @@ export async function getOrganizationBilling(orgId: string): Promise<BillingRead
                 pagamento_id: assinatura.troca_pagamento_id ?? null,
               }
             : null,
-        escala_com_proposta: slug === "escala" && escalaComProposta(assinatura.limites_personalizados),
+        escala_com_proposta:
+          slug === "escala" &&
+          (escalaComProposta(assinatura.limites_personalizados) || desligados.length > 0),
+        recursos_desligados: desligados,
         extras: extrasLidos(assinatura.extras),
       },
     };

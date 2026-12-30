@@ -30,7 +30,7 @@ export async function consultarCotaDaEquipe(db: SupabaseClient, orgId: string) {
   const [membros, convites, leitura] = await Promise.all([
     db
       .from("user_organizations")
-      .select("user_id, role")
+      .select("user_id, role, provisional_until_handover")
       .eq("organization_id", orgId)
       .is("revoked_at", null),
     db
@@ -48,7 +48,11 @@ export async function consultarCotaDaEquipe(db: SupabaseClient, orgId: string) {
       503,
       "Não foi possível conferir as vagas da equipe. Tente novamente.",
     );
-  const humanos = (membros.data ?? []).filter((m) => m.role !== "ai_operator");
+  const humanos = (membros.data ?? []).filter(
+    // Quem criou a conta pelo painel só segura o lugar até o cliente aceitar: não
+    // pode ocupar a vaga dele (plano sob medida de 1 usuário travava no convite).
+    (m) => m.role !== "ai_operator" && !m.provisional_until_handover,
+  );
   const emailsAtivos = new Set<string>();
   for (const m of humanos) {
     const { data, error } = await db.auth.admin.getUserById(m.user_id);

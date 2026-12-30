@@ -3,8 +3,9 @@
 /**
  * Plano da organização no painel do dono da plataforma, os EXTRAS cobrados à
  * parte (prospecção, ligações, nota de voz) e o Escala por PROPOSTA — para o
- * cliente que precisa de mais do que o pacote do Escala do checkout. Os
- * números nascem no pacote base do Escala e só podem subir (a rota recusa abaixo).
+ * cliente que precisa de outros números além dos pacotes do checkout (de 1 a
+ * 1000 em cada um). "Preencher tudo no máximo, sem cobrança" é para a empresa do
+ * próprio dono: só preenche o formulário, quem grava é o botão de ativar.
  */
 import * as React from "react";
 import { toast } from "sonner";
@@ -14,16 +15,18 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  daquiDias,
+  daquiUmMes,
+  emCentavos,
+  ExtrasDoPlano,
+  QuantidadesDoPlano,
+  RecursosDoPlano,
+  TUDO_NO_MAXIMO,
+  type Limites,
+} from "@/components/admin/tenants/EscolhasDoPlano";
 import { useT } from "@/hooks/i18n/useT";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
-
-type Limites = {
-  whatsapp: number;
-  agentes_ia: number;
-  chatbots: number;
-  pipelines: number;
-  usuarios: number;
-};
 
 type Leitura = {
   assinatura: {
@@ -33,38 +36,22 @@ type Leitura = {
     no_asaas: boolean;
     valor_mensal_cents: number | null;
     extras?: string[];
+    recursos_desligados?: string[];
+  } | null;
+  cliente?: {
+    nome: string | null;
+    email: string | null;
+    telefone: string | null;
+    whatsapp_do_agente: string | null;
   } | null;
   ativo: boolean;
   limites: Partial<Limites> | null;
   pacote_base_escala: Limites;
 };
 
-const CHAVES: (keyof Limites)[] = ["whatsapp", "agentes_ia", "chatbots", "pipelines", "usuarios"];
-const EXTRAS = ["prospeccao", "ligacoes", "nota_de_voz", "api_oficial"] as const;
-
-function daquiDias(dias: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + dias);
-  return d.toISOString().slice(0, 10);
-}
-
-function daquiUmMes(): string {
-  const d = new Date();
-  d.setMonth(d.getMonth() + 1);
-  return d.toISOString().slice(0, 10);
-}
-
 export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
   const t = useT();
   const tagDeIdioma = useTagDeIdioma();
-  // Rótulos literais em t(): a cerca de i18n recusa t() sobre variável.
-  const rotulos: Record<keyof Limites, string> = {
-    whatsapp: t("Números de WhatsApp"),
-    agentes_ia: t("Agentes de IA"),
-    chatbots: t("Chatbots ligados"),
-    pipelines: t("Funis"),
-    usuarios: t("Usuários"),
-  };
   const [leitura, setLeitura] = React.useState<Leitura | null>(null);
   const [erro, setErro] = React.useState(false);
   const [limites, setLimites] = React.useState<Limites | null>(null);
@@ -77,12 +64,7 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
   const [cpfCnpj, setCpfCnpj] = React.useState("");
   const [linkDaFatura, setLinkDaFatura] = React.useState<string | null>(null);
   const [extras, setExtras] = React.useState<string[]>([]);
-  const rotulosDosExtras: Record<(typeof EXTRAS)[number], string> = {
-    prospeccao: t("Prospecção e campanhas (disparo em massa)"),
-    ligacoes: t("Ligações por IA e Cold Call"),
-    nota_de_voz: t("Respostas da IA em nota de voz"),
-    api_oficial: t("API oficial do WhatsApp"),
-  };
+  const [desligados, setDesligados] = React.useState<string[]>([]);
 
   const carregar = React.useCallback(async () => {
     const res = await fetch(`/api/v1/admin/tenants/${organizationId}/plano`);
@@ -94,6 +76,7 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
     const dados = corpo.data as Leitura;
     setLeitura(dados);
     setExtras(dados.assinatura?.extras ?? []);
+    setDesligados(dados.assinatura?.recursos_desligados ?? []);
     const base = dados.pacote_base_escala;
     const atuais = dados.assinatura?.plano === "escala" ? dados.limites : null;
     setLimites({
@@ -112,10 +95,18 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
     void carregar();
   }, [carregar]);
 
+  function preencherNoMaximo() {
+    setLimites(TUDO_NO_MAXIMO);
+    setDesligados([]);
+    setValor("0,00");
+    setCobrarNoAsaas(false);
+    setAte(daquiDias(3650));
+  }
+
   async function ativar(substituir: boolean) {
     if (!limites) return;
-    const cents = Math.round(Number(valor.replace(/\./g, "").replace(",", ".")) * 100);
-    if (!Number.isFinite(cents) || cents < 0) {
+    const cents = emCentavos(valor);
+    if (cents === null) {
       toast.error(t("Valor mensal inválido."));
       return;
     }
@@ -127,6 +118,7 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
         body: JSON.stringify({
           valor_mensal_cents: cents,
           limites,
+          recursos_desligados: desligados,
           ...(cobrarNoAsaas
             ? {
                 cobrar_no_asaas: true,
@@ -147,7 +139,9 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
         return;
       }
       setConflitoAsaas(null);
-      setLinkDaFatura(typeof corpo?.data?.link_da_fatura === "string" ? corpo.data.link_da_fatura : null);
+      setLinkDaFatura(
+        typeof corpo?.data?.link_da_fatura === "string" ? corpo.data.link_da_fatura : null,
+      );
       toast.success(
         cobrarNoAsaas
           ? t("Plano sob medida ativado e cobrança mensal criada no Asaas.")
@@ -188,7 +182,6 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
   }
   if (!leitura || !limites) return null;
 
-  const base = leitura.pacote_base_escala;
   const a = leitura.assinatura;
 
   return (
@@ -201,6 +194,20 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
             : t("Sem assinatura.")}
           {!leitura.ativo && a?.plano ? ` · ${t("inativo")}` : ""}
         </p>
+        {leitura.cliente ? (
+          <p className="mt-1 text-sm text-muted-foreground" data-testid="cliente-do-plano">
+            {[
+              leitura.cliente.nome,
+              leitura.cliente.email,
+              leitura.cliente.telefone,
+              leitura.cliente.whatsapp_do_agente
+                ? `${t("WhatsApp do agente")}: ${leitura.cliente.whatsapp_do_agente}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        ) : null}
       </div>
 
       <div className="space-y-3 border-t pt-4">
@@ -209,24 +216,11 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
           {t("Nenhum plano inclui estes recursos. Ligue só para quem contratou o extra com você.")}
         </p>
         {a ? (
-          <div className="space-y-2">
-            {EXTRAS.map((extra) => (
-              <label key={extra} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  disabled={enviando}
-                  checked={extras.includes(extra)}
-                  data-testid={`extra-${extra}`}
-                  onChange={(e) =>
-                    void gravarExtras(
-                      e.target.checked ? [...extras, extra] : extras.filter((x) => x !== extra),
-                    )
-                  }
-                />
-                {rotulosDosExtras[extra]}
-              </label>
-            ))}
-          </div>
+          <ExtrasDoPlano
+            ligados={extras}
+            disabled={enviando}
+            onChange={(v) => void gravarExtras(v)}
+          />
         ) : (
           <p className="text-sm text-muted-foreground">
             {t("Esta organização ainda não tem plano. Os extras entram junto de um plano.")}
@@ -237,30 +231,31 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
       <div className="space-y-3 border-t pt-4">
         <h3 className="text-sm font-semibold">{t("Plano sob medida")}</h3>
         <p className="text-xs text-muted-foreground">
-          {t("Monte os números e o valor que você combinou com esta empresa — acima ou abaixo dos pacotes da página. Os recursos são os do Escala.")}
+          {t(
+            "Monte os números e o valor que você combinou com esta empresa — acima ou abaixo dos pacotes da página.",
+          )}
         </p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {CHAVES.map((chave) => (
-            <div key={chave} className="space-y-1">
-              <Label htmlFor={`escala-${chave}`} className="text-xs">
-                {rotulos[chave]}
-              </Label>
-              <Input
-                id={`escala-${chave}`}
-                type="number"
-                min={1}
-                max={1000}
-                value={limites[chave]}
-                onChange={(e) =>
-                  setLimites((l) => (l ? { ...l, [chave]: Number(e.target.value) } : l))
-                }
-              />
-              <p className="text-[11px] text-muted-foreground">
-                {t("no Escala")}: {base[chave]}
-              </p>
-            </div>
-          ))}
+        <div className="space-y-1">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={enviando}
+            data-testid="preencher-no-maximo"
+            onClick={preencherNoMaximo}
+          >
+            {t("Preencher tudo no máximo, sem cobrança")}
+          </Button>
+          <p className="text-[11px] text-muted-foreground">
+            {t("Use na sua própria empresa. Depois confira e clique em ativar.")}
+          </p>
         </div>
+        <QuantidadesDoPlano
+          valor={limites}
+          base={leitura.pacote_base_escala}
+          onChange={setLimites}
+        />
+        <RecursosDoPlano desligados={desligados} disabled={enviando} onChange={setDesligados} />
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="escala-valor" className="text-xs">
@@ -317,7 +312,9 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
               onChange={(e) => setCpfCnpj(e.target.value)}
             />
             <p className="text-[11px] text-muted-foreground">
-              {t("O acesso vale até 5 dias depois de cada vencimento; cada pagamento estende mais um mês.")}
+              {t(
+                "O acesso vale até 5 dias depois de cada vencimento; cada pagamento estende mais um mês.",
+              )}
             </p>
           </div>
         ) : (
@@ -330,7 +327,12 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
           <div className="space-y-2 rounded-md border border-success/40 bg-success-bg p-3 text-sm">
             <p>{t("Link da primeira fatura — mande para o cliente pelo WhatsApp ou e-mail:")}</p>
             <div className="flex flex-wrap items-center gap-2">
-              <a href={linkDaFatura} target="_blank" rel="noopener noreferrer" className="break-all text-primary underline">
+              <a
+                href={linkDaFatura}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="break-all text-primary underline"
+              >
                 {linkDaFatura}
               </a>
               <Button
@@ -362,7 +364,9 @@ export function PlanoDoTenant({ organizationId }: { organizationId: string }) {
         ) : null}
 
         <Button disabled={enviando} onClick={() => void ativar(false)} data-testid="ativar-escala">
-          {a?.plano === "escala" ? t("Atualizar o plano sob medida") : t("Ativar o plano sob medida")}
+          {a?.plano === "escala"
+            ? t("Atualizar o plano sob medida")
+            : t("Ativar o plano sob medida")}
         </Button>
       </div>
     </Card>

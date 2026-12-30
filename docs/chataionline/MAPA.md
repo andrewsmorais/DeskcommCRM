@@ -1057,3 +1057,13 @@ Escopo: cada item dos cards contra a trava do CRM, e o caminho pagamento → lib
   `lib/nuvemshop/pedidos-por-leitura.ts`), porque esse aplicativo não dá segredo para conferir aviso. Carrinhos seguem no
   cron que já existia. O caminho pelo aplicativo de parceiro continua, só quando há credenciais no `.env`.
 - **Não medido:** loja de verdade nas duas. Os formatos vieram da documentação pública. A página mantém a Nuvemshop "Em breve".
+
+## Cliente com plano sob medida (30/12/2026, Opus 5.6)
+
+- Tela `/admin/tenants/sob-medida` (botão em Gerenciar organizações) → `POST /api/v1/admin/tenants/sob-medida`: empresa →
+  plano → e-mail com o link (7 dias). A senha é do cliente. Repetir a mesma tentativa não abre outra empresa nem cobra de novo.
+- A ativação saiu da rota para `lib/billing/plano-sob-medida.ts`; a ficha da empresa usa a mesma.
+- Recursos escolhidos: `subscriptions.recursos_desligados` (migration **0607**, lista do que fica de fora), só no Escala.
+  Quem decide é `organizacaoTem` em `lib/billing/catalogo.ts`; nunca `planoInclui` sozinho para uma organização.
+- Limite conhecido: as funções do banco de distribuição por número e de permissões avançadas conferem o plano, não a lista;
+  a escolha é cobrada nas rotas do CRM.

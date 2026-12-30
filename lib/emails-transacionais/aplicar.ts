@@ -25,7 +25,7 @@
  */
 import type { EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import type { MarcaDeSaida } from "@/lib/branding/saida";
-import { escalaComProposta, limitesEfetivos, planoComercial } from "@/lib/billing/catalogo";
+import { escalaComProposta, limitesEfetivos, planoComercial, recursosDesligadosLidos } from "@/lib/billing/catalogo";
 import { decidirEmailDePlano } from "@/lib/emails-transacionais/decisao";
 import {
   comContato,
@@ -83,6 +83,7 @@ export type AssinaturaLida = {
   troca_link?: string | null;
   troca_pedida_em?: string | null;
   billing_type?: string | null;
+  recursos_desligados?: unknown;
 };
 
 export interface DbDosEmails {
@@ -269,6 +270,7 @@ export async function aplicaEmailTransacional(
               marca,
               nome: primeiroNome(quem.nome),
               limites: limitesEfetivos("escala", assinatura.limites_personalizados ?? null),
+              desligados: recursosDesligadosLidos(assinatura.recursos_desligados),
               urlDoApp: deps.urlDoApp,
               contato,
             }),

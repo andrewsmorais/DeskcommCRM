@@ -51,6 +51,8 @@ Prova automática: `tests/e2e/planos-pela-tela.spec.ts` (entra como admin de emp
   Escala, vendidos só se alguém pedir; "Atendimento prioritário" não é oferecido.
 - Cada plano libera só o que o card promete (`RECURSOS_DO_PLANO`). Para isso valer na VPS,
   `EXIGIR_ASSINATURA=true` no `.env`.
+- **Plano sob medida** (30/12/2026): no painel do dono ele abre a conta do cliente com nome, e-mail, CPF e telefone, escolhe
+  quantidades (até 1000 de cada), recursos e extras, com ou sem cobrança; o acesso vai por e-mail e o cliente cria a senha.
 - Subir de plano: paga a diferença proporcional e vale quando o pagamento confirma. Descer: o plano
   atual segue até o fim do período pago, o próximo vem mais barato, e só desce se caber no plano novo.
   Regra em `lib/billing/troca-de-plano.ts`.

@@ -156,9 +156,7 @@ export function limitesEfetivos(
   for (const chave of LIMITES_DO_PLANO) {
     const v = extra[chave];
     efetivos[chave] =
-      typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 1000
-        ? v
-        : base[chave];
+      typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 1000 ? v : base[chave];
   }
   return efetivos;
 }
@@ -172,6 +170,30 @@ export function escalaComProposta(personalizados: unknown): boolean {
   // Desde a 0579 a proposta pode ficar ABAIXO do pacote: qualquer número
   // diferente do pacote é preço combinado com o dono, que a troca sozinha não sabe cobrar.
   return LIMITES_DO_PLANO.some((k) => efetivos[k] !== PLANOS_COMERCIAIS.escala[k]);
+}
+
+/**
+ * Os recursos que o dono liga e desliga num plano sob medida. `campanhas` fica de
+ * fora: quem a libera é o extra "Prospecção e campanhas".
+ */
+export const RECURSOS_ESCOLHIVEIS = (Object.keys(RECURSOS_DO_PLANO) as RecursoDoPlano[]).filter(
+  (r) => r !== "campanhas",
+);
+
+/** Lê `subscriptions.recursos_desligados`: o que não for recurso conhecido some. */
+export function recursosDesligadosLidos(v: unknown): RecursoDoPlano[] {
+  return Array.isArray(v) ? RECURSOS_ESCOLHIVEIS.filter((r) => v.includes(r)) : [];
+}
+
+/** O plano DESTA organização tem o recurso? Conta o que o dono tirou da proposta. */
+export function organizacaoTem(
+  billing: { plan_slug: string; recursos_desligados?: RecursoDoPlano[] },
+  recurso: RecursoDoPlano,
+): boolean {
+  return (
+    planoInclui(billing.plan_slug, recurso) &&
+    !(billing.recursos_desligados ?? []).includes(recurso)
+  );
 }
 
 /**

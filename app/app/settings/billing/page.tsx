@@ -29,6 +29,7 @@ import {
   PLANOS_COMERCIAIS,
   RECURSOS_DO_PLANO,
   RECURSOS_NAO_ANUNCIADOS,
+  organizacaoTem,
   planoInclui,
   type RecursoDoPlano,
 } from "@/lib/billing/catalogo";
@@ -313,11 +314,13 @@ export default async function BillingPage() {
                   <li key={key} className="flex justify-between gap-3">
                     <span>{oferta.nome}</span>
                     <span className="text-muted-foreground">
-                      {planoInclui(billing.plan_slug, key as RecursoDoPlano)
+                      {organizacaoTem(billing, key as RecursoDoPlano)
                         ? billing.is_active
                           ? t("Incluído")
                           : t("Assinatura inativa")
-                        : `${t("A partir de")} ${PLANOS_COMERCIAIS[oferta.desde].nome}`}
+                        : planoInclui(billing.plan_slug, key as RecursoDoPlano)
+                          ? t("Fale com o suporte")
+                          : `${t("A partir de")} ${PLANOS_COMERCIAIS[oferta.desde].nome}`}
                     </span>
                   </li>
                 ))}

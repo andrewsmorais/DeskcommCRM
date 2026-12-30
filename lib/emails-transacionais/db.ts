@@ -25,13 +25,14 @@ export function criarDbDosEmails(admin: Admin): DbDosEmails {
     async destinatario(organizationId, userId) {
       const { data: membros, error } = await admin
         .from("user_organizations")
-        .select("user_id, role, created_at")
+        .select("user_id, role, created_at, provisional_until_handover")
         .eq("organization_id", organizationId)
         .not("accepted_at", "is", null)
         .is("revoked_at", null)
         .order("created_at", { ascending: true });
       if (error) throw new Error(`emails: leitura de membros falhou: ${error.message}`);
-      const lista = membros ?? [];
+      // O dono da plataforma que só abriu a conta não é o cliente: sem o cliente, ninguém recebe.
+      const lista = (membros ?? []).filter((m) => !m.provisional_until_handover);
       if (lista.length === 0) return null;
 
       if (userId) {
@@ -53,7 +54,7 @@ export function criarDbDosEmails(admin: Admin): DbDosEmails {
       const { data, error } = await admin
         .from("subscriptions")
         .select(
-          "plan_type, status, billing_cycle, contracted_amount_cents, expires_at, current_period_end, limites_personalizados, troca_plano, troca_tipo, troca_efetiva_em, troca_valor_cents, troca_link, troca_pedida_em, billing_type",
+          "plan_type, status, billing_cycle, contracted_amount_cents, expires_at, current_period_end, limites_personalizados, troca_plano, troca_tipo, troca_efetiva_em, troca_valor_cents, troca_link, troca_pedida_em, billing_type, recursos_desligados",
         )
         .eq("organization_id", organizationId)
         .order("updated_at", { ascending: false })

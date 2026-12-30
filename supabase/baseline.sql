@@ -53445,6 +53445,12 @@ alter table public.subscriptions add column if not exists troca_valor_cents inte
 alter table public.subscriptions add column if not exists troca_link text;
 alter table public.subscriptions add column if not exists troca_pedida_em timestamptz;
 
+-- ---- recursos do plano sob medida (migration 0607) ----
+alter table public.subscriptions
+  add column if not exists recursos_desligados text[] not null default '{}'::text[];
+comment on column public.subscriptions.recursos_desligados is
+  'Chaves de RECURSOS_DO_PLANO fora do plano sob medida. Vazio = tudo do Escala.';
+
 -- ---- forma de pagamento da assinatura (migration 0606) ----
 alter table public.subscriptions add column if not exists billing_type text;
 alter table public.subscriptions drop constraint if exists subscriptions_billing_type_check;

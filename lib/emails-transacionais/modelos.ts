@@ -35,6 +35,7 @@ import {
   RECURSOS_DO_PLANO,
   type LimiteDoPlano,
   type PlanoComercial,
+  type RecursoDoPlano,
   planoInclui,
 } from "@/lib/billing/catalogo";
 import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
@@ -83,7 +84,7 @@ const ORDEM_DOS_LIMITES: readonly LimiteDoPlano[] = [
  */
 const DESTAQUES: ReadonlyArray<{
   texto: string;
-  recurso: keyof typeof RECURSOS_DO_PLANO;
+  recurso: RecursoDoPlano;
 }> = [
   { texto: "Agendamentos", recurso: "agendamentos" },
   {
@@ -101,13 +102,24 @@ const DESTAQUES: ReadonlyArray<{
   { texto: "Skills e processos para os agentes de IA", recurso: "skills" },
   { texto: "API e webhooks", recurso: "api" },
   { texto: "Relatórios completos e metas", recurso: "relatorios_completos" },
-  { texto: "Distribuição de leads automática, por número e por time", recurso: "distribuicao_avancada" },
-  { texto: "Permissões avançadas e telefone oculto para a equipe", recurso: "permissoes_avancadas" },
+  {
+    texto: "Distribuição de leads automática, por número e por time",
+    recurso: "distribuicao_avancada",
+  },
+  {
+    texto: "Permissões avançadas e telefone oculto para a equipe",
+    recurso: "permissoes_avancadas",
+  },
   { texto: "Logs e auditoria de tudo o que acontece no CRM", recurso: "auditoria" },
 ];
 
-export function destaquesDoPlano(plano: PlanoComEmail): string[] {
-  return DESTAQUES.filter((d) => planoInclui(plano, d.recurso)).map((d) => d.texto);
+export function destaquesDoPlano(
+  plano: PlanoComEmail,
+  desligados: readonly RecursoDoPlano[] = [],
+): string[] {
+  return DESTAQUES.filter(
+    (d) => planoInclui(plano, d.recurso) && !desligados.includes(d.recurso),
+  ).map((d) => d.texto);
 }
 
 export function limitesDoPlano(plano: PlanoComEmail): string[] {
@@ -303,7 +315,10 @@ export function montarConfirmacaoDeEmail(ctx: ContextoDaConfirmacao): EmailMonta
         texto: `Sua conta no ${marca.nome} foi criada. Para entrar, confirme que este e-mail é seu clicando no botão abaixo.`,
       },
       { tipo: "botao", rotulo: "Confirmar meu e-mail", url: ctx.url },
-      { tipo: "p", texto: "O link vale por 48 horas. Se ele vencer, entre no sistema e peça outro." },
+      {
+        tipo: "p",
+        texto: "O link vale por 48 horas. Se ele vencer, entre no sistema e peça outro.",
+      },
       {
         tipo: "link",
         antes: "Saiu e quer voltar depois? Guarde este endereço, é por ele que você entra:",
@@ -311,7 +326,8 @@ export function montarConfirmacaoDeEmail(ctx: ContextoDaConfirmacao): EmailMonta
       },
       {
         tipo: "p",
-        texto: "Não foi você que criou esta conta? Ignore este e-mail: sem a confirmação, ninguém entra com ele.",
+        texto:
+          "Não foi você que criou esta conta? Ignore este e-mail: sem a confirmação, ninguém entra com ele.",
       },
       assinatura(marca),
     ],
@@ -431,14 +447,15 @@ export function montarPlanoContratado(
   const situacao = emTeste
     ? `Seu teste grátis do plano ${nomeDoPlano} começou`
     : `Seu plano ${nomeDoPlano} está ativo`;
-  const linhas = linhasDoResumo(plano, ctx.resumo).map(
-    ([rotulo, valor]): [string, string] =>
-      emTeste && rotulo === "Próxima cobrança" ? ["Primeira cobrança", valor] : [rotulo, valor],
+  const linhas = linhasDoResumo(plano, ctx.resumo).map(([rotulo, valor]): [string, string] =>
+    emTeste && rotulo === "Próxima cobrança" ? ["Primeira cobrança", valor] : [rotulo, valor],
   );
 
   const parabens = `você escolheu o plano ${nomeDoPlano}`;
   return renderizar(marca, {
-    assunto: boasVindas ? `Bem-vindo${comNome}! Parabéns, ${parabens}` : `Parabéns${comNome}, ${parabens}`,
+    assunto: boasVindas
+      ? `Bem-vindo${comNome}! Parabéns, ${parabens}`
+      : `Parabéns${comNome}, ${parabens}`,
     titulo: `Parabéns, ${parabens}!`,
     blocos: [
       { tipo: "p", texto: saudacao(ctx.nome) },
@@ -600,6 +617,8 @@ export type ContextoDoEscala = {
   nome: string | null;
   /** Os números da proposta (`limitesEfetivos("escala", …)`), nunca o pacote base cru. */
   limites: Record<LimiteDoPlano, number>;
+  /** O que o dono tirou da proposta (0607). */
+  desligados?: readonly RecursoDoPlano[];
   urlDoApp: string;
   /** Contatos da instalação; vazio = a linha não aparece. */
   contato: { email: string; whatsapp: string };
@@ -637,11 +656,15 @@ export function montarEscalaAtivo(ctx: ContextoDoEscala): EmailMontado {
           plural(limites.usuarios, "usuário na equipe", "usuários na equipe"),
         ],
       },
-      {
-        tipo: "p",
-        texto:
-          "E todos os recursos continuam com você: follow-up automático, agente que organiza o CRM, IA nos grupos, automações, distribuição de leads, permissões, auditoria, API, webhooks e relatórios completos.",
-      },
+      ...((ctx.desligados ?? []).length > 0
+        ? [{ tipo: "lista" as const, itens: destaquesDoPlano("escala", ctx.desligados) }]
+        : [
+            {
+              tipo: "p" as const,
+              texto:
+                "E todos os recursos continuam com você: follow-up automático, agente que organiza o CRM, IA nos grupos, automações, distribuição de leads, permissões, auditoria, API, webhooks e relatórios completos.",
+            },
+          ]),
       {
         tipo: "p",
         texto:
@@ -689,7 +712,10 @@ export function montarTrocaAgendada(
   const perdidos = destaquesPerdidos(ctx.atual, ctx.novo);
   const linhas: [string, string][] = [
     ["Plano até lá", nomeAtual],
-    ["Plano a partir de " + data, `${nomeNovo}${ctx.ciclo ? ` (${ROTULO_DO_CICLO[ctx.ciclo]})` : ""}`],
+    [
+      "Plano a partir de " + data,
+      `${nomeNovo}${ctx.ciclo ? ` (${ROTULO_DO_CICLO[ctx.ciclo]})` : ""}`,
+    ],
   ];
   if (ctx.novoValorDoCicloCents !== null)
     linhas.push(["Próximas cobranças", formatarReais(ctx.novoValorDoCicloCents)]);
@@ -735,7 +761,10 @@ export function montarTrocaAguardandoPagamento(
 ): EmailMontado {
   const { marca } = ctx;
   const nomeNovo = PLANOS_COMERCIAIS[ctx.novo].nome;
-  const ganhos = [...limitesQueCresceram(ctx.atual, ctx.novo), ...destaquesNovos(ctx.atual, ctx.novo)];
+  const ganhos = [
+    ...limitesQueCresceram(ctx.atual, ctx.novo),
+    ...destaquesNovos(ctx.atual, ctx.novo),
+  ];
   return renderizar(marca, {
     assunto: `Falta só um passo para o ${nomeNovo}`,
     titulo: `Sua subida para o ${nomeNovo}`,
@@ -763,7 +792,11 @@ export function montarTrocaAguardandoPagamento(
               tipo: "p",
               texto: "O link de pagamento está em Plano e cobrança, dentro do CRM.",
             },
-            { tipo: "botao", rotulo: "Abrir Plano e cobrança", url: `${ctx.urlDoApp}/app/settings/billing` },
+            {
+              tipo: "botao",
+              rotulo: "Abrir Plano e cobrança",
+              url: `${ctx.urlDoApp}/app/settings/billing`,
+            },
           ] as Bloco[])),
       { tipo: "p", texto: "Qualquer dúvida, é só responder este e-mail." },
       assinatura(marca),
@@ -930,6 +963,72 @@ export function montarLembreteDeVencimento(ctx: {
       { tipo: "botao", rotulo: "Pagar com Pix", url: ctx.linkDePagamento },
       { tipo: "p", texto: "Já pagou? Então está tudo certo e pode ignorar este e-mail." },
       assinatura(ctx.marca),
+    ],
+  });
+}
+
+// ── Acesso do cliente com plano sob medida ──────────────────────────────────
+
+/**
+ * O e-mail que o cliente recebe quando o dono monta o plano dele no painel: o que
+ * ele tem e o botão para criar a senha. A senha é sempre criada por ele.
+ */
+export function montarAcessoSobMedida(ctx: {
+  marca: MarcaDeSaida;
+  nome: string | null;
+  limites: Record<LimiteDoPlano, number>;
+  desligados: readonly RecursoDoPlano[];
+  extras: readonly string[];
+  numeroDoAgente: string | null;
+  linkDoAcesso: string;
+  validade: Date;
+  /** Valor e fatura, só quando a cobrança é pelo Asaas. */
+  cobranca: { valorEmCentavos: number; vencimento: Date; link: string | null } | null;
+}): EmailMontado {
+  const { marca } = ctx;
+  return renderizar(marca, {
+    assunto: `Seu acesso ao ${marca.nome} está pronto`,
+    titulo: "Seu plano personalizado está pronto!",
+    blocos: [
+      { tipo: "p", texto: saudacao(ctx.nome) },
+      {
+        tipo: "p",
+        texto: `Montamos um plano para você no ${marca.nome}. Falta só criar a sua senha: clique no botão e escolha "Ainda não tenho conta". Se você já tem conta com este e-mail, é só entrar.`,
+      },
+      { tipo: "botao", rotulo: "Acessar minha conta", url: ctx.linkDoAcesso },
+      { tipo: "p", texto: `O link vale até ${formatarVencimento(ctx.validade)}.` },
+      { tipo: "forte", texto: "O que vem no seu plano" },
+      {
+        tipo: "lista",
+        itens: [
+          ...ORDEM_DOS_LIMITES.map((c) => ROTULO_DO_LIMITE[c](ctx.limites[c])),
+          ...destaquesDoPlano("escala", ctx.desligados),
+          ...ctx.extras,
+        ],
+      },
+      {
+        tipo: "p",
+        texto: ctx.numeroDoAgente
+          ? `Depois de entrar, conecte o WhatsApp ${whatsappLegivel(`55${ctx.numeroDoAgente}`)} lendo o QR code com o celular desse número.`
+          : "Depois de entrar, conecte o seu WhatsApp lendo o QR code com o celular.",
+      },
+      ...(ctx.cobranca
+        ? [
+            {
+              tipo: "resumo" as const,
+              titulo: "Sua assinatura",
+              linhas: [
+                ["Valor", `${formatarReais(ctx.cobranca.valorEmCentavos)} por mês`],
+                ["Primeiro vencimento", formatarVencimento(ctx.cobranca.vencimento)],
+                ["Forma de pagamento", "Pix"],
+              ] as [string, string][],
+            },
+            ...(ctx.cobranca.link
+              ? [{ tipo: "botao" as const, rotulo: "Pagar com Pix", url: ctx.cobranca.link }]
+              : []),
+          ]
+        : []),
+      assinatura(marca),
     ],
   });
 }

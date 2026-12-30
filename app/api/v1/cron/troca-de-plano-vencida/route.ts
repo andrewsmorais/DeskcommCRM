@@ -102,6 +102,7 @@ export async function aplicarTrocasVencidas(
         contracted_at: agoraIso,
         price_source: "catalogo",
         limites_personalizados: null,
+        recursos_desligados: [],
         troca_plano: null,
         troca_tipo: null,
         troca_efetiva_em: null,

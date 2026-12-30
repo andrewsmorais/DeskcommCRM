@@ -31,12 +31,20 @@ export function TenantsClient() {
             {isLoading ? t("Carregando...") : `${total} tenant${total !== 1 ? "s" : ""}${hasNextPage ? "+" : ""}`}
           </p>
         </div>
-        <Button asChild size="sm" className="shrink-0">
-          <Link href="/admin/tenants/new">
-            <Plus size={16} aria-hidden />
-            {t("Novo tenant")}
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild size="sm" className="shrink-0">
+            <Link href="/admin/tenants/sob-medida">
+              <Plus size={16} aria-hidden />
+              {t("Cliente com plano sob medida")}
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant="outline" className="shrink-0">
+            <Link href="/admin/tenants/new">
+              <Plus size={16} aria-hidden />
+              {t("Novo tenant")}
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}

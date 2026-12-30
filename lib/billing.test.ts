@@ -97,6 +97,7 @@ describe("plano persistido da organização", () => {
         canceled_at: null,
         plan_type: null,
         troca: null,
+        recursos_desligados: [],
         escala_com_proposta: false,
         extras: [],
       },

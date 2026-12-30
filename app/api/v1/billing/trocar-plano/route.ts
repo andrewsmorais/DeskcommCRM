@@ -371,6 +371,7 @@ export async function POST(req: Request) {
         // Números combinados de um Escala antigo não sobrevivem à troca: senão,
         // descer e subir de novo devolveria a proposta pelo preço da tabela.
         limites_personalizados: null,
+        recursos_desligados: [],
       });
       if (error || data?.length !== 1) {
         await desfazer(() => atualizarValorDaAssinatura(subId, precoAtualDoCiclo));
