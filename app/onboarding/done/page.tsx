@@ -2,7 +2,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { redirect } from "next/navigation";
 import { loadOnboardingState } from "@/app/actions/onboarding/_shared";
 import { resumoDoOnboarding } from "@/lib/onboarding/passos";
-import { lerModoDeAcessoDaIa } from "@/lib/ai/elegibilidade/pre-go-live";
+import { todosEmModoDeTeste } from "@/lib/ai/elegibilidade/pre-go-live";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
@@ -45,9 +45,7 @@ export default async function DonePage() {
     .select("metadata")
     .eq("organization_id", activeOrg.orgId)
     .is("archived_at", null);
-  const emTeste =
-    (canais ?? []).length > 0 &&
-    (canais ?? []).every((c) => lerModoDeAcessoDaIa(c.metadata) === "pre_go_live");
+  const emTeste = todosEmModoDeTeste((canais ?? []).map((c) => c.metadata));
 
   return <DoneClient itens={itens} pecas={oQueMaisExiste()} noAr={noAr} emTeste={emTeste} />;
 }

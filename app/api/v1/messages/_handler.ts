@@ -1286,11 +1286,11 @@ export async function sendMessageHandler(
     if (silenceUntil) conversationUpdate.bot_silenced_until = silenceUntil;
   }
 
-  // PELO SERVIDOR quando quem envia é uma pessoa: ela pode responder numa conversa
-  // que lê e não controla (convite, ou conversa do próprio setor), e a RLS de lá
-  // recusa o UPDATE sem erro — a IA não calava e a espera seguia contando. O que se
-  // grava é só o carimbo da resposta que acabou de sair, na conversa lida acima.
-  const gravador = ctx.actor.type === "user" ? createAdminClient() : supabase;
+  // PELO SERVIDOR nas rotas com sessão (`ctx.clienteDoServidor`): a pessoa pode
+  // responder numa conversa que lê e não controla (convite, ou conversa do próprio
+  // setor), e a RLS de lá recusa o UPDATE sem erro — a IA não calava e a espera
+  // seguia contando. Grava só o carimbo da resposta, na conversa lida acima.
+  const gravador = ctx.clienteDoServidor?.() ?? supabase;
   const { error: erroNaConversa } = await gravador
     .from("conversations")
     .update(conversationUpdate)

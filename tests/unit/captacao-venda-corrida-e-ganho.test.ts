@@ -12,7 +12,7 @@ import { ApiError } from "@/lib/api/types";
 import { bancoEmMemoria } from "@/tests/helpers/banco-em-memoria";
 
 const e = vi.hoisted(() => ({
-  banco: null as unknown as ReturnType<typeof import("@/tests/helpers/banco-em-memoria").bancoEmMemoria>,
+  banco: null as unknown as ReturnType<typeof bancoEmMemoria>,
   criar: null as unknown as () => Promise<Record<string, unknown>>,
   movidos: [] as Array<{ lead: string; etapa: string }>,
   falhaAoMover: null as unknown,

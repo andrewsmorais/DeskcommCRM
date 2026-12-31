@@ -57,6 +57,17 @@ async function fixture() {
     status: "WORKING",
     webhook_secret_encrypted: "\\x00",
   });
+  // O envio direto do follow-up respeita a "Proteção de envio" do número: sem
+  // isto a spec dependeria da hora em que o CI roda (7h às 22h de Brasília).
+  const knobs = await db.from("channel_knobs").insert({
+    organization_id: org,
+    channel_session_id: session,
+    throttle_ms: 0,
+    jitter_max_ms: 0,
+    window_start_hour: 0,
+    window_end_hour: 24,
+  });
+  if (knobs.error) throw knobs.error;
   const type = await insert("calendar_event_types", {
     organization_id: org,
     name: "Consulta de presença",

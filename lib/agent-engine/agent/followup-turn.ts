@@ -850,7 +850,8 @@ async function janelaFechada(pool: pg.Pool, target: ReentrySendTarget, agora: Da
  * existe exatamente para isso, e o cabeçalho dele conta que uma sabotagem desta
  * linha deixou 13 testes verdes.
  *
- * STOP / anti-ban / spinning / LGPD continuam na cadeia nos DOIS casos.
+ * STOP / anti-ban / LGPD continuam na cadeia nos DOIS casos; o de texto repetido, só
+ * na re-entrada por template (ver `enforceSpinning` abaixo).
  */
 async function sendFixedOutbound(
   deps: InboundTurnDeps,
@@ -917,6 +918,11 @@ async function sendFixedOutbound(
     channelSessionId,
     body,
     optedOutThisTurn,
+    // Texto que uma pessoa escreveu no fluxo é igual para todos por natureza: medido
+    // contra os vizinhos, o lembrete de carrinho era cancelado a partir do 3º cliente
+    // (auditoria run-11, F9). Ritmo, teto diário e aquecimento seguem valendo. A
+    // re-entrada por template continua medida.
+    enforceSpinning: comCamadaSemantica,
     crmDailyLimit: null,
     now: clock(),
     sleep: deps.sleep,

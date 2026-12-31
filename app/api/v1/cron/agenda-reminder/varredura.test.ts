@@ -3,13 +3,14 @@
  * empresas (F6), sai pelo número da conversa do cliente (F7) e não repete quando
  * duas rodadas se cruzam.
  */
+import { DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels/capabilities";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { bancoEmMemoria, type Linha } from "@/tests/helpers/banco-em-memoria";
 
 const e = vi.hoisted(() => ({
-  banco: null as unknown as ReturnType<typeof import("@/tests/helpers/banco-em-memoria").bancoEmMemoria>,
+  banco: null as unknown as ReturnType<typeof bancoEmMemoria>,
   envios: [] as string[],
   aoEnviar: null as null | (() => Promise<void>),
 }));
@@ -39,7 +40,7 @@ const compromisso = (id: string, over: Linha = {}): Linha => ({
   starts_at: em(20 * HORA), reminder_sent_offsets_minutes: [], calendar_event_types: TIPO, ...over,
 });
 const canal = (id: string, over: Linha = {}): Linha => ({
-  id, organization_id: "org", provider: "waha", status: "WORKING", archived_at: null, created_at: "2026-01-01T00:00:00Z", ...over,
+  id, organization_id: "org", provider: DEFAULT_CHANNEL_PROVIDER, status: "WORKING", archived_at: null, created_at: "2026-01-01T00:00:00Z", ...over,
 });
 const rodar = () => GET(new NextRequest("http://localhost/api/v1/cron/agenda-reminder"));
 

@@ -102,3 +102,10 @@ export function numeroPodeTestar(
     phoneLookupVariants(numero).some((variante) => variantesDoContato.has(variante)),
   );
 }
+
+/** Há número conectado e TODOS estão em modo de teste: a IA ainda não atende o público. */
+export function todosEmModoDeTeste(metadatas: unknown[]): boolean {
+  return (
+    metadatas.length > 0 && metadatas.every((m) => lerModoDeAcessoDaIa(m) === AI_GATE_PRE_GO_LIVE)
+  );
+}

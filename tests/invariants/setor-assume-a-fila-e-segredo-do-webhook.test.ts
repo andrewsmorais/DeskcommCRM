@@ -69,6 +69,13 @@ describe("WA-6 — o setor assume a própria fila", () => {
     expect(assumir(BIA)).toBe("1");
   });
 
+  it("responder sem assumir: a sessão não carimba a conversa, o servidor sim (`clienteDoServidor`)", () => {
+    const carimbo = `with u as (update public.conversations set bot_silenced_until = now() + interval '5 minutes'
+      where id = '${CONVERSA}' and organization_id = '${ORG}' returning id) select 'R=' || count(*) from u;`;
+    expect(como("authenticated", ANA, carimbo)).toBe("0");
+    expect(como("service_role", null, carimbo)).toBe("1");
+  });
+
   it("quem é de outro setor não assume, nem conversa sem setor", () => {
     expect(assumir(CAIO)).toBe("0");
     conversa("setor_id = null");

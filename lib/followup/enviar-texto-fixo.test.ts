@@ -5,6 +5,7 @@
  * follow-up com nó de texto fixo mandaria mensagem para uma conversa que o gate
  * `allowlist` barra.
  */
+import { capabilitiesOf, DEFAULT_CHANNEL_PROVIDER, PROVIDERS_DE_MENSAGEM } from "@/lib/channels/capabilities";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const sendMessageHandler = vi.fn(async (..._a: unknown[]) => ({ id: "msg-1",status:"sent" }));
@@ -48,7 +49,9 @@ const JOB = {
 
 const statusUpdates: string[] = [];
 const jobsNovos: Record<string, unknown>[] = [];
-const conversa = { last_inbound_at: null as string | null, channel_session_id: "sess-1", channel_sessions: { provider: "waha" } };
+/** Um canal que só aceita texto livre até 24 h depois da última mensagem do cliente. */
+const CANAL_COM_JANELA = PROVIDERS_DE_MENSAGEM.find((p) => !capabilitiesOf(p).freeformOutsideWindow)!;
+const conversa = { last_inbound_at: null as string | null, channel_session_id: "sess-1", channel_sessions: { provider: DEFAULT_CHANNEL_PROVIDER as string } };
 const filtrosRunAfter: { op: string; col: string; v: string }[] = [];
 
 /** Admin stub: job_queue (select pending / claim / status) + followup_enrollments. */
@@ -103,7 +106,7 @@ beforeEach(() => {
   statusUpdates.length = 0;
   filtrosRunAfter.length = 0;
   jobsNovos.length = 0;
-  conversa.channel_sessions.provider = "waha";
+  conversa.channel_sessions.provider = DEFAULT_CHANNEL_PROVIDER;
 });
 
 describe("enviarTextoFixoPendente · gate de elegibilidade", () => {
@@ -196,7 +199,7 @@ describe("a “Proteção de envio” vale também neste atalho (auditoria run-1
   });
 
   it("canal oficial com a janela de 24 h fechada: pula com motivo, não “envia”", async () => {
-    conversa.channel_sessions.provider = "meta_cloud";
+    conversa.channel_sessions.provider = CANAL_COM_JANELA;
     expect(await enviarTextoFixoPendente(admin())).toBe(0);
     expect(desfecho()).toEqual({ kind: "skipped", reason: MOTIVO_JANELA_24H });
   });
