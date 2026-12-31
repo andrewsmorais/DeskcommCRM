@@ -8,7 +8,9 @@ import { contatoVazio } from "@/lib/chatbot/regras";
 import { problemasDoGrafo } from "@/lib/chatbot/validar";
 
 import { assinaturaDaMeta, assinaturaDoTikTok, segredoDoTelegram } from "./assinatura";
-import { linkDoPerfil, partirTexto } from "./catalogo";
+import { isPublicPath } from "@/lib/auth/public-paths";
+
+import { DADOS_DA_REDE, linkDoPerfil, partirTexto, REDES_DIRETAS } from "./catalogo";
 import { inicioDaRede, respostaPublica } from "./gatilhos";
 import { FalhaDaRede, pedir } from "./http";
 import {
@@ -360,6 +362,14 @@ describe("TikTok: o que o exemplo de produção ensinou", () => {
     expect(lerTikTok(evento("im_referral_msg", { referral: { source: "short_link", short_link: { ref: "promo" } } }))[0])
       .toMatchObject({ gatilho: { tipo: "link", codigo: "promo" } });
     expect(lerTikTok(evento("im_referral_msg", { referral: { source: "ad", ad: { ad_id: "1" } } }))).toEqual([]);
+  });
+});
+
+describe("a volta da autorização", () => {
+  it("toda rede que autoriza numa janela volta sem sessão: o proxy tem de deixar passar", () => {
+    for (const rede of REDES_DIRETAS.filter((r) => DADOS_DA_REDE[r].porAutorizacao))
+      expect(isPublicPath(`/api/v1/channels/redes/${rede}/callback`), rede).toBe(true);
+    expect(isPublicPath("/api/v1/channels/redes/outra/callback")).toBe(false);
   });
 });
 

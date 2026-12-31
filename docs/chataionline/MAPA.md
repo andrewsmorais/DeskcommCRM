@@ -1179,3 +1179,17 @@ Pedido do dono: "fazer o que o ManyChat faz", com as conversas e os cards vindo 
 - **Não medido com conta real:** as quatro. O TikTok ainda depende de aprovação da empresa por eles.
 - **Fora desta entrega:** SMS, "seguiu, recebe mensagem" (a Meta não abre o
   aviso de novo seguidor) e comentário no TikTok que vira mensagem direta (o TikTok só libera para Tailândia, Indonésia e Vietnã).
+
+## Auditoria das redes sociais e fecho da run-11 (31/12/2026, Opus 5.6)
+
+- **Run-11 conferida item a item:** os 52 itens do relatório foram relidos no código da 2.9.0; todos têm correção. Só falta o que
+  depende de conta real (lista na seção da run-11).
+- **Redes sociais (código novo), revisão focada.** Assinatura dos webhooks, volta da autorização, isolamento entre empresas, segredos e
+  LGPD. Nenhum caminho para uma empresa ver ou responder a conta de outra. Corrigido, cada um com teste:
+  1. A volta do login do Messenger não estava liberada no proxy: a conexão morreria na tela de login.
+  2. Apagar o contato (LGPD) deixava o id da pessoa na rede (`contacts.social_identity`, `conversations.provider_conversation_id`).
+     Valia também para o chat do site e o conector pago.
+  3. O comentário não saía na cópia dos dados nem era limpo na anonimização.
+  4. A trava de vocabulário interno do agente barrava resposta que citasse "Instagram", "TikTok" ou "Telegram".
+  5. A mídia recebida passa a ser baixada com IP público fixado, conferindo cada redirecionamento.
+- Rede social não ocupa a vaga de WhatsApp do plano (`fn_cota_do_plano_na_escrita`).

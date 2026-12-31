@@ -107,13 +107,23 @@ describe("redes pela API oficial — banco", () => {
   });
 
   it("anonimizar o contato apaga o rastro do comentário e cancela a mensagem pendente", async () => {
-    const c = await pool.query(`insert into contacts (organization_id, name, source) values ($1, 'Ana', 'instagram') returning id`, [A]);
+    const c = await pool.query(
+      `insert into contacts (organization_id, name, source, social_identity) values ($1, 'Ana', 'instagram', 'instagram:x:lgpd') returning id`,
+      [A],
+    );
+    const conv = await pool.query(`select public.fn_upsert_wa_conversation($1, $2, $3) as id`, [A, c.rows[0].id, canais.instagram]);
+    await pool.query(`update conversations set provider_conversation_id = 'ana-lgpd' where id = $1`, [conv.rows[0].id]);
     const l = await pool.query(
       `insert into rede_comentarios (organization_id, channel_session_id, comentario_id, autor_id, contact_id)
        values ($1, $2, 'c-lgpd', 'ana-lgpd', $3) returning id`,
       [A, canais.instagram, c.rows[0].id],
     );
     await pool.query(`update contacts set is_anonymized = true, anonymized_at = now() where id = $1`, [c.rows[0].id]);
+    const pessoa = await pool.query(
+      `select c.social_identity, v.provider_conversation_id from contacts c join conversations v on v.contact_id = c.id where c.id = $1`,
+      [c.rows[0].id],
+    );
+    expect(pessoa.rows).toEqual([{ social_identity: null, provider_conversation_id: null }]);
     const { rows } = await pool.query(`select autor_id, comentario_id, direto_enviado_em from rede_comentarios where id = $1`, [l.rows[0].id]);
     expect(rows[0].autor_id).toBe(`anonimizado:${l.rows[0].id}`);
     expect(rows[0].comentario_id).toBe(`anonimizado:${l.rows[0].id}`);

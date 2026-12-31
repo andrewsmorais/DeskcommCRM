@@ -88,9 +88,9 @@ export const PUBLIC_PATHS: RegExp[] = [
   /^\/api\/v1\/agenda\/google\/callback$/,
   /^\/api\/v1\/plataformas-de-anuncio\/google\/callback$/,
   /^\/api\/v1\/integrations\/nuvemshop\/callback$/,
-  // Volta da autorização do Instagram e do TikTok: as mesmas três provas das de cima
+  // Volta da autorização do Instagram, do Messenger e do TikTok: as mesmas três provas das de cima
   // (state assinado, cookie de vínculo, queima do nonce), dentro da rota.
-  /^\/api\/v1\/channels\/redes\/(instagram|tiktok)\/callback$/,
+  /^\/api\/v1\/channels\/redes\/(instagram|facebook|tiktok)\/callback$/,
   /^\/api\/internal\//,
   /^\/api\/mcp(\/.*)?$/,
   // O MCP do assistente do dono (só leitura do painel do dono, migration 0590):

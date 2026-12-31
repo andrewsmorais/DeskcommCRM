@@ -51481,9 +51481,24 @@ grant execute on function public.fn_conversation_assign(uuid, uuid, uuid, text, 
 
 -- ---- o comentário da rede social some com a anonimização (migration 0612) ----
 -- A tabela e o gatilho estão no bloco da 0612, no fim. A função, antes da varredura.
+-- A identidade na rede (e no chat do site) é a pessoa: sai junto com o telefone. Sem ela,
+-- quem voltar a escrever vira contato novo, como já é no WhatsApp.
+create or replace function public.fn_redigir_identidade_social() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  new.social_identity := null;
+  return new;
+end $$;
+revoke execute on function public.fn_redigir_identidade_social() from public, anon, authenticated;
+grant execute on function public.fn_redigir_identidade_social() to service_role;
 create or replace function public.fn_redigir_rede_comentarios() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  -- O id da conversa na rede também é o da pessoa.
+  if old.social_identity is not null then
+    update public.conversations set provider_conversation_id = null
+     where organization_id = new.organization_id and contact_id = new.id;
+  end if;
   -- O id do comentário leva ao texto e ao perfil na própria rede: sai junto com o autor.
   update public.rede_comentarios
      set autor_id = 'anonimizado:' || id,
@@ -55388,6 +55403,10 @@ revoke all on public.rede_comentarios from anon, authenticated;
 grant select on public.rede_comentarios to authenticated;
 grant all on public.rede_comentarios to service_role;
 
+drop trigger if exists trg_redigir_identidade_social on public.contacts;
+create trigger trg_redigir_identidade_social before update of is_anonymized on public.contacts
+  for each row when (new.is_anonymized is true and old.is_anonymized is distinct from true)
+  execute function public.fn_redigir_identidade_social();
 drop trigger if exists trg_redigir_rede_comentarios on public.contacts;
 create trigger trg_redigir_rede_comentarios after update of is_anonymized on public.contacts
   for each row when (new.is_anonymized is true and old.is_anonymized is distinct from true)
