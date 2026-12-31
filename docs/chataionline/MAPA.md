@@ -1152,6 +1152,14 @@ Pedido do dono: "fazer o que o ManyChat faz", com as conversas e os cards vindo 
 - **Chaves:** o app do Instagram e o do TikTok são da PLATAFORMA (Admin › Redes sociais, com o passo a passo); a empresa só
   clica em Conectar. No Telegram cada empresa cola o token do próprio robô. O token de verificação da Meta é derivado
   (`tokenDeVerificacao`), ninguém inventa.
+- **⚠️ Dois logins do Instagram.** Desde o fim de outubro de 2026 app NOVO da Meta só tem o **login unificado** (`graph.facebook.com`,
+  acesso "EA…" que não vence). Vale quando `INSTAGRAM_CONFIGURACAO_ID` está preenchida; vazia = app antigo (`graph.instagram.com`).
+  Quem escolhe a porta em cada chamada é o próprio acesso (`unificado()` em `instagram-api.ts`). No unificado: a tela da Meta devolve
+  as contas marcadas (todas são ligadas), o webhook do app é cadastrado sozinho, e o envio sai pela **Página** da conta quando ela foi
+  marcada (cota própria; sem a Página a Meta não entrega os directs de um Instagram que tem uma, e a tela avisa).
+- **Perguntas iniciais** (até 4 botões na abertura do direct): Conexões › Redes sociais, na conta do Instagram. Guardadas no Instagram.
+- **Projetos abertos consultados** (pedido do dono, todos com licença MIT): `jasonc00person/fewchat` e `ChatbotXIO/ChatbotX`. Foi por eles
+  que se descobriu o login unificado, e o exemplo de produção do ChatbotX conferiu o formato do TikTok. Nenhum código copiado.
 - **Webhooks:** `/api/v1/webhooks/instagram` e `/api/v1/webhooks/tiktok` (por app: assinatura do app, empresa pela conta que
   recebeu); Telegram entra por `/api/v1/webhooks/channel/<token>`.
 - **Chatbot:** passo "Iniciar pelas redes sociais" (comentário, live, resposta e menção em story, link com código) e a condição
@@ -1161,8 +1169,7 @@ Pedido do dono: "fazer o que o ManyChat faz", com as conversas e os cards vindo 
 - **Telas** (com dados de exemplo): `evidence/redes-sociais/conexoes.png`, `evidence/redes-sociais/conexoes-celular.png` e
   `evidence/redes-sociais/passo-do-chatbot.png`.
 - **Funil:** o card mostra o ícone da rede, e o negócio nasce com a origem certa (antes, todo canal social virava "whatsapp").
-- **Relógio:** `cron/redes-renovar-acesso`, de hora em hora (Instagram vale 60 dias, TikTok 1 dia).
-- **Não medido com conta real:** as três. O TikTok ainda depende de aprovação da empresa por eles, e o formato do webhook veio
-  de documentação de terceiros (a página deles não abriu).
+- **Relógio:** `cron/redes-renovar-acesso`, de hora em hora (Instagram de app antigo vale 60 dias, TikTok 1 dia).
+- **Não medido com conta real:** as três. O TikTok ainda depende de aprovação da empresa por eles.
 - **Fora desta entrega:** Facebook Messenger direto (segue pelo conector), SMS, "seguiu, recebe mensagem" (a Meta não abre o
-  aviso de novo seguidor) e perguntas prontas na abertura do direct.
+  aviso de novo seguidor) e comentário no TikTok que vira mensagem direta (o TikTok só libera para Tailândia, Indonésia e Vietnã).

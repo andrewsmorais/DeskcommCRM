@@ -26,6 +26,7 @@ import { apiClient } from "@/lib/api/client";
 import { InstagramLogo, TelegramLogo, TiktokLogo } from "@/lib/ui/icons";
 
 import { ChannelAiAccess } from "./ChannelAiAccess";
+import { PerguntasIniciais } from "./PerguntasIniciais";
 
 type Rede = "instagram" | "tiktok" | "telegram";
 interface Conta {
@@ -74,6 +75,8 @@ const DESFECHOS: Record<string, string> = {
   permissao_incompleta:
     "Faltou permissão. Conecte de novo e deixe todas as opções marcadas na tela do Instagram.",
   conta_de_outra_empresa: "Esta conta já está conectada em outra empresa. Desconecte lá antes.",
+  nenhuma_conta:
+    "A Meta não compartilhou nenhum Instagram. Conecte de novo e marque a sua conta na tela dela. A conta precisa ser comercial ou de criador.",
   rede_nao_configurada: "Esta rede ainda não foi liberada nesta plataforma. Fale com o suporte.",
 };
 
@@ -132,7 +135,11 @@ export function RedesDiretasClient() {
           {t("As mensagens entram em Conversas e viram card no funil, igual ao WhatsApp.")}
         </p>
       </div>
-      {desfecho === "conectada" ? (
+      {desfecho === "conectada_sem_pagina" ? (
+        <p role="status" className="rounded-md border p-3 text-sm">
+          {t("Conta conectada. Atenção: se este Instagram está ligado a uma Página do Facebook, clique em Conectar outra conta e marque também a Página. Sem ela, os comentários chegam, mas os directs não.")}
+        </p>
+      ) : desfecho === "conectada" ? (
         <p role="status" className="rounded-md border p-3 text-sm">
           {t("Conta conectada. As próximas mensagens já chegam em Conversas.")}
         </p>
@@ -175,6 +182,7 @@ export function RedesDiretasClient() {
                       <Button asChild size="sm" variant="outline">
                         <Link href="/app/inbox">{t("Abrir conversas")}</Link>
                       </Button>
+                      {id === "instagram" && <PerguntasIniciais canalId={c.id} />}
                       <Button size="sm" variant="ghost" onClick={() => setDesligar(c)}>
                         {t("Desconectar")}
                       </Button>

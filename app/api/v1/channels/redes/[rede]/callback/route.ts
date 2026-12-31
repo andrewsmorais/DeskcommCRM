@@ -20,7 +20,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-const CONHECIDOS = ["permissao_incompleta", "conta_de_outra_empresa", "rede_nao_configurada"];
+const CONHECIDOS = ["permissao_incompleta", "conta_de_outra_empresa", "rede_nao_configurada", "nenhuma_conta"];
 
 export async function GET(
   req: NextRequest,
@@ -63,7 +63,7 @@ export async function GET(
   if (erroDoNonce) return voltarParaRedes(rede, "nao_verificavel");
 
   try {
-    const id = await conectarPorAutorizacao(admin, rede, codigo, { organizationId, userId, requestId });
+    const { id, semPagina } = await conectarPorAutorizacao(admin, rede, codigo, { organizationId, userId, requestId });
     void audit({
       action: "channel.social_configured",
       organizationId,
@@ -73,7 +73,7 @@ export async function GET(
       requestId,
       metadata: { rede },
     });
-    return voltarParaRedes(rede, "conectada");
+    return voltarParaRedes(rede, semPagina ? "conectada_sem_pagina" : "conectada");
   } catch (err) {
     const motivo = err instanceof Error ? err.message.slice(0, 200) : "desconhecido";
     logger.warn("[redes] conexão não concluída", { rede, requestId, organization_id: organizationId, motivo });

@@ -53,6 +53,7 @@
  */
 import { TOOL_CATALOG, catalogEntry } from '@/lib/mcp/tools/catalog';
 import { CHANNEL_CAPABILITIES } from '@/lib/channels/capabilities';
+import { ehRedeDireta } from '@/lib/channels/diretas/catalogo';
 
 /** Categoria da regra que pegou o termo — vai ao trace (rótulo nosso, nunca o corpo). */
 export type CategoriaVazamento = 'snake_case' | 'tool' | 'papel' | 'arquitetura' | 'erro_cru';
@@ -134,7 +135,9 @@ const PALAVRAS_ARQUITETURA = [
  * mentindo. `lib/channels/capabilities.ts` importa só tipos — não arrasta peso
  * para dentro deste módulo puro.
  */
-const PROVIDERES_DE_CANAL = Object.keys(CHANNEL_CAPABILITIES);
+// As redes ligadas direto (0612) têm o nome que o cliente conhece e a loja escreve
+// ("siga a gente em…"): ali o nome é da rede, não da nossa engrenagem.
+const PROVIDERES_DE_CANAL = Object.keys(CHANNEL_CAPABILITIES).filter((p) => !ehRedeDireta(p));
 
 /**
  * (C) PAPEL/PERMISSÃO — o vocabulário de controle de acesso. Nenhuma destas é palavra

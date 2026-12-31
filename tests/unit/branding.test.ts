@@ -934,6 +934,11 @@ const HOSTS_DECLARADOS: Record<string, EntradaDeHost> = {
     motivo:
       "endpoint da Google Ads API, para onde `lib/plataformas-de-anuncio/google/conversions.ts` reporta a venda de volta ao anúncio que trouxe o lead. Irmão de `graph.facebook.com` no eixo da Meta: é contrato do fornecedor, não escolha nossa — a conta de anúncios é do cliente, o domínio é do Google.",
   },
+  "www.facebook.com": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "a tela de autorização da Meta no login unificado (`lib/channels/diretas/instagram-api.ts`, 0612): é o único login que app novo do Instagram tem desde outubro de 2026. Só a Meta autoriza a conta.",
+  },
   "graph.instagram.com": {
     categoria: "FORNECEDOR",
     motivo:

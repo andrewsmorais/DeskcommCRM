@@ -148,7 +148,7 @@ export const instagramAdapter: ChannelAdapter = {
     }
     let ultima = "";
     try {
-      for (const m of mensagens) ultima = await enviarNoInstagram(token, destino, m);
+      for (const m of mensagens) ultima = await enviarNoInstagram(token, e.sessionRef, destino, m);
     } catch (err) {
       // Só devolve a vez se a Meta RECUSOU; rede caída pode ter entregue.
       if (!ultima && err instanceof FalhaDaRede && err.http >= 400) await devolver();

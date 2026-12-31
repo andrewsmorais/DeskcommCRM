@@ -16,6 +16,8 @@ export const COOKIE_DAS_REDES = "redes_oauth_vinculo";
 
 export type DesfechoDaVolta =
   | "conectada"
+  | "conectada_sem_pagina"
+  | "nenhuma_conta"
   | "cancelada"
   | "falhou"
   | "nao_verificavel"

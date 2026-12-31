@@ -402,6 +402,7 @@ const schema = z.object({
   /** App do Instagram e do TikTok desta plataforma. O normal é preencher em Admin › Redes sociais. */
   INSTAGRAM_APP_ID: z.string().optional().default(""),
   INSTAGRAM_APP_SECRET: z.string().optional().default(""),
+  INSTAGRAM_CONFIGURACAO_ID: z.string().optional().default(""),
   TIKTOK_APP_ID: z.string().optional().default(""),
   TIKTOK_APP_SECRET: z.string().optional().default(""),
   TIKTOK_LINK_DE_AUTORIZACAO: z.string().optional().default(""),

@@ -149,8 +149,8 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
   },
   {
     chave: "INSTAGRAM_APP_ID",
-    rotulo: "ID do app do Instagram",
-    explicacao: "O número do app do Instagram no painel da Meta. Vale para todas as empresas.",
+    rotulo: "ID do app da Meta",
+    explicacao: "Fica em Configurações do app › Básico. Vale para todas as empresas.",
     grupo: "integracao",
     natureza: "texto",
     controle: "edita",
@@ -158,10 +158,20 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
   },
   {
     chave: "INSTAGRAM_APP_SECRET",
-    rotulo: "Chave secreta do app do Instagram",
-    explicacao: "Prova que as mensagens que chegam vieram mesmo do Instagram.",
+    rotulo: "Chave secreta do app da Meta",
+    explicacao: "Fica ao lado do ID do app. Prova que as mensagens que chegam vieram mesmo do Instagram.",
     grupo: "integracao",
     natureza: "segredo",
+    controle: "edita",
+    telaDona: "redes",
+  },
+  {
+    chave: "INSTAGRAM_CONFIGURACAO_ID",
+    rotulo: "ID da configuração do Instagram",
+    explicacao:
+      "O número da configuração criada em “Configuração da API com login unificado”. Só fica vazio em app criado antes de outubro de 2026.",
+    grupo: "integracao",
+    natureza: "texto",
     controle: "edita",
     telaDona: "redes",
   },

@@ -10,7 +10,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 import { env } from "@/lib/env";
 
-import { appDaRede } from "./apps";
+import { appDaRede, tokenDeVerificacao, type AppDaRede } from "./apps";
 import { DADOS_DA_REDE, ehRedeDireta, type RedeDireta } from "./catalogo";
 import { acessoDaConta, ErroDaRede, guardarConta, ligadaEmOutraEmpresa, nomeDaConta, type Acesso } from "./conta";
 import { FalhaDaRede } from "./http";
@@ -19,8 +19,11 @@ import {
   desligarEventosDoInstagram,
   linkDeAutorizacaoDoInstagram,
   minhaContaDoInstagram,
+  paginaDaConta,
   PERMISSOES_DO_INSTAGRAM,
+  registrarWebhookDoInstagram,
   trocarCodigoDoInstagram,
+  trocarCodigoUnificado,
 } from "./instagram-api";
 import { FORMATO_DO_TOKEN, meuRobo, registrarWebhookDoTelegram, telegram } from "./telegram-api";
 import {
@@ -59,14 +62,21 @@ interface Quem {
   requestId: string;
 }
 
+export interface Conectada {
+  id: string;
+  /** O Instagram tem de vir com a Página dele, se tiver uma: sem ela os directs não chegam. */
+  semPagina: boolean;
+}
+
 export async function conectarPorAutorizacao(
   admin: SupabaseClient,
   rede: RedePorAutorizacao,
   codigo: string,
   quem: Quem,
-): Promise<string> {
+): Promise<Conectada> {
   const app = await appDaRede(rede);
   if (!app) throw new ErroDaRede("rede_nao_configurada");
+  if (rede === "instagram" && app.configuracaoId) return conectarUnificado(admin, app, codigo, quem);
   let contaId: string;
   let acesso: Acesso;
   let perfil: { usuario: string | null; nome: string | null };
@@ -87,9 +97,9 @@ export async function conectarPorAutorizacao(
   // Antes de assinar os eventos: a conta de outra empresa não pode ser tocada.
   if (await ligadaEmOutraEmpresa(admin, rede, contaId, quem.organizationId))
     throw new ErroDaRede("conta_de_outra_empresa", 409);
-  if (rede === "instagram") await assinarEventosDoInstagram(acesso.token);
+  if (rede === "instagram") await assinarEventosDoInstagram(acesso.token, contaId);
   else await registrarWebhookDoTikTok(app, enderecoDoWebhook(rede));
-  return guardarConta(admin, {
+  const id = await guardarConta(admin, {
     ...quem,
     rede,
     contaId,
@@ -97,6 +107,49 @@ export async function conectarPorAutorizacao(
     usuario: perfil.usuario,
     nome: nomeDaConta(rede, perfil.usuario, perfil.nome),
   });
+  return { id, semPagina: false };
+}
+
+/**
+ * Login unificado: a pessoa marca, na tela da Meta, uma ou mais contas. Todas as marcadas
+ * são ligadas; a que já é de outra empresa fica de fora.
+ */
+async function conectarUnificado(
+  admin: SupabaseClient,
+  app: AppDaRede,
+  codigo: string,
+  quem: Quem,
+): Promise<Conectada> {
+  const { acesso, contas } = await trocarCodigoUnificado(app, codigo, enderecoDaVolta("instagram"));
+  if (contas.length === 0) throw new ErroDaRede("nenhuma_conta");
+  const minhas = [];
+  for (const c of contas)
+    if (!(await ligadaEmOutraEmpresa(admin, "instagram", c.contaId, quem.organizationId))) minhas.push(c);
+  if (minhas.length === 0) throw new ErroDaRede("conta_de_outra_empresa", 409);
+
+  await registrarWebhookDoInstagram(app, enderecoDoWebhook("instagram"), tokenDeVerificacao());
+  let id = "";
+  let semPagina = false;
+  for (const c of minhas) {
+    try {
+      await assinarEventosDoInstagram(acesso.token, c.contaId);
+    } catch (err) {
+      // 10 e 200 são "falta permissão": a configuração do app não tem todas as marcadas.
+      if (err instanceof FalhaDaRede && (err.codigo === 10 || err.codigo === 200))
+        throw new ErroDaRede("permissao_incompleta");
+      throw err;
+    }
+    if (!(await paginaDaConta(acesso.token, c.contaId))) semPagina = true;
+    id = await guardarConta(admin, {
+      ...quem,
+      rede: "instagram",
+      contaId: c.contaId,
+      acesso,
+      usuario: c.usuario,
+      nome: nomeDaConta("instagram", c.usuario, c.nome),
+    });
+  }
+  return { id, semPagina };
 }
 
 export async function conectarTelegram(admin: SupabaseClient, token: string, quem: Quem): Promise<string> {
@@ -152,7 +205,7 @@ export async function desligarDaRede(
       .maybeSingle();
     const contaId = (data as { rede_conta_id: string | null } | null)?.rede_conta_id;
     const acesso = contaId ? await acessoDaConta(admin, { organizationId: c.organizationId, rede, contaId }) : null;
-    if (acesso && rede === "instagram") await desligarEventosDoInstagram(acesso.token);
+    if (acesso && rede === "instagram") await desligarEventosDoInstagram(acesso.token, contaId!);
     if (acesso && rede === "telegram") await telegram(acesso.token, "deleteWebhook");
     // No TikTok o recebimento é do app inteiro: desligar aqui calaria as outras empresas.
   } catch (err) {

@@ -93,14 +93,17 @@ export function lerInstagram(payload: unknown): EventoDaRede[] {
     const entrada = objeto(bruto);
     const contaId = texto(entrada.id);
     if (!contaId) continue;
-    for (const m of lista(entrada.messaging)) saida.push(...lerDireto(contaId, objeto(m)));
+    // `standby` = conversa que outra ferramenta ligada à mesma conta pegou primeiro.
+    for (const m of [...lista(entrada.messaging), ...lista(entrada.standby)])
+      saida.push(...lerDireto(contaId, objeto(m)));
     for (const c of lista(entrada.changes)) {
       const mudanca = objeto(c);
       const aoVivo = mudanca.field === "live_comments";
       if (mudanca.field !== "comments" && !aoVivo) continue;
       const v = objeto(mudanca.value);
       const autor = objeto(v.from);
-      const id = texto(v.id);
+      // O login unificado chama de `comment_id`; o do Instagram, de `id`.
+      const id = texto(v.id) ?? texto(v.comment_id);
       const autorId = texto(autor.id);
       // Comentário nosso (a própria resposta pública volta pelo webhook): responder a
       // ele seria um laço sem fim, em público.
@@ -312,7 +315,8 @@ export function lerTikTok(payload: unknown): EventoDaRede[] {
   const contaId = texto(raiz.user_openid);
   const evento = texto(raiz.event);
   // `im_receive_msg_eu` vem sem o conteúdo (regra da Europa): não há o que mostrar.
-  if (!contaId || (evento !== "im_receive_msg" && evento !== "im_send_msg")) return [];
+  const entrou = evento === "im_referral_msg";
+  if (!contaId || (evento !== "im_receive_msg" && evento !== "im_send_msg" && !entrou)) return [];
   // O conteúdo é um JSON dentro de um texto.
   let c: Record<string, unknown>;
   try {
@@ -323,10 +327,30 @@ export function lerTikTok(payload: unknown): EventoDaRede[] {
   const saida = evento === "im_send_msg";
   const pessoa = objeto(saida ? c.to_user : c.from_user);
   const conversaId = texto(c.conversation_id);
+  if (entrou) {
+    // Abriu a conversa pelo link tiktok.me com código, e talvez ainda não escreveu nada.
+    const codigo = texto(objeto(objeto(c.referral).short_link).ref);
+    if (!codigo || !conversaId) return [];
+    return [{
+      tipo: "mensagem",
+      contaId,
+      msg: mensagem("tiktok", contaId, {
+        id: `link:${conversaId}:${String(c.timestamp ?? raiz.create_time ?? "0")}`,
+        pessoaId: texto(pessoa.id) ?? conversaId,
+        conversaId,
+        texto: `Abriu a conversa pelo link "${codigo}"`,
+        em: instante(c.timestamp ?? raiz.create_time),
+        nome: texto(c.from),
+        usuario: texto(c.from),
+      }),
+      gatilho: { tipo: "link", codigo },
+    }];
+  }
   const id = texto(c.message_id);
   if (!conversaId || !id) return [];
   const midiaId = texto(objeto(c.image).media_id);
-  const post = texto(objeto(c.share_post).embed_url) ?? texto(objeto(c.share_post).item_id);
+  const compartilhado = objeto(c.share_post);
+  const post = texto(compartilhado.embed_url) ?? texto(compartilhado.video_id) ?? texto(compartilhado.item_id);
   const corpo = texto(objeto(c.text).body) ?? (post ? `Compartilhou um vídeo: ${post}` : null);
   const tipo = (texto(c.type) ?? texto(c.message_type) ?? "").toLowerCase();
   return [{
@@ -345,6 +369,8 @@ export function lerTikTok(payload: unknown): EventoDaRede[] {
       em: instante(c.timestamp ?? raiz.create_time),
       nome: texto(pessoa.display_name) ?? texto(saida ? c.to : c.from),
       usuario: texto(pessoa.username) ?? texto(saida ? c.to : c.from),
+      // No TikTok quem diz se a pessoa segue a conta é a própria mensagem.
+      ...(!saida && typeof c.is_follower === "boolean" ? { extras: { segue: c.is_follower } } : {}),
     }),
   }];
 }

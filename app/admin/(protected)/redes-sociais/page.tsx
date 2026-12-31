@@ -64,17 +64,23 @@ export default async function Page() {
       <section className="flex flex-col gap-4 rounded-lg border border-border p-5">
         <h2 className="text-lg font-semibold">Instagram</h2>
         <ol className="list-decimal space-y-2 pl-5 text-sm">
-          <li>{t("Entre em developers.facebook.com, abra o seu app (ou crie um do tipo Empresa) e adicione o produto Instagram.")}</li>
-          <li>{t("Em “API do Instagram com login do Instagram”, copie o ID e a chave secreta do app do Instagram e cole nos campos abaixo. Não são os mesmos do app do WhatsApp.")}</li>
-          <li>{t("Em “Configurar webhooks”, cole o endereço de aviso e o token de verificação e marque: messages, message_edit, messaging_postbacks, messaging_referral, messaging_seen, comments e live_comments.")}</li>
-          <li>{t("Em “Configurar o login comercial do Instagram”, cole o endereço de volta.")}</li>
-          <li>{t("Para testar, adicione o seu Instagram como testador do app. Para os seus clientes usarem, peça a Análise do app com as permissões instagram_business_basic, instagram_business_manage_messages e instagram_business_manage_comments.")}</li>
+          <li>{t("Entre em developers.facebook.com/apps e clique em Criar app. Escolha o caso de uso “Gerenciar mensagens e conteúdo no Instagram” e o seu portfólio empresarial.")}</li>
+          <li>{t("Em business.facebook.com/settings, confira se o seu Instagram está nesse portfólio. Se ele estiver ligado a uma Página do Facebook, ela precisa estar no mesmo portfólio.")}</li>
+          <li>{t("De volta ao app, em Casos de uso › Personalizar › Permissões, adicione business_management, pages_show_list e instagram_manage_comments.")}</li>
+          <li>{t("Em “Configuração da API com login unificado”, crie uma configuração a partir do modelo. Marque contas do Instagram e Páginas, e as permissões instagram_basic, instagram_manage_messages, instagram_manage_comments, business_management e pages_show_list.")}</li>
+          <li>{t("Na mesma tela, cole o endereço de volta em URL de redirecionamento.")}</li>
+          <li>{t("Copie o ID da configuração e, em Configurações do app › Básico, o ID do app e a chave secreta. Cole os três nos campos abaixo.")}</li>
+          <li>{t("Em Funções do app, adicione o seu Instagram como testador e aceite o convite no Instagram, em Configurações › Permissões de sites › Apps e sites. Depois publique o app.")}</li>
+          <li>{t("Com isso a sua conta já funciona. Para os seus clientes conectarem a deles, peça à Meta a Análise do app com acesso avançado às mesmas permissões.")}</li>
         </ol>
         {enderecos && (
           <div className="flex flex-col gap-3">
+            <ParaCopiar rotulo={t("Endereço de volta (redirecionamento)")} valor={enderecos.instagramVolta} />
+            <p className="text-sm text-muted-foreground">
+              {t("O sistema cadastra o recebimento das mensagens sozinho. Os dois abaixo só servem se a Meta pedir.")}
+            </p>
             <ParaCopiar rotulo={t("Endereço de aviso (webhook)")} valor={enderecos.instagramAviso} />
             <ParaCopiar rotulo={t("Token de verificação")} valor={tokenDeVerificacao()} />
-            <ParaCopiar rotulo={t("Endereço de volta (redirecionamento)")} valor={enderecos.instagramVolta} />
           </div>
         )}
         {campos("instagram")}

@@ -2,9 +2,12 @@
  * TikTok Business Messaging API v1.3 (business-api.tiktok.com).
  *
  * O TikTok só libera esta API depois de analisar a empresa dona do app, e o programa
- * dela não abriu para nós ainda: os formatos vêm da documentação deles e do SDK
- * público `bububa/tiktok-business`. A leitura é tolerante de propósito, e nada aqui
- * foi medido contra uma conta real (31/12/2026).
+ * dela não abriu para nós ainda. Os formatos vêm da documentação deles e foram conferidos,
+ * em 31/12/2026, com os exemplos de produção do projeto aberto `ChatbotXIO/ChatbotX` (MIT).
+ * Contra uma conta nossa, nada foi medido.
+ *
+ * Comentário que vira mensagem direta fica de fora DE PROPÓSITO: o TikTok só libera isso
+ * para contas da Tailândia, da Indonésia e do Vietnã.
  */
 import type { AppDaRede } from "./apps";
 import type { Acesso } from "./conta";

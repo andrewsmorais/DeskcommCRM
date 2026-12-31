@@ -33,6 +33,13 @@
 export const VERSAO_PADRAO_DA_GRAPH = "v22.0";
 
 /**
+ * O Instagram pelo login unificado (`lib/channels/diretas/instagram-api.ts`) nasceu nesta
+ * versão, e a Meta não deixa um app novo chamar versão anterior à da criação dele. Por
+ * isso é à parte e não herda `META_GRAPH_VERSION`, que é do canal do WhatsApp.
+ */
+export const VERSAO_DO_INSTAGRAM_UNIFICADO = "v27.0";
+
+/**
  * A versão com que a Graph API é chamada hoje.
  *
  * `META_GRAPH_VERSION` continua mandando quando existe — instalação que já

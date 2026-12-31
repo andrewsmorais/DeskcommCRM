@@ -11,6 +11,14 @@ import { assinaturaDaMeta, assinaturaDoTikTok, segredoDoTelegram } from "./assin
 import { linkDoPerfil, partirTexto } from "./catalogo";
 import { inicioDaRede, respostaPublica } from "./gatilhos";
 import { FalhaDaRede, pedir } from "./http";
+import {
+  assinarEventosDoInstagram,
+  enviarNoInstagram,
+  gravarPerguntasDoInstagram,
+  linkDeAutorizacaoDoInstagram,
+  perguntasDoInstagram,
+  trocarCodigoUnificado,
+} from "./instagram-api";
 import { lerInstagram, lerTelegram, lerTikTok, MIDIA_DO_TELEGRAM } from "./leitura";
 
 const CONTA = "17841400000000001";
@@ -238,5 +246,117 @@ describe("o fluxo no chatbot", () => {
     expect(textos(tres)).toContain("Obrigado por seguir");
     // Sem resposta da Meta, passa: cobrar de quem já segue seria pior.
     expect(textos(continuarFluxo(g, um.sessao, ctx("Quero receber", null)))).toContain("Obrigado por seguir");
+  });
+});
+
+describe("Instagram pelo login unificado (app criado desde out/2026)", () => {
+  const app = { id: "777", segredo: "s", linkDeAutorizacao: null, configuracaoId: "4242" };
+  const chamadas: { url: string; metodo: string; corpo: string; autorizacao: string | null }[] = [];
+  let paginaRecusa = false;
+  const b64 = (t: string) => Buffer.from(t, "latin1").toString("base64").replace(/Z/g, "ZA").replace(/=/g, "ZD");
+  const comPagina = (token: string) => {
+    chamadas.length = 0;
+    paginaRecusa = false;
+    vi.stubGlobal("fetch", async (u: string, init?: RequestInit) => {
+      const url = String(u);
+      const autorizacao = new Headers(init?.headers).get("Authorization");
+      chamadas.push({ url, metodo: init?.method ?? "GET", corpo: String(init?.body ?? ""), autorizacao });
+      if (url.includes("/oauth/access_token")) return Response.json({ access_token: token });
+      if (url.includes("assigned_instagram_accounts")) return Response.json({ data: [{ id: CONTA, username: "loja" }] });
+      if (url.includes("assigned_pages"))
+        return Response.json({ data: [{ id: "pg", access_token: "EApagina", instagram_business_account: { id: CONTA } }] });
+      if (url.includes("/pg/messages"))
+        return paginaRecusa
+          ? Response.json({ error: { code: 200, message: "sem permissão" } }, { status: 403 })
+          : Response.json({ message_id: b64("ig_dm_item:1:IGMessageID:9") });
+      if (url.includes("/messages")) return Response.json({ message_id: "da-conta" });
+      return Response.json({ success: true });
+    });
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("autoriza pela configuração, sem lista de permissões no link; app antigo segue no login do Instagram", () => {
+    const novo = new URL(linkDeAutorizacaoDoInstagram(app, "https://x/volta", "e"));
+    expect(novo.host).toBe("www.facebook.com");
+    expect(novo.searchParams.get("config_id")).toBe("4242");
+    expect(novo.searchParams.get("scope")).toBeNull();
+    const antigo = new URL(linkDeAutorizacaoDoInstagram({ ...app, configuracaoId: null }, "https://x/volta", "e"));
+    expect(antigo.host).toBe("www.instagram.com");
+  });
+
+  it("o código vira o acesso e a lista de contas marcadas na tela da Meta", async () => {
+    comPagina("EAtroca");
+    const r = await trocarCodigoUnificado(app, "cod#_", "https://x/volta");
+    expect(r).toEqual({ acesso: { token: "EAtroca", expiraEm: null }, contas: [{ contaId: CONTA, usuario: "loja", nome: null }] });
+    expect(new URL(chamadas[0]!.url).searchParams.get("code")).toBe("cod");
+  });
+
+  it("envia pela Página, com o acesso DELA, e guarda o id no formato do webhook", async () => {
+    comPagina("EAenvio");
+    const id = await enviarNoInstagram("EAenvio", CONTA, { id: PESSOA }, { text: "oi" });
+    expect(id).toBe(b64("new_ig_dm_item:1:IGMessageID:9"));
+    const envio = chamadas.find((c) => c.url.endsWith("/pg/messages"));
+    expect(envio?.autorizacao).toBe("Bearer EApagina");
+    expect(chamadas.some((c) => c.url.includes("graph.instagram.com"))).toBe(false);
+  });
+
+  it("Página que recusa não perde a mensagem: sai pela conta, uma vez só", async () => {
+    comPagina("EArecusa");
+    paginaRecusa = true;
+    expect(await enviarNoInstagram("EArecusa", CONTA, { id: PESSOA }, { text: "oi" })).toBe("da-conta");
+    expect(chamadas.filter((c) => c.url.endsWith(`/${CONTA}/messages`))).toHaveLength(1);
+  });
+
+  it("acesso antigo (IG…) continua em graph.instagram.com/me", async () => {
+    comPagina("IGantigo");
+    await enviarNoInstagram("IGantigo", CONTA, { id: PESSOA }, { text: "oi" });
+    expect(chamadas).toHaveLength(1);
+    expect(chamadas[0]!.url).toMatch(/^https:\/\/graph\.instagram\.com\/v[\d.]+\/me\/messages$/);
+  });
+
+  it("assina os avisos da conta sem o que o login unificado não oferece", async () => {
+    comPagina("EAassina");
+    await assinarEventosDoInstagram("EAassina", CONTA);
+    const campos = new URL(chamadas[0]!.url).searchParams.get("subscribed_fields")!.split(",");
+    expect(chamadas[0]!.url).toContain(`/${CONTA}/subscribed_apps`);
+    expect(campos).toContain("comments");
+    expect(campos).not.toContain("message_edit");
+  });
+
+  it("lê o comentário com `comment_id` e a conversa que chega em `standby`", () => {
+    const [c] = lerInstagram(instagram([], [{ field: "comments", value: { comment_id: "c9", text: "quero", from: { id: PESSOA }, media: { id: "p" } } }]));
+    expect(c).toMatchObject({ tipo: "comentario", comentario: { id: "c9" } });
+    const [m] = lerInstagram({ object: "instagram", entry: [{ id: CONTA, standby: [direto({ mid: "s1", text: "oi" })] }] });
+    expect(m).toMatchObject({ tipo: "mensagem", msg: { text: "oi" } });
+  });
+
+  it("perguntas iniciais: grava até 4, lê de volta nos dois formatos e apaga com lista vazia", async () => {
+    comPagina("EApergunta");
+    await gravarPerguntasDoInstagram("EApergunta", CONTA, ["Preço?", "Horário?"]);
+    expect(JSON.parse(chamadas[0]!.corpo).ice_breakers[0].call_to_actions).toHaveLength(2);
+    await gravarPerguntasDoInstagram("EApergunta", CONTA, []);
+    expect(chamadas[1]!.metodo).toBe("DELETE");
+    for (const ice_breakers of [[{ question: "Preço?", payload: "x" }], [{ call_to_actions: [{ question: "Preço?" }], locale: "default" }]]) {
+      vi.stubGlobal("fetch", async () => Response.json({ data: [{ ice_breakers }] }));
+      expect(await perguntasDoInstagram("EApergunta", CONTA)).toEqual(["Preço?"]);
+    }
+  });
+});
+
+describe("TikTok: o que o exemplo de produção ensinou", () => {
+  const evento = (event: string, content: Record<string, unknown>) => ({
+    client_key: "app", event, create_time: 1_767_150_000, user_openid: "conta",
+    content: JSON.stringify({ conversation_id: "c1", from: "ana", from_user: { id: "p1" }, timestamp: 1_767_150_000_000, ...content }),
+  });
+  it("guarda se a pessoa segue a conta e mostra o vídeo compartilhado", () => {
+    expect(lerTikTok(evento("im_receive_msg", { message_id: "m", type: "text", text: { body: "oi" }, is_follower: true }))[0])
+      .toMatchObject({ msg: { extras: { segue: true } } });
+    expect(lerTikTok(evento("im_receive_msg", { message_id: "m", type: "share_post", share_post: { video_id: "76" } }))[0])
+      .toMatchObject({ msg: { text: "Compartilhou um vídeo: 76" } });
+  });
+  it("link tiktok.me com código começa o fluxo do código", () => {
+    expect(lerTikTok(evento("im_referral_msg", { referral: { source: "short_link", short_link: { ref: "promo" } } }))[0])
+      .toMatchObject({ gatilho: { tipo: "link", codigo: "promo" } });
+    expect(lerTikTok(evento("im_referral_msg", { referral: { source: "ad", ad: { ad_id: "1" } } }))).toEqual([]);
   });
 });
