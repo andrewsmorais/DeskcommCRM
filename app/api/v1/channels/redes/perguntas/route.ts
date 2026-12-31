@@ -57,15 +57,15 @@ export async function PUT(req: Request): Promise<Response> {
   const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!corpo.success)
     return fail("validation_error", "Escreva até 4 perguntas, com 80 letras cada.", 400, { requestId });
-  const { canal, perguntas } = corpo.data;
-  return comConta(canal, auth.org.orgId, requestId, async (c) => {
+  const { canal: canalId, perguntas } = corpo.data;
+  return comConta(canalId, auth.org.orgId, requestId, async (c) => {
     await gravarPerguntasDoInstagram(c.token, c.contaId, perguntas);
     void audit({
       action: "channel.social_configured",
       organizationId: auth.org.orgId,
       actorUserId: auth.user.id,
       resourceType: "channel_session",
-      resourceId: canal,
+      resourceId: canalId,
       requestId,
       metadata: { rede: "instagram", perguntas: perguntas.length },
     });
