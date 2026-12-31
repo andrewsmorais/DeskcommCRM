@@ -18,12 +18,15 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
+import { arquivoDeNovidades } from "../lib/ajuda/novidades";
 import { calcularBump, type Fragmento, parseFragmento, proximaVersao } from "../lib/release/fragmento";
 import { aplicarNoChangelog, montarSecao } from "../lib/release/montar-secao";
 
 const RAIZ = path.resolve(__dirname, "..");
 const DIR_FRAGMENTOS = path.join(RAIZ, ".changes");
 const CHANGELOG = path.join(RAIZ, "CHANGELOG.md");
+/** O que o assistente do botão Ajuda sabe das versões: sai do CHANGELOG, no mesmo corte. */
+const NOVIDADES = path.join(RAIZ, "lib/ajuda/novidades.gerado.ts");
 const REPO = "melgarafael/DeskcommCRM";
 
 const compararUrl = (de: string, para: string) => `https://github.com/${REPO}/compare/${de}...${para}`;
@@ -97,6 +100,10 @@ function main(argv: readonly string[]): number {
   const soAVersao = argv.includes("--versao-do-changelog");
   const conhecidos = new Set(["--escrever", "--versao-do-changelog"]);
   const desconhecido = argv.find((a) => !conhecidos.has(a));
+  if (argv.includes("--novidades")) {
+    fs.writeFileSync(NOVIDADES, arquivoDeNovidades(fs.readFileSync(CHANGELOG, "utf8")));
+    return 0;
+  }
   if (desconhecido) {
     process.stderr.write(`argumento desconhecido: ${desconhecido}\n`);
     return 2;
@@ -145,6 +152,7 @@ function main(argv: readonly string[]): number {
   }
 
   fs.writeFileSync(CHANGELOG, aplicarNoChangelog(changelog, secao, base, compararUrl));
+  fs.writeFileSync(NOVIDADES, arquivoDeNovidades(fs.readFileSync(CHANGELOG, "utf8")));
   for (const f of fragmentos) fs.rmSync(path.join(DIR_FRAGMENTOS, f.arquivo));
   process.stdout.write(`\nCHANGELOG.md atualizado; ${fragmentos.length} fragmento(s) consumido(s).\n`);
   process.stdout.write("A tag NÃO é criada aqui — ela nasce no CI, do merge do PR de release.\n");

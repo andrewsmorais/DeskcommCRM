@@ -14,6 +14,8 @@
  *      `tests/unit/ajuda-manual-cobre-todas-as-telas.test.ts` reprova tela do
  *      catálogo sem entrada (e entrada de tela que não existe mais).
  *
+ * As novidades de cada versão entram sozinhas no corte da release (`novidades.ts`).
+ *
  * ── Duas metades, por causa do cache ────────────────────────────────────────
  *
  * `parteFixa` é igual para todo cliente da instalação (manual inteiro + planos)
@@ -32,6 +34,7 @@ import {
 } from "@/lib/billing/catalogo";
 import { NAV_CATALOG, NAV_GROUPS, type NavMetadata } from "@/lib/navigation/catalogo";
 import { GUIAS, MANUAL } from "@/lib/ajuda/manual";
+import { NOVIDADES } from "@/lib/ajuda/novidades.gerado";
 
 /** Marcador que o modelo escreve quando o caso precisa de uma pessoa. */
 export const MARCA_DE_ESCALAR = "[ESCALAR]";
@@ -144,6 +147,12 @@ ${tabelaDePlanos()}
 # Guias
 
 ${GUIAS.map((g) => `## ${g.titulo}\n\n${g.conteudo}`).join("\n\n")}
+
+# Novidades por versão
+
+Da mais nova para a mais antiga. Se algo aqui discordar do manual das telas, vale a novidade mais recente.
+
+${NOVIDADES}
 
 # Manual das telas
 

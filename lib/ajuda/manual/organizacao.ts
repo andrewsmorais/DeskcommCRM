@@ -367,11 +367,13 @@ export const MANUAL_ORGANIZACAO: ManualDoGrupo = {
 
   "/app/settings/pagamentos": {
     oQueE:
-      "Conecta a conta do Asaas da sua empresa para o agente de IA gerar o link de pagamento do cliente (Pix ou cartão) e saber quando ele pagou. Mostra também as últimas cobranças feitas pelo agente.",
+      "Conecta a conta da sua empresa no Asaas, no Mercado Pago ou na InfinitePay para o agente de IA gerar o link de pagamento do cliente e saber quando ele pagou. O dinheiro cai direto na sua conta. Também guarda os links de produto de plataformas de venda e mostra as últimas cobranças feitas pelo agente.",
     comoUsar: [
       "No Asaas, vá em Integrações › Chaves de API e gere uma chave.",
       "Escolha o ambiente: “Produção” para cobranças de verdade, ou “Teste” para usar a conta de testes do Asaas.",
       "Cole a chave em “Chave da API do Asaas” e clique em “Conectar”. O sistema cadastra sozinho, na sua conta do Asaas, o aviso de pagamento.",
+      "Mercado Pago: em Suas integrações › sua aplicação › Credenciais de produção, copie o Access Token e cole em “Access Token do Mercado Pago”. InfinitePay: escreva a sua InfiniteTag em “Sua InfiniteTag”. Dá para conectar mais de um banco; o agente cobra pelo último que você salvou.",
+      "Vende na Kiwify, Cakto, Hotmart ou Kirvano, ou cobra por link da Stone ou da Ton? Em “Links dos produtos”, cadastre nome, preço e link de cada produto (até 30). O agente manda o link certo na conversa.",
       "Se quiser, defina um “Valor máximo por cobrança”. Acima dele o agente não gera o link e pede ajuda de uma pessoa.",
       "Em “Quem cuida de quem não pagou”, deixe só o follow-up de recuperação, ou escolha um agente para receber a conversa depois de algumas horas sem pagamento.",
       "No funil, crie as etapas “Aguardando pagamento” e “Pago”. Em Follow-up, monte a sequência de recuperação que começa pela etapa “Aguardando pagamento”.",
@@ -381,6 +383,7 @@ export const MANUAL_ORGANIZACAO: ManualDoGrupo = {
       "A chave fica guardada criptografada e nunca é mostrada de volta, só os 4 últimos caracteres.",
       "O link vale 24 horas. Se vencer, o agente gera outro quando o cliente voltar.",
       "O agente só cobra o valor que está nas instruções dele ou na base de conhecimento. Confira os preços nas instruções do agente.",
+      "Nos links de produto, o pagamento é confirmado pelo aviso de venda da plataforma (ligue em Webhooks). Na Stone e na Ton a confirmação é manual: alguém da equipe move o negócio para “Pago”.",
       "Se o aviso não puder ser cadastrado no Asaas, o sistema confere os pagamentos a cada 15 minutos.",
       "“Desconectar” apaga a chave e tira o aviso da sua conta do Asaas. As cobranças já feitas continuam na lista.",
     ],

@@ -48,7 +48,7 @@ Cada passo pode ser pulado e retomado depois.
     titulo: "Agente de IA ou chatbot: qual usar?",
     conteudo: `**Agente de IA** (menu Agente de IA > **Agentes**)
 - Conversa livremente, como uma pessoa: entende o que o cliente escreveu, responde com base nas instruções e no que está em **Conhecimento**, marca horário na agenda e movimenta o cliente no funil.
-- Usa inteligência artificial. O uso entra no consumo de IA da conta (veja **Uso e orçamento**).
+- Usa inteligência artificial, já incluída no sistema: a empresa não cola chave nem escolhe modelo.
 - Bom para: vender, tirar dúvidas variadas, qualificar, agendar.
 
 **Chatbot** (menu Agente de IA > **Chatbots**)
@@ -272,7 +272,7 @@ Pergunte à pessoa qual loja ela usa e passe só o passo daquela loja. Mande dev
 3. **Agentes**: o agente está publicado (não rascunho), ligado e com este número escolhido?
 4. A conversa está com uma pessoa da equipe? Quando alguém assume, a IA para naquela conversa até ser devolvida.
 5. O contato está bloqueado porque pediu para parar?
-6. **Uso e orçamento**: o limite de gasto de IA acabou?
+6. Se a tela do agente avisar que a inteligência artificial não está pronta na conta, fale com a equipe.
 
 **A IA responde errado ou inventa:** a informação está em **Conhecimento**? O material está escolhido na versão publicada do agente? As instruções se contradizem? Corrija, teste na aba Teste e publique de novo.
 
@@ -293,7 +293,7 @@ Pergunte à pessoa qual loja ela usa e passe só o passo daquela loja. Mande dev
 
 **Este assistente de ajuda** explica como usar o sistema, ajuda a escrever textos (como o prompt do agente) e orienta o passo a passo. Para gerente e administrador, ele vê um resumo das configurações (conexões, agentes, chatbots, lojas, falhas de envio). Ele **não vê conversas nem contatos** e **não faz alterações**: quem clica, cola e salva é o próprio cliente.
 
-**Chave de IA.** A chave de IA é da plataforma: o cliente não precisa contratar nem colar uma chave própria. O uso de IA entra no consumo da conta (**Uso e orçamento**).
+**Chave de IA.** A chave de IA é da plataforma: o cliente não precisa contratar nem colar uma chave própria.
 
 **O agente de IA:**
 - Só atende depois de **publicado** e com um **Número conectado**.
