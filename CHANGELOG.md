@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [2.11.0] — 2026-12-31
+
+### Adicionado
+
+- **Formulário rápido "Comentou, recebe no direct", com link liberado só para quem segue o perfil** Em Chatbots, o botão "Comentou, recebe no direct" monta o fluxo sozinho: em quais publicações vale (todas, só a próxima ou as marcadas), palavras, resposta pública no comentário, primeira mensagem com botão e a entrega do link. No Instagram dá para liberar o link só para quem segue o perfil: quem não segue recebe o pedido e um botão "Já estou seguindo", e o sistema confere antes de liberar. Também dá para pedir o e-mail e mandar um lembrete a quem não responder. O link do chatbot agora chega como botão no Instagram, no Messenger e no Telegram.
+
 ## [2.10.0] — 2026-12-31
 
 ### Adicionado
@@ -9823,7 +9829,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.10.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.11.0...HEAD
+[2.11.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.10.0...v2.11.0
 [2.10.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.9.0...v2.10.0
 [2.9.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.8.1...v2.9.0
 [2.8.1]: https://github.com/melgarafael/DeskcommCRM/compare/v2.8.0...v2.8.1
