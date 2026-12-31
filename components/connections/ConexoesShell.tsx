@@ -123,7 +123,11 @@ export function ConexoesShell({
       </TabsContent>
       <TabsContent value="sociais" className="mt-0 flex flex-col gap-6">
         <RedesDiretasClient />
-        <details className="rounded-md border border-border p-4">
+        {/* Aberto na volta da autorização: é aqui dentro que o resultado aparece. */}
+        <details
+          className="rounded-md border border-border p-4"
+          open={params.has("connected") || params.has("error")}
+        >
           <summary className="cursor-pointer text-sm font-medium">
             {t("Conector pago, para quem já usa")}
           </summary>
