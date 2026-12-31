@@ -1111,7 +1111,8 @@ Pedido do dono: seguir o padrão dos SaaS. A ordem, e onde mora cada um:
 ## Versão 2.9.0 (30/12/2026)
 
 - Aprovada pelo dono em 30/12/2026, com os e-mails. Sem clientes ainda: o sistema está em construção.
-- O corte foi feito no próprio pedido nº 68, para uma rodada só de testes. A tag nasce no CI, do merge.
+- O corte feito dentro do pedido nº 68 **não criou a tag**: o CI só corta quando o PR vem de um branch `release/*`.
+  Foi refeito em 31/12/2026, do branch `release/2.9.0`, já com a auditoria run-11. Corte é sempre num PR próprio.
 - `SUPPORT_WHATSAPP` e `SUPPORT_EMAIL` já gravados em produção (Admin › Configuração).
 - Na VPS: primeiro o CRM, depois a página de vendas.
 
