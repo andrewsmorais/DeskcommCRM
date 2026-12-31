@@ -180,6 +180,7 @@ describe("Hotmart (webhook de compras 2.0.0)", () => {
   });
 
   it("é reconhecida antes da Cakto (o envelope é parecido) e mapeia o comprador", () => {
+    expect(eventoDaVenda("PURCHASE_OUT_OF_SHOPPING_CART")).toBe("carrinho_abandonado");
     const p = hotmart("PURCHASE_BILLET_PRINTED", { type: "PIX", pix_code: "00020126PIX" });
     expect(detectarPlataforma(p)).toBe("hotmart");
     const a = mapearAvisoDeVenda(p)!;

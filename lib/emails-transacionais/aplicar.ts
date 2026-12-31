@@ -26,6 +26,7 @@
 import type { EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import type { MarcaDeSaida } from "@/lib/branding/saida";
 import { escalaComProposta, limitesEfetivos, planoComercial, recursosDesligadosLidos } from "@/lib/billing/catalogo";
+import { vencimentoDaDiferenca } from "@/lib/billing/troca-de-plano";
 import { decidirEmailDePlano } from "@/lib/emails-transacionais/decisao";
 import {
   comContato,
@@ -214,7 +215,7 @@ export async function aplicaEmailTransacional(
       }
       const ativo = status === "trialing" || status === "active";
       const comProposta =
-        escolhido === "escala" && escalaComProposta(assinatura?.limites_personalizados ?? null);
+        escolhido === "escala" && !!assinatura && planoCombinado(assinatura);
       if (escolhido && ativo && (await deps.db.ultimoPlano(org))) {
         return resultado("skipped", "ja_no_email_do_plano");
       }
@@ -269,7 +270,7 @@ export async function aplicaEmailTransacional(
         plano: assinatura.plan_type,
         ultimoPlano: await deps.db.ultimoPlano(org),
         escalaComProposta:
-          assinatura.plan_type === "escala" && escalaComProposta(assinatura.limites_personalizados),
+          assinatura.plan_type === "escala" && planoCombinado(assinatura),
       });
       const dedupeKey = `plano:${row.id}`;
 
@@ -472,6 +473,9 @@ export async function aplicaEmailTransacional(
             montarTrocaAguardandoPagamento({
               ...base,
               valorCents: valor,
+              vencimento: dataOuNula(
+                vencimentoDaDiferenca(new Date(pedidaEm), assinatura.current_period_end),
+              ),
               link: linkDePagamento(assinatura.troca_link ?? null),
             }),
         });
@@ -494,6 +498,18 @@ function linkDePagamento(v: string | null): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * O Escala desta empresa foi combinado com o dono? Números próprios OU recursos
+ * tirados da proposta (a mesma conta de `lib/billing.ts`): o e-mail do pacote
+ * anunciaria o que o cliente não tem.
+ */
+function planoCombinado(a: AssinaturaLida): boolean {
+  return (
+    escalaComProposta(a.limites_personalizados ?? null) ||
+    recursosDesligadosLidos(a.recursos_desligados).length > 0
+  );
 }
 
 function resumoDaAssinatura(a: AssinaturaLida) {

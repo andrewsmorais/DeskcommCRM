@@ -189,15 +189,9 @@ export function criarIngestDeGrupoDb(admin: SupabaseClient): IngestDeGrupoDb {
         .eq("group_chat_id", chatId)
         .eq("enabled", true)
         .maybeSingle();
-      // Leitura que falhou é "não sei se está ligado": descarta, como antes da
-      // feature. Fica o rastro, para "o grupo ligado não entra" ter resposta.
-      if (error) {
-        logger.warn("[grupos.ingest] chave do grupo não lida; mensagem descartada", {
-          organization_id: org,
-          causa: error.message,
-        });
-        return null;
-      }
+      // Leitura que falhou NÃO é "desligado": sobe, e o canal reentrega. Tratada
+      // como desligado, a mensagem do grupo ligado sumia num soluço do banco.
+      if (error) throw error;
       const r =
         data as
           | {

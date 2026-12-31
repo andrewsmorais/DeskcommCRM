@@ -1114,3 +1114,30 @@ Pedido do dono: seguir o padrão dos SaaS. A ordem, e onde mora cada um:
 - O corte foi feito no próprio pedido nº 68, para uma rodada só de testes. A tag nasce no CI, do merge.
 - `SUPPORT_WHATSAPP` e `SUPPORT_EMAIL` já gravados em produção (Admin › Configuração).
 - Na VPS: primeiro o CRM, depois a página de vendas.
+
+## Auditoria do sistema inteiro — run-11 (30 e 31/12/2026, Opus 5.6)
+
+Pedido do dono: "do pagamento ao login, agente, menu, chatbot, follow-ups, cards, inteiro mesmo", com o guia de
+`.claude/skills/security-audit`. Seis revisores, um por área; cada achado foi corrigido com teste que reprova sem ele.
+**Nenhum caminho achado para uma empresa ver ou mexer em outra.** O que mudou, por área:
+
+- **Entrada e planos:** a página grava `accepted_at` no vínculo do dono (sem isso o CRM não mandava e-mail nenhum;
+  migration 0609); a primeira publicação do agente usa a IA da plataforma; sem plano ativo o assistente leva a
+  `/assinatura`; "Sair" encerra a sessão; o fim do assistente avisa do modo de teste.
+- **Página de vendas:** QR code e copia e cola do Pix na janela; cartão recusado não prende a pessoa por 10 minutos;
+  vencimento em dia 29, 30 ou 31; Pix nunca pago não gasta o teste.
+- **Agente:** no turno com o cliente, contato, conversa e negócio são os dele, forçados pelo servidor
+  (`lib/mcp/turno-com-cliente.ts`; ferramenta nova sem linha na tabela nasce fechada); não fica mudo
+  (`turno-sem-resposta.ts`); para quando uma pessoa assume; espera até 6 h se o provedor cair; aviso técnico só ao dono
+  (`db/aviso-ao-dono.ts`).
+- **Chatbot:** `validade.ts` decide se a mensagem ainda é para a pergunta (pessoa falou, conversa encerrada, 24 h);
+  teto de 3 lembretes; círculo sem pausa não liga; apagar opção renumera as ligações (`ligacoes.ts`).
+- **Follow-ups e lojas:** gatilho de etapa também em negócio criado por aviso de venda; `lib/vendas/compra-paga.ts`
+  encerra os lembretes da mesma compra; o texto fixo passa pela proteção do número; remarcar zera os lembretes (0610).
+- **WhatsApp:** `session-reconciler.ts` reenvia sem dobrar, com mídia, em até 6 h, uma vaga por empresa; o setor assume
+  a própria fila e o segredo do webhook sai da leitura do login (0611, bloco sempre no FIM do baseline).
+
+**Fica de fora, de propósito:** a rota `/webhooks/waha` segue pública no proxy (há instalação com o WAHA fora);
+o banco externo da empresa (`crm_query_external_data`) não tem como ser preso a um contato.
+**Só se prova com conta real:** cartão recusado e 3ª cobrança do dia 31 no Asaas, aviso de carrinho da Hotmart,
+WhatsApp de verdade.

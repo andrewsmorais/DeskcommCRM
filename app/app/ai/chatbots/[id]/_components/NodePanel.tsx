@@ -78,13 +78,17 @@ export type OpcoesDoPainel = {
   agentes?: { id: string; nome: string; publicado: boolean }[];
 };
 
+/** Grava parte da configuração do passo; `removido` = a posição que saiu da lista de saídas. */
+type Aplicar = (p: Record<string, unknown>, removido?: number) => void;
+
 type Props = {
   /** O id do bloco no desenho (para a estatística dele). */
   noId?: string;
   tipo: string;
   dados: NodeData;
   opcoes: OpcoesDoPainel;
-  onChange: (dados: NodeData) => void;
+  /** `removido`: a posição do item que saiu da lista do passo (opção, regra, caminho). */
+  onChange: (dados: NodeData, removido?: number) => void;
   onClose: () => void;
   onDelete: () => void;
 };
@@ -112,7 +116,7 @@ const SELECT =
 
 /** Campo de texto que só aplica ao sair (ou Enter, se for uma linha). */
 /** "Iniciar pelo agente de IA": o texto que diz ao agente QUANDO abrir o fluxo. */
-function InicioPeloAgente({ dados, aplicar }: { dados: NodeData; aplicar: (p: Record<string, unknown>) => void }) {
+function InicioPeloAgente({ dados, aplicar }: { dados: NodeData; aplicar: Aplicar }) {
   const t = useT();
   const c = lerConfig("inicio_agente", dados);
   return (
@@ -146,7 +150,7 @@ function InicioPeloAgente({ dados, aplicar }: { dados: NodeData; aplicar: (p: Re
 }
 
 /** "Iniciar manualmente": não listado e perguntas ao atendente (paridade Umbler). */
-function InicioManual({ dados, aplicar }: { dados: NodeData; aplicar: (p: Record<string, unknown>) => void }) {
+function InicioManual({ dados, aplicar }: { dados: NodeData; aplicar: Aplicar }) {
   const t = useT();
   const c = lerConfig("inicio_manual", dados);
   const mudar = (i: number, parte: Partial<(typeof c.perguntas)[number]>) =>
@@ -299,7 +303,7 @@ function AvisoDeConfig({ tipo, dados }: { tipo: string; dados: NodeData }) {
 export function NodePanel({ noId, tipo, dados, opcoes, onChange, onClose, onDelete }: Props) {
   const t = useT();
   const meta = metaDoPasso(tipo);
-  const aplicar = (parcial: Record<string, unknown>) => onChange({ ...dados, ...parcial });
+  const aplicar: Aplicar = (parcial, removido) => onChange({ ...dados, ...parcial }, removido);
 
   return (
     <div className="flex flex-col">
@@ -351,7 +355,7 @@ function Campos({
   tipo: string;
   dados: NodeData;
   opcoes: OpcoesDoPainel;
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   const ajudaVariavel = t(
@@ -980,7 +984,7 @@ function Campos({
             }
             ajuda={t("Depois use {{nome_que_você_escolheu}} numa mensagem.")}
           />
-          <RespostasAceitas opcoes={c.opcoes} onChange={(opcoes) => aplicar({ opcoes })} />
+          <RespostasAceitas opcoes={c.opcoes} onChange={(opcoes, removida) => aplicar({ opcoes }, removida)} />
           {c.opcoes.length > 0 ? null : (
           <div className="space-y-1.5">
             <Label htmlFor="digitar-formato">{t("O que a resposta precisa ser")}</Label>
@@ -2009,17 +2013,19 @@ function PedirEscolher({
   aplicar,
 }: {
   dados: NodeData;
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   const c = lerConfig("pedir_escolher", dados);
   const [opcoes, setOpcoes] = useState(c.opcoes);
-  const gravar = (lista: string[]) => {
-    const limpa = lista
-      .map((o) => o.trim().slice(0, 80))
-      .filter(Boolean)
-      .slice(0, 10);
-    if (limpa.length > 0) aplicar({ opcoes: limpa });
+  /** Opção apagada até ficar vazia volta ao texto que tinha: tirar da lista é no X, que leva a ligação junto. */
+  const semVazias = (lista: string[], salvas: string[]) =>
+    lista.map((o, i) => o.trim().slice(0, 80) || salvas[i] || `${t("Opção")} ${i + 1}`).slice(0, 10);
+  const gravar = (lista: string[], removida?: number) => {
+    const salvas = removida === undefined ? c.opcoes : c.opcoes.filter((_, j) => j !== removida);
+    const limpa = semVazias(lista, salvas);
+    setOpcoes(limpa);
+    aplicar({ opcoes: limpa }, removida);
   };
   return (
     <>
@@ -2046,9 +2052,10 @@ function PedirEscolher({
               type="button"
               disabled={opcoes.length <= 1}
               onClick={() => {
-                const nova = opcoes.filter((_, j) => j !== i);
-                setOpcoes(nova);
-                gravar(nova);
+                gravar(
+                  opcoes.filter((_, j) => j !== i),
+                  i,
+                );
               }}
               className="text-muted-foreground hover:text-destructive disabled:opacity-30"
               aria-label={t("Remover opção")}
@@ -2063,9 +2070,7 @@ function PedirEscolher({
             variant="outline"
             size="sm"
             onClick={() => {
-              const nova = [...opcoes, `${t("Opção")} ${opcoes.length + 1}`];
-              setOpcoes(nova);
-              gravar(nova);
+              gravar([...opcoes, `${t("Opção")} ${opcoes.length + 1}`]);
             }}
           >
             <Plus className="mr-1 h-3.5 w-3.5" />
@@ -2134,7 +2139,7 @@ function MostrarComoEnquete({
 }: {
   id: string;
   ligado: boolean;
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   return (
@@ -2222,7 +2227,7 @@ function AguardarAteAgenda({
   aplicar,
 }: {
   valor: string;
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   const lida = valor.trim() ? lerAgenda(valor) : null;
@@ -2269,7 +2274,7 @@ function AguardarAteData({
   aplicar,
 }: {
   dados: NodeData;
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   const c = lerConfig("aguardar_ate", dados);
@@ -2348,7 +2353,7 @@ function Horarios({
   aplicar,
 }: {
   dados: NodeData;
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   const c = lerConfig("horarios", dados);
@@ -2458,7 +2463,7 @@ function CampoDoContato({
   aplicar,
 }: {
   dados: NodeData;
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   const c = lerConfig("campo_contato", dados);
@@ -2648,11 +2653,11 @@ function MultiCondicional({
   aplicar,
 }: {
   dados: NodeData;
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   const c = lerConfig("multi_condicional", dados);
-  const gravar = (regras: Regra[]) => aplicar({ regras });
+  const gravar = (regras: Regra[], removida?: number) => aplicar({ regras }, removida);
   return (
     <div className="space-y-4">
       {c.regras.map((r, i) => (
@@ -2664,7 +2669,7 @@ function MultiCondicional({
             <button
               type="button"
               disabled={c.regras.length <= 1}
-              onClick={() => gravar(c.regras.filter((_, j) => j !== i))}
+              onClick={() => gravar(c.regras.filter((_, j) => j !== i), i)}
               className="text-muted-foreground hover:text-destructive disabled:opacity-30"
               aria-label={t("Remover regra")}
             >
@@ -2710,7 +2715,7 @@ function SeResponder({
   aplicar,
 }: {
   valor: "seguir" | "esperar";
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   return (
@@ -2739,7 +2744,7 @@ function AguardarIntervalo({
   aplicar,
 }: {
   dados: NodeData;
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   const c = lerConfig("aguardar_intervalo", dados);
@@ -2843,7 +2848,7 @@ function WebhookDoChatbot({
   aplicar,
 }: {
   dados: NodeData;
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   const c = lerConfig("webhook", dados);
@@ -2983,7 +2988,7 @@ function CorpoDoWebhook({
   aplicar,
 }: {
   c: ConfigDe<"webhook">;
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   const [corpo, setCorpo] = useState(c.corpo);
@@ -3034,7 +3039,7 @@ function CabecalhosDoWebhook({
   aplicar,
 }: {
   c: ConfigDe<"webhook">;
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   const [lista, setLista] = useState(c.cabecalhos);
@@ -3110,7 +3115,7 @@ function EsperaDoAtendente({
 }: {
   dados: NodeData;
   tipo: "transferir_equipe" | "transferir_atendente";
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   const c = lerConfig(tipo, dados);
@@ -3211,7 +3216,7 @@ function EnviarMidia({
   dados: NodeData;
   fluxoId: string;
   biblioteca: MidiaDaBiblioteca[];
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   const c = lerConfig("enviar_midia", dados);
@@ -3370,7 +3375,7 @@ function AgendarHorario({
 }: {
   dados: NodeData;
   opcoes: OpcoesDoPainel;
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
   /** "Reagendar horário": tipo e agenda vêm do compromisso do contato. */
   reagendar?: boolean;
 }) {
@@ -3523,7 +3528,7 @@ function NegocioNoFunil({
 }: {
   dados: NodeData;
   opcoes: OpcoesDoPainel;
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   const c = lerConfig("negocio_funil", dados);
@@ -3594,18 +3599,21 @@ function DistribuirFluxo({
   aplicar,
 }: {
   dados: NodeData;
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   const c = lerConfig("distribuir_fluxo", dados);
   const [saidas, setSaidas] = useState(c.saidas);
-  const gravar = (lista: typeof saidas) =>
-    aplicar({
-      saidas: lista.map((x) => ({
-        rotulo: x.rotulo.trim().slice(0, 40),
-        peso: Math.min(100, Math.max(1, Math.round(Number(x.peso) || 1))),
-      })),
-    });
+  const gravar = (lista: typeof saidas, removida?: number) =>
+    aplicar(
+      {
+        saidas: lista.map((x) => ({
+          rotulo: x.rotulo.trim().slice(0, 40),
+          peso: Math.min(100, Math.max(1, Math.round(Number(x.peso) || 1))),
+        })),
+      },
+      removida,
+    );
   const total = saidas.reduce((n, x) => n + (Number(x.peso) || 0), 0) || 1;
   return (
     <div className="space-y-2">
@@ -3638,7 +3646,7 @@ function DistribuirFluxo({
             onClick={() => {
               const nova = saidas.filter((_, j) => j !== i);
               setSaidas(nova);
-              gravar(nova);
+              gravar(nova, i);
             }}
             className="text-muted-foreground hover:text-destructive disabled:opacity-30"
             aria-label={t("Remover caminho")}
@@ -3676,7 +3684,7 @@ function ValorDoPasso({
   aplicar,
 }: {
   dados: NodeData;
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   const c = lerConfig("valor", dados);
@@ -3787,7 +3795,7 @@ function EnviarTemplate({
 }: {
   dados: NodeData;
   opcoes: OpcoesDoPainel;
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   const c = lerConfig("enviar_template", dados);
@@ -3913,7 +3921,7 @@ function PrazoDaResposta({
 }: {
   id: string;
   valor: number;
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   return (
@@ -4007,7 +4015,7 @@ function EnviarFormulario({
   aplicar,
 }: {
   dados: NodeData;
-  aplicar: (p: Record<string, unknown>) => void;
+  aplicar: Aplicar;
 }) {
   const t = useT();
   const c = lerConfig("enviar_formulario", dados);

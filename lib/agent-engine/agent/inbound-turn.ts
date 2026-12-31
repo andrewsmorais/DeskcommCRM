@@ -243,7 +243,14 @@ import { perguntarUrgenciaAoJev, registrarUrgenciaDoJev } from '@/lib/ai/decisao
 import { fusoDaOrganizacao } from './fuso-da-org';
 import { renderAgora } from '@/lib/tempo/agora';
 import { decidirElegibilidadeDaConversa } from '@/lib/ai/elegibilidade/consulta-pg';
-import { anotarUltimaInboundVista, ultimaInboundJaRespondida } from './turno-ja-respondido';
+import { anotarUltimaInboundVista, pessoaJaRespondeu, ultimaInboundJaRespondida } from './turno-ja-respondido';
+import {
+  passarSemRespostaParaAFila,
+  pedidoDeNovaTentativa,
+  dispensouResposta,
+  vetoQueJaTemDestino,
+} from './turno-sem-resposta';
+import { avisarDonoDaPlataforma } from '../db/aviso-ao-dono';
 
 /**
  * Superfície ESTÁTICA das tools do agente (description + inputSchema) — parte do
@@ -1617,10 +1624,15 @@ export async function avisarCapacidadesAusentes(
         'O agente atendeu sem as capacidades que você ligou',
         'As ferramentas configuradas na tela do agente não puderam ser carregadas neste ' +
           'atendimento, e ele respondeu ao cliente sem elas. A conversa não foi interrompida. ' +
-          `Motivo técnico: ${detalhe}`,
+          'O suporte já recebeu os detalhes.',
         conversationId,
       ],
     );
+    await avisarDonoDaPlataforma(db, {
+      titulo: 'Um agente atendeu sem as ferramentas dele',
+      corpo: `As ferramentas do agente não puderam ser carregadas.\nMotivo: ${detalhe}`,
+      organizationId: tenantId,
+    });
   } catch (err) {
     log.warn('aviso de capacidades ausentes não foi gravado', {
       error: (err instanceof Error ? err.message : String(err)).slice(0, 120),
@@ -2944,6 +2956,8 @@ async function executarTurnoDoAgente(
   // o cap depende de quanto já saiu HOJE, que muda com o turno concorrente — só dá pra
   // saber com certeza no momento do envio, não antes.
   let pacingCapVeto: { code: string; nextAllowedAt: Date } | null = null;
+  /** O último veto de `send_message` — quem decide se vale insistir (`turno-sem-resposta.ts`). */
+  let ultimoVeto: string | null = null;
   // Best-effort: move o lead pra etapa `crm_stages.slug='chamar-humano'` do pipeline
   // dele (se o tenant tiver criado essa etapa — opt-in, ver `lib/leads/handoff-stage-move.ts`)
   // sempre que um caso humano abre neste turno, deliberado (open_human_case) ou pelo
@@ -3514,12 +3528,19 @@ async function executarTurnoDoAgente(
               const sleep =
                 deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
               const jitter = () => 1200 + Math.floor(Math.random() * 800); // piso no throttle anti-ban (1.2s) — bolhas são mensagens físicas
-              const enviar = (
+              // Entre uma bolha e outra passam segundos: quem assumiu no meio não pode ver
+              // o resto da resposta da IA sair depois da dele.
+              let anterior: ChannelSendResult | null = null;
+              const enviar = async (
                 corpo: string,
                 media?: FotoParaEnvio,
               ): Promise<ChannelSendResult> => {
+                if (anterior !== null && (await isLeadInHandoff(pool, tenantId, leadId))) {
+                  runLog.info('resto da resposta não enviado — uma pessoa assumiu a conversa');
+                  return anterior;
+                }
                 seq += 1;
-                return liveChannel().send({
+                anterior = await liveChannel().send({
                   tenantId,
                   leadId,
                   jobId: liveJob().id,
@@ -3530,6 +3551,7 @@ async function executarTurnoDoAgente(
                   body: corpo,
                   ...(media ? { media } : {}),
                 });
+                return anterior;
               };
               // Cada foto é uma mensagem física: só vão as que cabem no que resta do teto
               // do turno, medido ANTES DE CADA FOTO, depois do texto. O texto acima do
@@ -3639,6 +3661,7 @@ async function executarTurnoDoAgente(
             });
           }
           if (chain.status === 'vetoed') {
+            ultimoVeto = chain.code;
             // Cap de warm-up/diário: reescrever o texto não resolve (é rate limit, não
             // conteúdo) — ensinar o modelo a "tentar de novo" só gasta passo. Guardamos
             // pra reagendar o JOB inteiro depois que o turno terminar (mesmo padrão de
@@ -4071,8 +4094,8 @@ async function executarTurnoDoAgente(
   // MENU DA EMPRESA: o agente abre um fluxo do chatbot ("Iniciar pelo agente de
   // IA"). Uma vez por turno: dois menus seguidos confundiriam o cliente, e o
   // segundo encerraria o primeiro ("o fato mais novo vence" do executor).
+  let menuAbertoNesteTurno = false;
   if (menusDoTurno.length > 0) {
-    let menuAbertoNesteTurno = false;
     rawTools.open_chatbot_menu = tool({
       ...AGENT_TOOL_DEFS.open_chatbot_menu,
       execute: async (raw) => {
@@ -4708,14 +4731,17 @@ async function executarTurnoDoAgente(
       }
     }
 
-    if (runError !== null) {
-      throw runError; // job falha → retry da fila; o ledger segura duplicata de envio
-    }
-    if (outcomes.some((o) => o.kind === 'failed')) {
-      // ponytail: retry re-roda o run inteiro (LLM incluso); seq N re-encontra a
-      // linha do ledger — 'accepted' pula, 'failed' rotaciona a key (F2-06).
-      throw new Error('envio marcado como failed pelo CRM — run re-tentado pela fila');
-    }
+    const pararSeOEnvioFalhou = (): void => {
+      if (runError !== null) {
+        throw runError; // job falha → retry da fila; o ledger segura duplicata de envio
+      }
+      if (outcomes.some((o) => o.kind === 'failed')) {
+        // ponytail: retry re-roda o run inteiro (LLM incluso); seq N re-encontra a
+        // linha do ledger — 'accepted' pula, 'failed' rotaciona a key (F2-06).
+        throw new Error('envio marcado como failed pelo CRM — run re-tentado pela fila');
+      }
+    };
+    pararSeOEnvioFalhou();
 
     // ROTEIRO: a pergunta pendente é compromisso. Se o modelo não a fez, o motor
     // a manda — pela MESMA cadeia de guardrails, dentro do teto de envios. Roda
@@ -4771,14 +4797,75 @@ async function executarTurnoDoAgente(
       );
     }
 
+    // NADA SAIU, e o cliente está esperando: uma segunda chance, e depois a fila humana.
+    // `seq` conta toda tentativa física de envio (a do roteiro inclusive), então a
+    // segunda chance nunca vira resposta dobrada. Quem passou a conversa adiante, abriu
+    // menu ou foi vetado por motivo com destino próprio não entra aqui.
+    let mensagensDoTurno: ModelMessage[] = turn.result.response.messages;
+    if (
+      !preview &&
+      liveJob().kind === 'inbound_turn' &&
+      seq === 0 &&
+      !menuAbertoNesteTurno &&
+      !vetoQueJaTemDestino(ultimoVeto) &&
+      tools.send_message !== undefined &&
+      !(await isLeadInHandoff(pool, tenantId, leadId))
+    ) {
+      runLog.warn('turno terminou sem enviar nada — nova tentativa', { ultimo_veto: ultimoVeto });
+      const pedido: ModelMessage = { role: 'user', content: pedidoDeNovaTentativa };
+      const segunda = await runModelCall(
+        pool,
+        deps.llmCfg,
+        {
+          tenantId,
+          leadId: leadId || null,
+          jobId: liveJob().id,
+          agentId: agentConfig?.agentId ?? null,
+          purpose: 'agent_turn',
+          system,
+          messages: [...openingMessages, ...mensagensDoTurno, pedido],
+          tools: { send_message: tools.send_message },
+          // Enviar, e uma reescrita se a cadeia vetar.
+          maxSteps: 2,
+          pararQuando: () => outcomes.length > 0,
+          ...(agentConfig !== null
+            ? {
+                model: agentConfig.model,
+                llmOverride: {
+                  provider: agentConfig.provider,
+                  credentialId: agentConfig.credentialId,
+                },
+              }
+            : {}),
+        },
+        { registry: deps.registry, log: runLog },
+      );
+      pararSeOEnvioFalhou();
+      mensagensDoTurno = [...mensagensDoTurno, pedido, ...segunda.result.response.messages];
+      if (
+        seq === 0 &&
+        !vetoQueJaTemDestino(ultimoVeto) &&
+        !dispensouResposta(segunda.result.text) &&
+        !(await isLeadInHandoff(pool, tenantId, leadId))
+      ) {
+        await passarSemRespostaParaAFila(pool, {
+          organizationId: tenantId,
+          conversationId: input.conversationId,
+        });
+        runLog.error('turno sem resposta ao cliente — conversa passada para a fila humana', {
+          ultimo_veto: ultimoVeto,
+        });
+      }
+    }
+
     // F3-10: poda os tool results antigos da fita do run ANTES de reenviá-los no fechamento
     // (é onde a fita inteira é re-serializada num prompt) — o conteúdo durável já foi para
     // lead_notes pelo flush (F3-07), então o stub não perde nada recuperável. Opera SÓ no
     // sufixo por-lead, nunca no prefixo estável (regra de cache 15).
     const responseMessages =
       deps.knobs.prune !== undefined
-        ? pruneToolResults(turn.result.response.messages, deps.knobs.prune)
-        : turn.result.response.messages;
+        ? pruneToolResults(mensagensDoTurno, deps.knobs.prune)
+        : mensagensDoTurno;
 
     // Fechamento imposto pelo runtime: 2ª chamada, mesma conversa, só o checkpoint.
     //
@@ -5363,6 +5450,15 @@ export function createInboundTurnHandler(deps: InboundTurnDeps) {
         job_id: job.id,
         conversation_id: payload.conversation_id,
         inbound_message_id: payload.inbound_message_id,
+      });
+      return;
+    }
+    // O turno pode ter esperado a noite inteira pela abertura da loja: se alguém da
+    // equipe respondeu nesse meio tempo, não há o que a IA repetir.
+    if (await pessoaJaRespondeu(pool, alvo)) {
+      deps.log.info('turno pulado — uma pessoa já respondeu a última mensagem do cliente', {
+        job_id: job.id,
+        conversation_id: payload.conversation_id,
       });
       return;
     }

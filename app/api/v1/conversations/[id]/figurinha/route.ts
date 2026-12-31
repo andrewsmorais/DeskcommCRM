@@ -78,6 +78,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       actor: { type: "user", id: authz.user.id, role: authz.org.role },
       requestId,
       idioma: authz.user.idioma,
+      clienteDoServidor: createAdminClient,
     },
     {
       conversation_id: id,

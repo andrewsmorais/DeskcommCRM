@@ -30,7 +30,8 @@ const MAX_OPCOES = 10;
 
 export function RespostasAceitas(props: {
   opcoes: OpcaoDeResposta[];
-  onChange: (opcoes: OpcaoDeResposta[]) => void;
+  /** `removida`: a posição que saiu da lista (as ligações das de baixo sobem junto). */
+  onChange: (opcoes: OpcaoDeResposta[], removida?: number) => void;
 }) {
   const t = useT();
   const [exemplo, setExemplo] = useState("");
@@ -100,7 +101,7 @@ export function RespostasAceitas(props: {
                       size="icon"
                       variant="ghost"
                       aria-label={t("Remover opção")}
-                      onClick={() => onChange(opcoes.filter((_, j) => j !== i))}
+                      onClick={() => onChange(opcoes.filter((_, j) => j !== i), i)}
                     >
                       <Trash2 className="size-4" />
                     </Button>

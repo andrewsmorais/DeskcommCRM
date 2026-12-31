@@ -62,6 +62,8 @@ import { CLASSIFIER_CONTEXT_MESSAGES, MAX_CLASSIFIER_CONTEXT_MESSAGES, contextoD
 import { consultarJevNoRoteador } from '@/lib/ai/decisao/roteador';
 import type { DependenciasDoPonto } from '@/lib/ai/decisao/ponto';
 
+import { MARCADOR_NAO_LIDA } from '@/lib/messaging/media/derivable';
+
 import type { Logger } from '../obs/logger';
 import type { LlmEdgeConfig } from '../edge/llm/run-model-call';
 import { temIaDeSempre } from '../edge/llm/credentials';
@@ -575,6 +577,15 @@ export async function resolveTurnAgent(
   }
 }
 
+/**
+ * O que a pessoa DISSE: o texto e, no áudio, a transcrição — sem ela, quem fala em vez
+ * de escrever caía sempre no agente reserva (auditoria run-11, AG-8). Descrição de foto e
+ * texto de PDF ficam de fora: são derivados, não palavras do cliente. O marcador de "não
+ * consegui ler" também não é fala.
+ */
+const TEXTO_DITO = `coalesce(nullif(trim(body), ''), case when type = 'audio'
+  and media_derived_text <> '${MARCADOR_NAO_LIDA}' then nullif(trim(media_derived_text), '') end)`;
+
 /** One read-only selection before operation policy. A real queue job supplies correlation. */
 export async function resolveConversationTurn(
   db: pg.Pool,
@@ -598,7 +609,7 @@ export async function resolveConversationTurn(
   );
   const signalRow = input.inbound
     ? (await db.query<{ id: string; body: string | null }>(
-        "select id,body from messages where organization_id=$1 and conversation_id=$2 and direction='inbound' order by sent_at desc,created_at desc,id desc limit 1",
+        `select id,${TEXTO_DITO} as body from messages where organization_id=$1 and conversation_id=$2 and direction='inbound' order by sent_at desc,created_at desc,id desc limit 1`,
         [input.tenantId, input.conversationId],
       )).rows[0] ?? null
     : null;
@@ -610,8 +621,8 @@ export async function resolveConversationTurn(
   let recentMessages: ClassifierContextMessage[] = [];
   if (signalRow !== null && signal !== null) {
     const { rows: contextRows } = await db.query<ClassifierContextMessage>(
-      `select direction,body from messages
-       where organization_id=$1 and conversation_id=$2 and body is not null and id<>$3
+      `select direction,${TEXTO_DITO} as body from messages
+       where organization_id=$1 and conversation_id=$2 and ${TEXTO_DITO} is not null and id<>$3
        order by sent_at desc,created_at desc,id desc limit $4`,
       [input.tenantId, input.conversationId, signalRow.id, MAX_CLASSIFIER_CONTEXT_MESSAGES],
     );

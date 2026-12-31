@@ -9,6 +9,7 @@
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
+import { get } from "@/lib/admin/asaas-leitura";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { autorizaCron } from "@/lib/auth/cron-auth";
@@ -37,7 +38,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const { data, error } = await admin
     .from("subscriptions")
     .select(
-      "organization_id, plan_type, status, billing_type, billing_cycle, contracted_amount_cents, contracted_at, current_period_start, current_period_end, updated_at, canceled_at, asaas_subscription_id, asaas_payment_id",
+      "organization_id, plan_type, status, billing_type, billing_cycle, contracted_amount_cents, contracted_at, current_period_start, current_period_end, updated_at, canceled_at, asaas_subscription_id, asaas_payment_id, troca_tipo, troca_plano, troca_efetiva_em",
     )
     .in("status", ["pending", "trialing", "active", "past_due"])
     .is("canceled_at", null)
@@ -57,6 +58,12 @@ async function handle(req: NextRequest): Promise<Response> {
     (data ?? []) as AssinaturaDoAviso[],
     {
       fatura: faturaEmAberto,
+      async valorPago(id) {
+        if (!/^pay_[A-Za-z0-9_]+$/.test(id)) return null;
+        const r = await get<{ value?: unknown }>(`/v3/payments/${id}`);
+        const v = r.ok ? r.dados.value : null;
+        return typeof v === "number" && v > 0 ? Math.round(v * 100) : null;
+      },
       async jaConectouWhatsapp(org) {
         const r = await admin
           .from("channel_sessions")

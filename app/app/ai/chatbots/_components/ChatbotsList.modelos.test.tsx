@@ -104,4 +104,20 @@ describe("criar chatbot a partir de um modelo", () => {
     expect(erro).toHaveBeenCalledTimes(1);
     expect(erro.mock.calls[0]?.[0]).toContain("não deu para aplicar o modelo");
   });
+
+  it("se o chatbot não puder ser criado, diz o motivo e não sai da tela", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 403,
+        json: async () => ({ error: { message: "O seu papel não permite criar chatbots." } }),
+      })),
+    );
+    abrirDialogo();
+    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Meu bot" } });
+    fireEvent.click(screen.getByRole("button", { name: /Criar e editar/ }));
+    await waitFor(() => expect(erro).toHaveBeenCalledWith("O seu papel não permite criar chatbots."));
+    expect(push).not.toHaveBeenCalled();
+  });
 });

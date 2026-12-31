@@ -36,6 +36,7 @@ import type { NextRequest } from "next/server";
 import { partesNoFuso } from "@/lib/agenda/fuso";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
+import { lerOrganizacoesEmLotes } from "@/lib/automation/cron-de-data";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { autorizaCron } from "@/lib/auth/cron-auth";
@@ -106,10 +107,7 @@ async function handle(req: NextRequest): Promise<Response> {
     return ok({ organizacoes: 0, examinados: 0, emitidos: 0, pulados: {} }, { requestId });
   }
 
-  const { data: organizacoes } = await admin
-    .from("organizations")
-    .select("id, timezone")
-    .in("id", orgsComRegra.slice(0, TAMANHO_DO_LOTE));
+  const organizacoes = await lerOrganizacoesEmLotes(admin, orgsComRegra, "contact-birthdays");
 
   let emitidos = 0;
   let examinados = 0;
@@ -118,7 +116,7 @@ async function handle(req: NextRequest): Promise<Response> {
     pulados[motivo] = (pulados[motivo] ?? 0) + 1;
   };
 
-  for (const organizacao of organizacoes ?? []) {
+  for (const organizacao of organizacoes) {
     const org = organizacao.id as string;
     const fuso = (organizacao.timezone as string | null) ?? FUSO_PADRAO;
 
@@ -223,7 +221,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   return ok(
-    { organizacoes: (organizacoes ?? []).length, examinados, emitidos, pulados },
+    { organizacoes: organizacoes.length, examinados, emitidos, pulados },
     { requestId },
   );
 }

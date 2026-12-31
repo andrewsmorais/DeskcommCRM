@@ -50,9 +50,14 @@ interface Props {
   capacidades: string[];
   /** O que ele nunca faz — as conferências antes de cada mensagem sair. */
   conferencias: string[];
+  /**
+   * A IA é da plataforma: o cliente não vê provedor nem chave (DECISOES-DO-DONO),
+   * então mandá-lo "colar a chave" aponta para uma tela que ele não tem.
+   */
+  iaDaPlataforma?: boolean;
 }
 
-export function SetupAiForm({ capacidades, conferencias }: Props) {
+export function SetupAiForm({ capacidades, conferencias, iaDaPlataforma = false }: Props) {
   const t = useT();
   const [name, setName] = useState("Atendente IA");
   const [jeito, setJeito] = useState<PromptTemplate>("ecommerce_friendly");
@@ -223,7 +228,35 @@ export function SetupAiForm({ capacidades, conferencias }: Props) {
         </div>
       )}
 
-      {causa === "chave" && (
+      {iaDaPlataforma && (causa === "chave" || causa === "modelo") && (
+        <div
+          role="alert"
+          className="space-y-3 rounded-md border border-amber-300/60 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-950/20"
+        >
+          <p className="text-sm font-medium">
+            {t("Seu atendente foi criado, mas ainda não está no ar.")}
+          </p>
+          <p className="text-sm">
+            {t(
+              "A inteligência artificial do sistema ainda não está pronta. Você não precisa configurar nada: siga em frente e fale com o suporte para colocarmos ele no ar.",
+            )}
+          </p>
+          <div className="flex sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                window.location.href = "/onboarding";
+              }}
+              className="w-full sm:w-auto"
+            >
+              {t("Continuar sem publicar")}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {!iaDaPlataforma && causa === "chave" && (
         <div
           role="alert"
           className="space-y-3 rounded-md border border-amber-300/60 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-950/20"
@@ -270,7 +303,7 @@ export function SetupAiForm({ capacidades, conferencias }: Props) {
         </div>
       )}
 
-      {causa === "modelo" && (
+      {!iaDaPlataforma && causa === "modelo" && (
         <div
           role="alert"
           className="space-y-3 rounded-md border border-amber-300/60 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-950/20"

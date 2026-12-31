@@ -422,4 +422,33 @@ describe("DELETE /api/v1/billing/trocar-plano", () => {
       expect.objectContaining({ action: "billing.plan_change_canceled" }),
     );
   });
+
+  it("desistir do downgrade devolve o preço COMBINADO, não o da tabela (run-11, PG-9)", async () => {
+    const comTroca = (o: Partial<OrganizationBilling>) =>
+      vi.mocked(getOrganizationBilling).mockResolvedValue({
+        ok: true,
+        billing: assinatura({
+          plan_slug: "escala",
+          plan_type: "escala",
+          contracted_amount_cents: 25000,
+          troca: {
+            plano: "essencial",
+            tipo: "downgrade",
+            efetiva_em: new Date(Date.now() + 15 * 86_400_000).toISOString(),
+            valor_cents: null,
+            link: null,
+            pedida_em: null,
+            pagamento_id: null,
+          },
+          ...o,
+        }),
+      });
+    comTroca({});
+    expect((await DELETE()).status).toBe(200);
+    expect(atualizarValorDaAssinatura).toHaveBeenLastCalledWith("sub_recorrencia", 25000);
+    // Contratado de um plano que já não é o em vigor: vale a tabela.
+    comTroca({ plan_slug: "impulso" });
+    expect((await DELETE()).status).toBe(200);
+    expect(atualizarValorDaAssinatura).toHaveBeenLastCalledWith("sub_recorrencia", 14990);
+  });
 });

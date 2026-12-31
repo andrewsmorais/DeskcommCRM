@@ -73,14 +73,22 @@ import { IDIOMA_PADRAO, normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas
 import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { canalDoLembrete } from "@/lib/agenda/canal-do-lembrete";
 import { moldeDoDegrau } from "@/lib/agenda/lembretes";
 import { autorizaCron } from "@/lib/auth/cron-auth";
 import { recursoOcioso } from "@/lib/cron/piso-ocioso";
 
 export const dynamic = "force-dynamic";
 
-/** Teto de compromissos examinados por rodada — a varredura roda a cada 5 min. */
-const LIMITE_DA_VARREDURA = 200;
+/**
+ * Tamanho da PÁGINA, e não o fim da varredura: a lista junta todas as empresas
+ * da instalação, e parar nos 200 mais próximos fazia o "um dia antes" de quem
+ * vinha depois sair com horas de atraso (auditoria run-11, F6).
+ */
+const COMPROMISSOS_POR_PAGINA = 500;
+
+/** O cron roda a cada 5 min: a rodada para antes, e a próxima segue de onde faltou. */
+const TEMPO_DA_RODADA_MS = 4 * 60_000;
 
 /** Maior antecedência aceita pela coluna (43200 min = 30 dias). */
 const MAIOR_ANTECEDENCIA_MS = 43_200 * 60_000;
@@ -268,36 +276,39 @@ async function handle(req: NextRequest): Promise<Response> {
   // `!inner` no tipo: só interessa compromisso cujo TIPO pede lembrete. O corte
   // por `starts_at` usa a maior antecedência possível — o corte fino, que depende
   // do `reminder_minutes_before` de cada linha, é `estaNaHora` logo abaixo.
-  const { data, error } = await admin
-    .from("calendar_appointments")
-    .select(
-      "id, organization_id, contact_id, title, starts_at, location_details, reminder_sent_offsets_minutes, " +
-        "calendar_event_types!inner(name, reminder_enabled, reminder_minutes_before, reminder_extra_offsets_minutes, reminder_template_name, reminder_body, reminder_bodies, location_details)",
-    )
-    .eq("status", "confirmed")
-    .eq("calendar_event_types.reminder_enabled", true)
-    .not("contact_id", "is", null)
-    // ⚠️ NÃO se filtra por `reminder_sent_at is null` aqui, e a ausência é a
-    // feature: com ela, o compromisso que recebeu o aviso de um dia nunca
-    // voltaria para receber o de três horas. Quem decide o que falta é
-    // `degrausPendentes`, sobre `reminder_sent_offsets_minutes`.
-    //
-    // O teto da varredura continua sendo o de sempre, e a ordem por `starts_at`
-    // crescente é o que o torna seguro: quando ele corta, corta os compromissos
-    // mais distantes, que só precisam do degrau mais antecipado e voltam nas
-    // próximas rodadas. Os próximos — os únicos com degrau curto vencendo —
-    // estão sempre no começo da lista.
-    .gt("starts_at", agora.toISOString())
-    .lte("starts_at", new Date(agora.getTime() + MAIOR_ANTECEDENCIA_MS).toISOString())
-    .order("starts_at", { ascending: true })
-    .limit(LIMITE_DA_VARREDURA);
+  const linhas: CompromissoAVencer[] = [];
+  for (;;) {
+    const { data, error } = await admin
+      .from("calendar_appointments")
+      .select(
+        "id, organization_id, contact_id, title, starts_at, location_details, reminder_sent_offsets_minutes, " +
+          "calendar_event_types!inner(name, reminder_enabled, reminder_minutes_before, reminder_extra_offsets_minutes, reminder_template_name, reminder_body, reminder_bodies, location_details)",
+      )
+      .eq("status", "confirmed")
+      .eq("calendar_event_types.reminder_enabled", true)
+      .not("contact_id", "is", null)
+      // ⚠️ NÃO se filtra por `reminder_sent_at is null` aqui, e a ausência é a
+      // feature: com ela, o compromisso que recebeu o aviso de um dia nunca
+      // voltaria para receber o de três horas. Quem decide o que falta é
+      // `degrausPendentes`, sobre `reminder_sent_offsets_minutes`.
+      //
+      // A ordem por `starts_at` crescente põe os mais urgentes na frente quando o
+      // tempo da rodada acaba; `id` desempata, para a página não repetir nem pular.
+      .gt("starts_at", agora.toISOString())
+      .lte("starts_at", new Date(agora.getTime() + MAIOR_ANTECEDENCIA_MS).toISOString())
+      .order("starts_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(linhas.length, linhas.length + COMPROMISSOS_POR_PAGINA - 1);
 
-  if (error) {
-    logger.error("[agenda-reminder] consulta falhou", { error: error.message, requestId });
-    return fail("internal_error", "Falha ao buscar compromissos.", 500, { requestId });
+    if (error) {
+      logger.error("[agenda-reminder] consulta falhou", { error: error.message, requestId });
+      return fail("internal_error", "Falha ao buscar compromissos.", 500, { requestId });
+    }
+
+    const pagina = (data ?? []) as unknown as CompromissoAVencer[];
+    linhas.push(...pagina);
+    if (pagina.length < COMPROMISSOS_POR_PAGINA) break;
   }
-
-  const linhas = (data ?? []) as unknown as CompromissoAVencer[];
   let enviados = 0;
   let pulados = 0;
   const motivos: Record<string, number> = {};
@@ -307,6 +318,10 @@ async function handle(req: NextRequest): Promise<Response> {
   };
 
   for (const linha of linhas) {
+    if (Date.now() - agora.getTime() > TEMPO_DA_RODADA_MS) {
+      pular("tempo_da_rodada");
+      continue;
+    }
     const tipo = tipoDe(linha);
     if (!tipo) {
       pular("sem_tipo");
@@ -347,20 +362,24 @@ async function handle(req: NextRequest): Promise<Response> {
       continue;
     }
 
-    const { data: canal } = await admin
-      .from("channel_sessions")
-      .select("id")
-      .eq("organization_id", org)
-      .eq("status", "WORKING")
-      .limit(1)
-      .maybeSingle();
-
-    if (!canal) {
+    let canalId: string | null;
+    try {
+      canalId = await canalDoLembrete(admin, org, contato.id, agora);
+    } catch (err) {
+      logger.error("[agenda-reminder] leitura do canal falhou", {
+        appointmentId: linha.id,
+        error: err instanceof Error ? err.message : String(err),
+        requestId,
+      });
+      pular("erro_na_leitura_do_canal");
+      continue;
+    }
+    if (!canalId) {
       pular("sem_canal");
       continue;
     }
 
-    const foraDaJanela = await adiarAteAJanelaAbrir(admin, org, canal.id);
+    const foraDaJanela = await adiarAteAJanelaAbrir(admin, org, canalId);
     if (foraDaJanela) {
       pular("fora_da_janela");
       continue;
@@ -395,10 +414,30 @@ async function handle(req: NextRequest): Promise<Response> {
       tipoNome: tipo.name,
     });
 
-    await espacarEnvio(canal.id);
+    // RESERVA ANTES DE ENVIAR, casando com o que foi lido. Duas rodadas que se
+    // cruzem (a anterior ainda enviando) leem a mesma linha; só uma reserva. E o
+    // compromisso remarcado ou cancelado depois da leitura não casa mais.
+    const jaEnviados = linha.reminder_sent_offsets_minutes ?? [];
+    // Reserva TODOS os degraus vencidos, não só o que motivou este texto: os
+    // outros já venceram, e deixá-los pendentes repetiria a mensagem.
+    const { data: reservado, error: erroDaReserva } = await admin
+      .from("calendar_appointments")
+      .update({ reminder_sent_offsets_minutes: [...new Set([...jaEnviados, ...pendentes])] })
+      .eq("id", linha.id)
+      .eq("organization_id", org)
+      .eq("status", "confirmed")
+      .eq("starts_at", linha.starts_at)
+      .eq("reminder_sent_offsets_minutes", `{${jaEnviados.join(",")}}`)
+      .select("id");
+    if (erroDaReserva || !reservado?.length) {
+      pular(erroDaReserva ? "erro_na_reserva" : "outra_rodada_ou_mudou");
+      continue;
+    }
+
+    await espacarEnvio(canalId);
 
     try {
-      const conversaId = await ensureConversation(admin, org, contato.id, canal.id);
+      const conversaId = await ensureConversation(admin, org, contato.id, canalId);
       // `webhook_source` é o ator que esta base dá a envio nascido de worker —
       // o mesmo que `lib/followup/enviar-texto-fixo.ts` usa. O `id` é o
       // compromisso, para o audit da mensagem correlacionar com a linha que a
@@ -415,24 +454,22 @@ async function handle(req: NextRequest): Promise<Response> {
         >[2],
       );
       // Carimba a TENTATIVA — o desfecho da entrega vive na mensagem.
-      //
-      // Carimba TODOS os degraus vencidos, não só o que motivou este texto: os
-      // outros já venceram, e deixá-los pendentes faria a próxima rodada mandar
-      // a mesma mensagem de novo.
       await admin
         .from("calendar_appointments")
-        .update({
-          reminder_sent_at: new Date().toISOString(),
-          reminder_sent_offsets_minutes: [
-            ...new Set([...(linha.reminder_sent_offsets_minutes ?? []), ...pendentes]),
-          ],
-        })
+        .update({ reminder_sent_at: new Date().toISOString() })
         .eq("id", linha.id)
         .eq("organization_id", org);
       enviados += 1;
     } catch (err) {
       const mensagem = err instanceof Error ? err.message : String(err);
       logger.error("[agenda-reminder] envio falhou", { appointmentId: linha.id, error: mensagem, requestId });
+      // Nada saiu: devolve a reserva, e a próxima rodada tenta de novo.
+      await admin
+        .from("calendar_appointments")
+        .update({ reminder_sent_offsets_minutes: jaEnviados })
+        .eq("id", linha.id)
+        .eq("organization_id", org)
+        .eq("starts_at", linha.starts_at);
       pular("erro_no_envio");
     }
   }

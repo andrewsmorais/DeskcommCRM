@@ -60,6 +60,54 @@ export interface Queryable {
 
 // Serializa claimers (vizinho do lock do migrate, 727257): contar 'running' +
 // reservar capacidade vira atômico — o cap global nunca é excedido por corrida.
+/** Era para responder o cliente, e nada saiu? (Pode ter saído e o fechamento falhar.) */
+const FICOU_SEM_RESPOSTA = `(m.kind = 'inbound_turn' and not exists (
+         select 1 from send_ledger l
+          where l.organization_id = m.organization_id and l.job_id = m.id
+            and l.status in ('accepted', 'queued')))`;
+
+/**
+ * O QUE ACONTECE QUANDO UM JOB MORRE — o mesmo nas duas mortes (`failJob` e o reaper).
+ *
+ * `mortos` é a CTE do chamador com as linhas que acabaram de virar `dead`.
+ *
+ * A empresa lê um aviso NEUTRO: o erro cru traz provedor e modelo, que são do dono da
+ * plataforma, e continua em `last_error`. Quando o job existia para responder alguém, o
+ * aviso aponta a CONVERSA (antes apontava a linha da fila, e ninguém sabia qual cliente
+ * ficou esperando) e ela vai para a fila humana: a IA fica calada nela por uma hora, o
+ * tempo de alguém atender, e volta sozinha depois. Conversa com atendente ou encerrada
+ * não é tocada.
+ */
+const aoMorrer = (mortos: string): string => `
+     fila_humana as (
+       update conversations c
+          set status = case when c.status = 'ai_handling' then 'pending' else c.status end,
+              bot_silenced_until = greatest(c.bot_silenced_until, now() + interval '60 minutes'),
+              last_handoff_at = now(),
+              last_handoff_reason = 'A IA não conseguiu responder'
+         from ${mortos} m
+        where m.status = 'dead' and ${FICOU_SEM_RESPOSTA}
+          and c.organization_id = m.organization_id
+          and c.id::text = m.payload->>'conversation_id'
+          and c.assigned_to_user_id is null
+          and c.status not in ('closed', 'resolved', 'archived')
+     ),
+     alert as (
+       insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
+       select m.organization_id, 'job_dead', 'critical',
+              case when ${FICOU_SEM_RESPOSTA} then 'A IA não conseguiu responder um cliente'
+                   else 'Uma tarefa do assistente não foi concluída' end,
+              case when ${FICOU_SEM_RESPOSTA}
+                   then 'Tentamos algumas vezes e a resposta automática não saiu. Abra a conversa e responda o cliente.'
+                   else 'O assistente tentou algumas vezes e parou. Se for preciso, conclua pela tela.' end,
+              case when c.id is null then 'job_queue' else 'conversation' end,
+              coalesce(c.id, m.id)
+       from ${mortos} m
+       left join conversations c
+         on c.organization_id = m.organization_id and c.id::text = m.payload->>'conversation_id'
+       where m.status = 'dead'
+     )`;
+
 const CLAIM_LOCK_KEY = 727258;
 
 export interface EnqueueInput {
@@ -313,21 +361,7 @@ export async function failJob(
        where id = $1 and status = 'running' and locked_by = $2 and ($4::timestamptz is null or locked_at=$4)
        returning *
      ),
-     alert as (
-       insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
-       select organization_id, 'job_dead', 'critical',
-              'Job descartado após esgotar tentativas',
-              -- O erro que matou o job vai JUNTO. Antes o corpo era só
-              -- 'kind=...; attempts=5' e jogava fora a única informação que
-              -- resolveria: o aviso existia, e não dizia nada. Caso real desta
-              -- VPS: 16 alertas críticos idênticos enquanto o erro guardado em
-              -- last_error dizia exatamente o que configurar.
-              'kind=' || kind || '; attempts=' || attempts
-                || coalesce(chr(10) || 'Motivo: ' || left(last_error, 400), ''),
-              'job_queue', id
-       from updated
-       where status = 'dead'
-     )
+${aoMorrer('updated')}
      select * from updated`,
     [jobId, workerId, normalizeError(error), acquiredAt ?? null],
   );
@@ -406,27 +440,11 @@ export async function reapExpiredJobs(
            locked_by = null, locked_at = null,
            last_error = coalesce(last_error, 'visibility timeout excedido (worker morto?)')
        where status = 'running' and locked_at < now() - ($1 * interval '1 millisecond')
-       -- last_error PRECISA sair no returning: a CTE do alerta abaixo só
-       -- enxerga as colunas devolvidas aqui, não as da tabela. Faltando ela, a
-       -- query inteira morre com "column last_error does not exist" — e como
-       -- este reap roda no BOOT do worker, o worker não subia.
-       returning id, organization_id, kind, attempts, status, last_error
+       -- payload PRECISA sair no returning: aoMorrer só enxerga as colunas
+       -- devolvidas aqui. Faltando uma, a query morre — e este reap roda no BOOT.
+       returning id, organization_id, kind, status, payload
      ),
-     alert as (
-       insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
-       select organization_id, 'job_dead', 'critical',
-              'Job descartado após esgotar tentativas',
-              -- O erro que matou o job vai JUNTO. Antes o corpo era só
-              -- 'kind=...; attempts=5' e jogava fora a única informação que
-              -- resolveria: o aviso existia, e não dizia nada. Caso real desta
-              -- VPS: 16 alertas críticos idênticos enquanto o erro guardado em
-              -- last_error dizia exatamente o que configurar.
-              'kind=' || kind || '; attempts=' || attempts
-                || coalesce(chr(10) || 'Motivo: ' || left(last_error, 400), ''),
-              'job_queue', id
-       from expired
-       where status = 'dead'
-     )
+${aoMorrer('expired')}
      select id, status from expired`,
     [opts.visibilityTimeoutMs],
   );

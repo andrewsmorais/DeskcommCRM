@@ -269,7 +269,10 @@ describe("failJob: backoff exponencial no retry", () => {
     );
     expect(alertas).toHaveLength(1);
     expect(alertas[0]!.severity).toBe("critical");
-    expect(alertas[0]!.body).toContain("429 rate limit");
+    // O motivo cru cita provedor e modelo: fica em `last_error` e vai ao dono da plataforma,
+    // nunca à Central da empresa (auditoria run-11, AG-7).
+    expect(alertas[0]!.body).not.toContain("429 rate limit");
+    expect(morto?.last_error).toContain("429 rate limit");
   });
 
   it("a espera de SESSÃO não herda o backoff — rescheduleJob continua com o próprio atraso", async () => {

@@ -184,6 +184,9 @@ describe("camada semântica no envio fixo — a escolha da organização alcanç
 
     expect(runBeforeSend).toHaveBeenCalledTimes(1);
     expect(classificadorRecebido()).toBe(false);
+    // Texto escrito por uma pessoa se repete por natureza: medido contra os vizinhos,
+    // o lembrete de carrinho era cancelado a partir do 3º cliente.
+    expect((runBeforeSend.mock.calls[0]?.[0] as { enforceSpinning?: boolean }).enforceSpinning).toBe(false);
   });
 
   it("controle positivo: a cadeia foi mesmo exercitada, com corpo e destino", async () => {

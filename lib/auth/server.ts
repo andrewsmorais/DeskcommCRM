@@ -9,6 +9,7 @@ import { combinarInterfaces } from "@/lib/navigation/interface";
  * intentional here because we resolve the user from the validated JWT first
  * and then filter by `user_id` (a trusted source).
  */
+import { utilizaveisPrimeiro } from "@/lib/auth/ordem-das-organizacoes";
 import { readSupportContext } from "@/lib/impersonate/support";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -231,7 +232,7 @@ export const loadAuthUser = cache(async (): Promise<AuthUser | null> => {
   }
 
   const rows = (rawMemberships ?? []) as RawMembershipRow[];
-  const memberships: UserOrgMembership[] = rows.map((row) => {
+  let memberships: UserOrgMembership[] = rows.map((row) => {
     const orgs = row.organizations;
     const org = Array.isArray(orgs) ? (orgs[0] ?? null) : orgs;
     const empresas = row.interface_da_empresa;
@@ -249,6 +250,16 @@ export const loadAuthUser = cache(async (): Promise<AuthUser | null> => {
       organization_status: org?.status ?? null,
     };
   });
+
+  // Sem o cookie, vale a primeira da lista (`escolherMembroAtivo`): quem participa de
+  // duas empresas caía sempre na mais antiga, mesmo sem plano. Reordenar AQUI mantém
+  // idioma e organização ativa saindo da mesma escolha.
+  if (memberships.length > 1) {
+    const daVez = (await cookies()).get(ACTIVE_ORG_COOKIE)?.value;
+    if (!memberships.some((m) => m.organization_id === daVez)) {
+      memberships = await utilizaveisPrimeiro(memberships, { isento: Boolean(paRow) });
+    }
+  }
 
   const support = await readSupportContext(supabase);
   const fullName = (user.user_metadata?.full_name as string | undefined) ?? null;

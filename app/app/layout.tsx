@@ -127,21 +127,23 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     enrolled = isEnrolled;
     needsMfaGate = mfaRequired;
 
-    if (orgRow && !orgRow.onboarded_at && !user.support) redirect("/onboarding");
+    const acesso = leituraDoPlanoDaOrg
+      ? decidirAcessoPeloPlano(leituraDoPlanoDaOrg, {
+          isento: user.is_platform_admin || Boolean(user.support),
+        })
+      : null;
+    const semAssinatura = acesso?.liberado === false;
+    // Cobrança e dados da conta abrem mesmo antes de o assistente terminar: sem isto,
+    // o "Ver cobrança" de quem ainda não pagou voltava para a tela de onde saiu.
+    const rotaLivre =
+      semAssinatura && rotaAbertaSemAssinatura((await headers()).get("x-pathname"));
+    if (orgRow && !orgRow.onboarded_at && !user.support && !rotaLivre) redirect("/onboarding");
     if (orgRow?.status === "suspended") redirect("/account-suspended");
     // Sem assinatura ativa (nunca pagou, teste vencido, atraso), o CRM fecha e
     // fica só o caminho para o plano e para os próprios dados. O super-admin e a
     // sessão de suporte passam. Regra em lib/billing/exigencia.ts — a mesma que
     // o motor do agente aplica antes de gastar a chave da plataforma.
-    if (leituraDoPlanoDaOrg) {
-      const acesso = decidirAcessoPeloPlano(leituraDoPlanoDaOrg, {
-        isento: user.is_platform_admin || Boolean(user.support),
-      });
-      if (!acesso.liberado) {
-        const pathname = (await headers()).get("x-pathname");
-        if (!rotaAbertaSemAssinatura(pathname)) redirect("/assinatura");
-      }
-    }
+    if (semAssinatura && !rotaLivre) redirect("/assinatura");
     // G4-02: expõe visibility_mode ao client (inbox decide visões visíveis).
     // Fonte confiável (admin client, org do cookie validado) — nunca do body.
     const mode = (orgRow?.settings as { visibility_mode?: VisibilityMode } | null)?.visibility_mode;

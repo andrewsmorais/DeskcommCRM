@@ -29,6 +29,7 @@ import {
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { motivoDaRecusaDeDestino } from "@/lib/automation/destinos-internos-autorizados";
+import { avisarDonoDaPlataforma } from "@/lib/agent-engine/db/aviso-ao-dono";
 import { DETALHE_TECNICO } from "@/lib/event-log/aviso-de-evento-morto";
 
 export const MEDIA_DERIVE_CONSUMER_KEY = "media_derive_v1";
@@ -648,22 +649,27 @@ export { MARCADOR_NAO_LIDA };
  * Fire-and-forget: falhar ao avisar não pode derrubar a derivação da mídia.
  */
 /**
- * O título e o corpo do aviso `midia_nao_lida`. Primeiro o que houve e o que
- * fazer, em português; a frase crua do provedor, quando existe, no fim e
- * rotulada (`DETALHE_TECNICO`) — mesma regra do aviso de evento morto.
+ * Os dois textos do aviso. A empresa lê o que houve e o que fazer; o motivo, que fala de
+ * provedor, modelo e chave, vai só a quem administra a plataforma e pode mexer neles.
  */
 export function textoDoAvisoDeMidiaNaoLida(aviso: {
   tipo: string;
   motivo: string;
   consequencia: string;
   detalheTecnico?: string;
-}): { title: string; body: string } {
+}): { empresa: { title: string; body: string }; dono: { titulo: string; corpo: string } } {
   return {
-    title: `O agente não conseguiu ler ${aviso.tipo} que o cliente enviou`,
-    body:
-      `Motivo: ${aviso.motivo}. ${aviso.consequencia} ` +
-      `Para resolver, ajuste o modelo desse ponto em Agente de IA → Provedores, ou cadastre a chave necessária em Credenciais.` +
-      (aviso.detalheTecnico ? ` ${DETALHE_TECNICO} ${aviso.detalheTecnico}` : ""),
+    empresa: {
+      title: `O agente não conseguiu ler ${aviso.tipo} que o cliente enviou`,
+      body: `${aviso.consequencia} Se a mensagem for importante, abra a conversa e responda você. O suporte já recebeu os detalhes.`,
+    },
+    dono: {
+      titulo: `A IA não está lendo ${aviso.tipo} dos clientes`,
+      corpo:
+        `Motivo: ${aviso.motivo}. ` +
+        `Para resolver, ajuste o modelo desse ponto em Agente de IA → Provedores, ou cadastre a chave necessária em Credenciais.` +
+        (aviso.detalheTecnico ? ` ${DETALHE_TECNICO} ${aviso.detalheTecnico}` : ""),
+    },
   };
 }
 
@@ -691,6 +697,7 @@ async function avisarMidiaNaoLida(
       .maybeSingle();
     if (jaAberto) return;
 
+    const texto = textoDoAvisoDeMidiaNaoLida({ tipo, motivo, consequencia, detalheTecnico });
     // `warn`, não `warning`: o CHECK de `agent_inbox_items.severity` aceita
     // info|warn|critical. Com o valor errado o INSERT era recusado com 23514 —
     // e o aviso NUNCA abria. A Central ficava vazia exatamente no caso que esta
@@ -699,7 +706,7 @@ async function avisarMidiaNaoLida(
       organization_id: organizationId,
       kind: "midia_nao_lida",
       severity: "warn",
-      ...textoDoAvisoDeMidiaNaoLida({ tipo, motivo, consequencia, detalheTecnico }),
+      ...texto.empresa,
     });
     // E o retorno é CONFERIDO. O supabase-js devolve `{ error }` em vez de
     // lançar, então o `catch` abaixo era inalcançável para erro de banco: a
@@ -712,6 +719,7 @@ async function avisarMidiaNaoLida(
         error: error.message,
       });
     }
+    await avisarDonoDaPlataforma(derivePool(), { ...texto.dono, organizationId });
   } catch (err) {
     logger.warn("[media-derive] não consegui abrir o aviso de mídia não lida", {
       organization_id: organizationId,

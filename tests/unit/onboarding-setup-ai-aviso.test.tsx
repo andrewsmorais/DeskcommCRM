@@ -32,11 +32,12 @@ import { SetupAiForm } from "@/app/onboarding/setup-ai/_form";
  * mesmas fontes que o runtime usa. Aqui são fixas de propósito: o que está sob
  * teste é o que a tela diz quando a publicação falha, não o catálogo.
  */
-function montar() {
+function montar(iaDaPlataforma = false) {
   return (
     <SetupAiForm
       capacidades={["Ver os clientes", "Mover o negócio no funil"]}
       conferencias={["Respeitar quem pediu para parar"]}
+      iaDaPlataforma={iaDaPlataforma}
     />
   );
 }
@@ -134,5 +135,23 @@ describe("setup de IA: o que a tela diz quando o agente fica rascunho", () => {
     await enviar();
 
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+});
+
+describe("cliente da plataforma: a IA não é assunto dele", () => {
+  it.each(["chave", "modelo"] as const)("sem %s, não pede chave nem nomeia provedor", async (causa) => {
+    createDefaultAgentMock.mockResolvedValue({
+      ok: true,
+      agent_id: "a1",
+      publish_blocked_by: causa,
+      provider: "anthropic",
+    });
+    render(montar(true));
+    await enviar();
+
+    const aviso = await screen.findByRole("alert");
+    expect(aviso).toHaveTextContent(/fale com o suporte/i);
+    expect(aviso.textContent).not.toMatch(/anthropic|chave|credenciais|provedor/i);
+    expect(screen.getByRole("button", { name: /continuar sem publicar/i })).toBeInTheDocument();
   });
 });

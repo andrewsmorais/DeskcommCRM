@@ -2,7 +2,7 @@ import {sendWithLedger,supabaseSendLedger} from "@/lib/agent-engine/edge/crm/sen
 import { randomUUID } from "node:crypto";
 import { assertAgendaEffectSupabase } from "@/lib/agenda/efeito";
 import { AgendaPuladoError, MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
-import { escolhaDoFluxo } from "@/lib/agenda/escolha-no-envio-leitura";
+import { escolhaDoFluxo, followupPublicadoSupabase } from "@/lib/agenda/escolha-no-envio-leitura";
 import { AgendaDeferredError } from "@/lib/agenda/protecao-followup";
 import { parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
@@ -14,10 +14,21 @@ import { decidirElegibilidadeDaConversaViaSupabase } from "@/lib/ai/elegibilidad
 import { ttlDaAutorizacaoMs } from "@/lib/ai/elegibilidade/gate";
 import { createSupabaseAdminClient, type FollowupJobRequest } from "@/lib/followup/engine";
 import type { EnrollmentRow } from "@/lib/followup/node-handlers";
-import { completeTurnForEnrollment, type TurnBridgeAdminClient } from "@/lib/followup/turn-bridge";
+import { proximaAberturaDoFollowup } from "@/lib/agent-engine/agent/janela-de-followup";
+import { adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
+import { canalAceitaTextoLivreAgora } from "@/lib/channels/janela";
+import { completeTurnForEnrollment, type TurnBridgeAdminClient, type TurnResult } from "@/lib/followup/turn-bridge";
 import { logger } from "@/lib/logger";
+import { fusoUtilizavel } from "@/lib/tempo/fusos";
+import { depsDoRitmo, registrarEnvioPorToken, segurarEnvioPorToken } from "@/lib/messaging/ritmo-do-envio-por-token";
 import { classificarMidiaComLegenda, type TipoDeMidiaComLegenda } from "@/lib/messaging/media/midia-com-legenda";
 import { recusaDeMidiaForaDaJanela } from "@/lib/messaging/media/recusa-de-midia-fora-da-janela";
+
+/** O que a fila mostra a quem pergunta por que a mensagem não saiu. */
+export const MOTIVO_NAO_ELEGIVEL =
+  "A conversa está com uma pessoa da equipe ou fora do atendimento automático.";
+export const MOTIVO_JANELA_24H =
+  "A janela de 24 horas deste canal está fechada: fora dela só um modelo aprovado pode sair.";
 
 function ponteSupabase(admin: SupabaseClient): TurnBridgeAdminClient {
   const base = createSupabaseAdminClient(admin);
@@ -55,6 +66,65 @@ function ponteSupabase(admin: SupabaseClient): TurnBridgeAdminClient {
  */
 function fimDoMilissegundoCorrente(): string {
   return new Date(Date.now() + 1).toISOString();
+}
+
+/**
+ * QUANDO ESTE ENVIO PODE SAIR — `null` = agora; ISO = a próxima hora em que pode.
+ *
+ * ⚠️ O ATALHO NÃO É EXCEÇÃO À "PROTEÇÃO DE ENVIO" (auditoria run-11, F2). O
+ * worker consulta a faixa do agente e a janela, o teto e o espaçamento do número
+ * antes de falar com o cliente; este caminho não consultava nada disso e, por
+ * rodar colado ao tique que cria o job, costumava chegar primeiro: o lembrete
+ * saía às 3h da manhã com "7h às 22h" configurado na tela.
+ *
+ * Nenhuma regra nova: a faixa do agente é `proximaAberturaDoFollowup`, a janela
+ * é `adiarAteAJanelaAbrir` (a mesma da automação) e o ritmo é o de
+ * `ritmo-do-envio-por-token.ts`, que lê e escreve o `pacing_ledger` do agente.
+ */
+async function horaPermitida(
+  admin: SupabaseClient,
+  alvo: { organizationId: string; enrollmentId: string; channelSessionId: string },
+  agora: Date,
+): Promise<string | null> {
+  const [followup, { data: org, error }] = await Promise.all([
+    followupPublicadoSupabase(admin, alvo.organizationId, alvo.enrollmentId),
+    admin.from("organizations").select("timezone").eq("id", alvo.organizationId).maybeSingle(),
+  ]);
+  if (error) throw new Error(error.message);
+  const fuso = fusoUtilizavel((org as { timezone?: string | null } | null)?.timezone);
+  const doAgente = proximaAberturaDoFollowup(followup, fuso, agora);
+  if (doAgente) return doAgente.toISOString();
+  return adiarAteAJanelaAbrir(admin, alvo.organizationId, alvo.channelSessionId, agora);
+}
+
+/**
+ * Guarda o envio para `quando`: um job novo com a mesma carga, como o worker faz
+ * (`rescheduleReentry`). Job novo, e não o mesmo adiado, porque o registro do
+ * adiamento na inscrição é único POR JOB. Idempotente pelo job de origem.
+ */
+async function reagendar(
+  admin: SupabaseClient,
+  job: { id: string; organization_id: string; contact_id: string; payload: unknown },
+  quando: string,
+): Promise<void> {
+  const { data: ja, error: jaErr } = await admin
+    .from("job_queue")
+    .select("id")
+    .eq("organization_id", job.organization_id)
+    .eq("kind", "followup_turn")
+    .eq("payload->>reschedule_of", job.id)
+    .limit(1)
+    .maybeSingle();
+  if (jaErr) throw new Error(jaErr.message);
+  if (ja) return;
+  const { error } = await admin.from("job_queue").insert({
+    organization_id: job.organization_id,
+    contact_id: job.contact_id,
+    kind: "followup_turn",
+    run_after: quando,
+    payload: { ...((job.payload ?? {}) as Record<string, unknown>), reschedule_of: job.id },
+  });
+  if (error) throw new Error(error.message);
 }
 
 /** Envia o texto fixo do fluxo neste request — sem cron e sem agent-worker. */
@@ -101,6 +171,20 @@ export async function enviarTextoFixoPendente(
     if (claimErr) throw new Error(claimErr.message);
     if (!claimed) continue;
     const jobClaim={worker_id:claimed.locked_by as string,acquired_at:claimed.locked_at as string};
+    // PULAR É UM DESFECHO, e volta para a inscrição. Só fechar o job deixava o
+    // fluxo esperando um turno que ninguém ia concluir: horas depois ele virava
+    // `dead` e a Central avisava "parou de tentar", com tudo funcionando.
+    const concluir = (result: TurnResult) =>
+      completeTurnForEnrollment(ponte, job.organization_id, enrollmentId, nodeId, result, undefined, job.id, jobClaim);
+    const pular = async (motivo: string) => {
+      await concluir({ kind: "skipped", reason: motivo });
+      await settle(job.organization_id, job.id, jobClaim.acquired_at, true, motivo);
+    };
+    const adiar = async (quando: string, motivo: string) => {
+      await reagendar(admin, { id: job.id, organization_id: job.organization_id, contact_id: contactId, payload: job.payload }, quando);
+      await concluir({ kind: "deferred", until: new Date(quando), reason: motivo });
+      await settle(job.organization_id, job.id, jobClaim.acquired_at, true, motivo);
+    };
 
     try {
       const { data: enr } = await admin
@@ -132,7 +216,7 @@ export async function enviarTextoFixoPendente(
             enrollment_id: enrollmentId,
             motivo: classificada.motivo,
           });
-          await settle(job.organization_id, job.id, jobClaim.acquired_at, true, classificada.motivo);
+          await pular(classificada.motivo);
           continue;
         }
         midia = { type: classificada.type, mime: classificada.mime };
@@ -155,7 +239,7 @@ export async function enviarTextoFixoPendente(
           conversation_id: conversationId,
           motivo: elegib.motivo,
         });
-        await settle(job.organization_id,job.id,jobClaim.acquired_at,true);
+        await pular(MOTIVO_NAO_ELEGIVEL);
         continue;
       }
 
@@ -178,8 +262,7 @@ export async function enviarTextoFixoPendente(
           motivo: MOTIVO_DO_PULO,
           appointment_id: err.protection.appointment_id,
         });
-        await completeTurnForEnrollment(ponte, job.organization_id, enrollmentId, nodeId, { kind: "skipped", reason: MOTIVO_DO_PULO }, undefined, job.id, jobClaim);
-        await settle(job.organization_id, job.id, jobClaim.acquired_at, true, MOTIVO_DO_PULO);
+        await pular(MOTIVO_DO_PULO);
         continue;
       }
       // CANAL OFICIAL, JANELA FECHADA: a mídia não sai, e o texto NÃO sai sozinho.
@@ -190,9 +273,63 @@ export async function enviarTextoFixoPendente(
           agora: new Date(),
         });
         if (recusa) {
-          await settle(job.organization_id, job.id, jobClaim.acquired_at, true, recusa);
+          await pular(recusa);
           continue;
         }
+      }
+      const { data: conversa, error: erroDaConversa } = await admin
+        .from("conversations")
+        .select("last_inbound_at, channel_session_id, channel_sessions:channel_session_id(provider)")
+        .eq("organization_id", job.organization_id as string)
+        .eq("id", conversationId)
+        .maybeSingle();
+      if (erroDaConversa) throw new Error(erroDaConversa.message);
+      const canal = conversa as unknown as {
+        last_inbound_at: string | null;
+        channel_session_id: string;
+        channel_sessions: { provider: string | null } | null;
+      } | null;
+      if (!canal) throw new Error("conversation_not_found");
+      const agora = new Date();
+      // Canal oficial com a janela de 24 h fechada recusa texto livre: o worker
+      // pula com motivo; aqui a mensagem "saía" e o cliente nunca recebia.
+      if (!canalAceitaTextoLivreAgora(canal.channel_sessions?.provider, canal.last_inbound_at, agora)) {
+        await pular(MOTIVO_JANELA_24H);
+        continue;
+      }
+      const espera = await horaPermitida(
+        admin,
+        { organizationId: job.organization_id as string, enrollmentId, channelSessionId: canal.channel_session_id },
+        agora,
+      );
+      if (espera) {
+        await adiar(espera, "outside_window");
+        continue;
+      }
+      // Espaçamento e teto diário do número (aquecimento incluído). Espera curta
+      // é feita aqui; teto atingido adia para quando o número puder.
+      const ritmo = await depsDoRitmo(admin);
+      let segurado;
+      try {
+        segurado = await segurarEnvioPorToken(ritmo, {
+          organizationId: job.organization_id as string,
+          channelSessionId: canal.channel_session_id,
+          requestId: job.id as string,
+        });
+      } catch (err) {
+        const liberaEm =
+          err instanceof ApiError && err.code === "rate_limited"
+            ? (err.details as { libera_em?: unknown } | undefined)?.libera_em
+            : undefined;
+        if (typeof liberaEm !== "string") throw err;
+        // O teto zera à meia-noite, que quase nunca é hora de mandar mensagem.
+        const abre = await horaPermitida(
+          admin,
+          { organizationId: job.organization_id as string, enrollmentId, channelSessionId: canal.channel_session_id },
+          new Date(liberaEm),
+        );
+        await adiar(abre ?? liberaEm, "daily_cap");
+        continue;
       }
       const resultado=await sendWithLedger(supabaseSendLedger(admin),{tenantId:job.organization_id,leadId:contactId,jobId:job.id,seq:1,body},async(key,messageId)=>sendMessageHandler(
         admin,
@@ -202,10 +339,9 @@ export async function enviarTextoFixoPendente(
           : {conversation_id:conversationId,type:"text",body,metadata:{idempotency_key:key}}) as Parameters<typeof sendMessageHandler>[2],
       ));
       if(resultado.kind!=="sent" && resultado.kind!=="already_sent") throw new Error(`message_${resultado.kind}`);
+      if (resultado.kind === "sent") await registrarEnvioPorToken(ritmo, job.organization_id as string, segurado, "sent");
       enviados++;
-      await completeTurnForEnrollment(ponte, job.organization_id, enrollmentId, nodeId, {
-        kind: "sent",
-      },undefined,job.id,jobClaim);
+      await concluir({ kind: "sent" });
       await settle(job.organization_id,job.id,jobClaim.acquired_at,true);
     } catch (err) {
       const message = err instanceof ApiError ? err.message : err instanceof Error ? err.message : String(err);

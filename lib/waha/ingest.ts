@@ -33,6 +33,8 @@ import { estamparAtribuicaoDoContato } from "@/lib/leads/atribuicao-de-anuncio";
 import { extrairEEstamparAtribuicaoGoogle } from "@/lib/plataformas-de-anuncio/google/atribuicao";
 import { extrairAtribuicaoWaha } from "@/lib/waha/atribuicao-de-anuncio";
 import { criarIngestDeGrupoDb, gravarMensagemDeGrupo } from "@/lib/grupos/ingest";
+import { normalizePhoneForDisplay, parseVcard } from "@/lib/messaging/contact-card";
+import { corpoDaLocalizacao, lerLocalizacao, type Localizacao } from "@/lib/messaging/localizacao";
 import type { RemetenteDeGrupo } from "@/lib/messaging/remetente-de-grupo";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { ackToStatus } from "@/lib/types/messaging";
@@ -336,7 +338,8 @@ export function verifyHmacSha512(
 }
 
 function previewFromMessage(p: WahaPayload): string {
-  if (p.body) return p.body.slice(0, 280);
+  const corpo = corpoRecebido(p);
+  if (corpo) return corpo.slice(0, 280);
   const t = resolveMessageType(p);
   return t !== "text" ? `[${t}]` : "";
 }
@@ -421,6 +424,9 @@ const NOWEB_MESSAGE_KEY_TYPE: Record<string, string> = {
 };
 
 export function resolveMessageType(p: WahaPayload): string {
+  if (localizacaoDe(p)) return "location";
+  // Vários contatos num cartão só: a tela do cartão mostra um. Vai como texto, com todos.
+  if (cartoesDe(p).length > 1) return "text";
   if (p.type) return mapWahaMessageType(p.type);
   const msg = p._data?.message;
   if (msg && typeof msg === "object") {
@@ -443,9 +449,91 @@ export function notifyNameOf(p: WahaPayload): string | null {
   return p._data?.notifyName ?? p._data?.pushName ?? null;
 }
 
+/** O conteúdo NOWEB da mensagem, fora dos envelopes que só o embrulham. */
+function conteudoDe(p: WahaPayload): Record<string, unknown> | null {
+  let msg = objetoSimples(p._data?.message);
+  for (let i = 0; msg && i < 3; i++) {
+    const envelope = msg.ephemeralMessage ?? msg.viewOnceMessage ?? msg.viewOnceMessageV2;
+    const dentro = objetoSimples(objetoSimples(envelope)?.message);
+    if (!dentro) break;
+    msg = dentro;
+  }
+  return msg;
+}
+
+/**
+ * O pino do WhatsApp (parado ou ao vivo). O NOWEB o manda em
+ * `locationMessage.degreesLatitude`, sem `body`; o WAHA também o publica em
+ * `location`; o WEBJS, em `_data.lat/lng`, com a miniatura do mapa no `body`.
+ */
+export function localizacaoDe(p: WahaPayload): Localizacao | null {
+  const msg = conteudoDe(p);
+  const pino = objetoSimples(msg?.locationMessage) ?? objetoSimples(msg?.liveLocationMessage);
+  return (
+    (pino &&
+      lerLocalizacao({
+        latitude: pino.degreesLatitude,
+        longitude: pino.degreesLongitude,
+        name: pino.name,
+        address: pino.address,
+      })) ??
+    lerLocalizacao(p.location) ??
+    (p.type === "location" ? lerLocalizacao(p._data) : null)
+  );
+}
+
+/** Os cartões de "enviar vários contatos": `contactsArrayMessage` (NOWEB) ou `vCards`. */
+function cartoesDe(p: WahaPayload): string[] {
+  const lista = objetoSimples(conteudoDe(p)?.contactsArrayMessage)?.contacts;
+  const brutos = Array.isArray(lista)
+    ? lista.map((c) => textoNaoVazio(objetoSimples(c)?.vcard) ?? textoNaoVazio(objetoSimples(c)?.displayName))
+    : Array.isArray(p.vCards)
+      ? p.vCards.map(textoNaoVazio)
+      : [];
+  return brutos.filter((c): c is string => c !== null).slice(0, 50);
+}
+
+function linhaDoCartao(cartao: string): string {
+  const c = parseVcard(cartao);
+  if (!c) return `👤 ${cartao}`;
+  return c.phone_number ? `👤 ${c.name}: ${normalizePhoneForDisplay(c.phone_number)}` : `👤 ${c.name}`;
+}
+
+/**
+ * Chaves do NOWEB que NÃO são algo que a pessoa mandou: sincronia, chave, edição,
+ * reação, voto. Também ficam aqui o texto e a mídia, que têm leitura própria.
+ */
+const CHAVES_QUE_NAO_SAO_MENSAGEM =
+  /^(protocol|senderKeyDistribution|fastRatchetKeySenderKeyDistribution|messageContextInfo|deviceSent|reaction|encReaction|pollUpdate|pollResultSnapshot|keepInChat|pinInChat|edited|secretEncrypted|encComment|encEventResponse|placeholder|stickerSyncRmr|statusMention|groupStatus|groupMention|statusNotification|messageHistory|album|call|bcall|scheduledCallEdit|requestPhoneNumber|lidMigration|newsletterAdmin|appState|initialSecurity|historySync|botInvoke|conversation|extendedText|image|sticker|video|ptv|audio|document)/;
+
+/** O tipo que a pessoa mandou e o CRM não sabe ler, ou null. */
+function tipoSemLeitura(p: WahaPayload): string | null {
+  const chaves = Object.keys(conteudoDe(p) ?? {});
+  return chaves.find((k) => /Message(V\d+)?$/.test(k) && !CHAVES_QUE_NAO_SAO_MENSAGEM.test(k)) ?? null;
+}
+
+const TEXTO_DE_TIPO_SEM_LEITURA =
+  "[Mensagem de um tipo que o CRM ainda não mostra. Abra o WhatsApp no celular para ver.]";
+
+/**
+ * O que gravar de uma mensagem RECEBIDA. Um tipo sem leitura entra com um aviso
+ * no lugar do conteúdo: calado, ninguém sabia que o cliente tinha escrito.
+ */
+function corpoRecebido(p: WahaPayload): string | null {
+  const corpo = bodyOf(p);
+  if (corpo || mediaUrlOf(p) || p.hasMedia) return corpo;
+  return tipoSemLeitura(p) ? TEXTO_DE_TIPO_SEM_LEITURA : null;
+}
+
 /** Corpo textual: WAHA nem sempre preenche `body` em cartões de contato NOWEB. */
 export function bodyOf(p: WahaPayload): string | null {
+  // O pino ANTES do `body`: no WEBJS ele traz a miniatura do mapa em base64.
+  const pino = localizacaoDe(p);
+  if (pino) return corpoDaLocalizacao(pino);
+  const cartoes = cartoesDe(p);
+  if (cartoes.length > 1) return cartoes.map(linhaDoCartao).join("\n");
   if (p.body) return p.body;
+  if (cartoes[0]) return cartoes[0];
   const msg = p._data?.message;
   if (!msg || typeof msg !== "object") return null;
   // `_data.message` é `unknown` no schema Zod (`lib/waha/envelope.ts`), de
@@ -594,9 +682,9 @@ function grupoDoEnvio(p: WahaPayload, chatId: string): string | null {
  * os audits `message.received`/`message.sent` e `pausarIaPorAtendimentoManual`
  * (a IA nunca responde em grupo — não há o que pausar).
  *
- * Falha de banco não sobe: a conversa individual também registra e segue quando
- * o INSERT falha, e um throw aqui só faria o provedor reentregar o que o dedup
- * por `external_id` já recusaria.
+ * Falha de banco SOBE, com a mesma régua da conversa individual
+ * (`lancarFalhaDeIngestao`): transitória pede a reentrega ao canal, e o dedup por
+ * `external_id` cuida da repetida. Engolida aqui, a mensagem do grupo sumia.
  */
 async function ingerirMensagemDeGrupo(
   admin: Admin,
@@ -615,7 +703,7 @@ async function ingerirMensagemDeGrupo(
       direction,
       externalId: p.id,
       type: resolveMessageType(p),
-      body: bodyOf(p),
+      body: direction === "inbound" ? corpoRecebido(p) : bodyOf(p),
       mediaUrl: mediaUrlOf(p),
       mediaMime: mediaMimeOf(p),
       temMidia: p.hasMedia === true,
@@ -625,10 +713,16 @@ async function ingerirMensagemDeGrupo(
       rawType: p.type ?? null,
     });
   } catch (err) {
+    const causa = err as { code?: unknown; message?: unknown } | null;
+    const detail = String(causa?.message ?? err);
     logger.error("waha.ingest: mensagem de grupo não gravada", {
       organization_id: session.organization_id,
       direcao: direction,
-      detail: err instanceof Error ? err.message : String((err as { message?: unknown })?.message ?? err),
+      detail,
+    });
+    lancarFalhaDeIngestao("messages.insert group", {
+      code: typeof causa?.code === "string" ? causa.code : null,
+      message: detail,
     });
   }
 }
@@ -825,7 +919,7 @@ async function handleInbound(
   }
   if (!p.id) return;
   // WAHA emite eventos vazios p/ status/read-receipt/presence — não viram mensagem.
-  const texto = bodyOf(p);
+  const texto = corpoRecebido(p);
   if (!texto && !mediaUrlOf(p) && !p.hasMedia) return;
   // Daqui para baixo era para ser uma mensagem de verdade: se o chat não é
   // endereçável, PERDEMOS uma — e isso precisa ser contável. O aviso fica depois
@@ -850,6 +944,7 @@ async function handleInbound(
     return;
   }
 
+  const pino = localizacaoDe(p);
   const contactId = await upsertContact(
     admin,
     session.organization_id,
@@ -897,7 +992,11 @@ async function handleInbound(
       sent_via: "external_device",
       sent_at: dataDoTimestamp(p.timestamp, now),
       delivered_at: now,
-      metadata: { raw_type: p.type, ack_name: p.ackName },
+      metadata: {
+        raw_type: p.type ?? tipoSemLeitura(p) ?? undefined,
+        ack_name: p.ackName,
+        ...(pino ? { location: pino } : {}),
+      },
     })
     .select("id")
     .maybeSingle();
@@ -1083,7 +1182,7 @@ async function handleOutboundFromUserPhone(
   // como `fromMe`, e só o dedup por `external_id` a reconhece como nossa.
   const grupo = grupoDoEnvio(p, chatId);
   if (!p.id) return;
-  if (!p.body && !mediaUrlOf(p) && !p.hasMedia) return;
+  if (!bodyOf(p) && !mediaUrlOf(p) && !p.hasMedia) return;
   // Idem inbound. Aqui o caso que mais dói é o chatId vazio: é literalmente o
   // defeito do #108 — mensagem que o dono digitou no celular sem `to`, sem id
   // composto e sem `from`. Se voltar a acontecer por um formato novo, agora sai
@@ -1191,6 +1290,7 @@ async function handleOutboundFromUserPhone(
   // conta (ver `lib/escalacao/comando-de-canal.ts`). Reconhecer não é aplicar:
   // quem decide se vale é o interruptor do agente, lá embaixo.
   const comando = lerComandoDeControle(bodyOf(p));
+  const pino = localizacaoDe(p);
 
   const now = new Date().toISOString();
   const { data: insertedOutbound, error: insertErr } = await admin
@@ -1210,7 +1310,7 @@ async function handleOutboundFromUserPhone(
       media_mime: mediaMimeOf(p),
       sent_via: "external_device",
       sent_at: dataDoTimestamp(p.timestamp, now),
-      metadata: { raw_type: p.type, fromMe: true },
+      metadata: { raw_type: p.type, fromMe: true, ...(pino ? { location: pino } : {}) },
     })
     .select("id")
     .maybeSingle();
@@ -1351,11 +1451,15 @@ async function handleAck(admin: Admin, session: Session, p: WahaPayload): Promis
   // inbound (que é full e sustenta o dedup 23505).
   const bare = bareWaMessageId(p.id);
   const candidates = bare === p.id ? [p.id] : [p.id, bare];
-  await admin
+  // SÓ AVANÇA: os acks podem chegar fora de ordem, e um "entregue" atrasado
+  // desfazia a "lida". Erro (-1) só vale para o que ainda não foi entregue.
+  const { error } = await admin
     .from("messages")
     .update(update)
     .eq("organization_id", session.organization_id)
-    .in("external_id", candidates);
+    .in("external_id", candidates)
+    .or(ack < 0 ? "ack.is.null,ack.lt.2" : ack === 0 ? "ack.lt.0" : `ack.is.null,ack.lt.${ack}`);
+  if (error) lancarFalhaDeIngestao("messages.update ack", error);
 }
 
 interface SessionStatusRow extends Session {
@@ -1413,6 +1517,46 @@ async function handleSessionStatus(
 }
 
 /**
+ * Muda a mensagem ALVO de uma edição ou de um "apagar para todos".
+ *
+ * A do cliente está gravada com o id composto (`false_<chat>_<id>`), a nossa só
+ * com a cauda, e o evento pode trazer qualquer um dos dois: casar só pela cauda
+ * nunca achava a mensagem do cliente. Como na reação (`gravarReacaoDeMensagem`):
+ * primeiro as formas exatas; se nenhuma casar, pelo final do id.
+ */
+async function mudarMensagemAlvo(
+  admin: Admin,
+  session: Session,
+  p: WahaPayload,
+  alvo: string,
+  mudanca: Record<string, unknown>,
+): Promise<void> {
+  const emGrupo = p.from?.endsWith("@g.us") === true;
+  // Em grupo o id composto termina no participante, e não no id da mensagem.
+  const cauda = emGrupo && alvo.includes("_") ? alvo : bareWaMessageId(alvo);
+  const autor = primeiroTexto(p.participant, p.author, p._data?.key?.participant);
+  const formas = new Set([alvo, cauda]);
+  for (const chat of [p.from, p.to]) {
+    if (!chat?.includes("@")) continue;
+    for (const lado of ["false", "true"]) {
+      formas.add(`${lado}_${chat}_${cauda}`);
+      if (emGrupo && autor) formas.add(`${lado}_${chat}_${cauda}_${autor}`);
+    }
+  }
+  const escrever = () =>
+    admin
+      .from("messages")
+      .update(mudanca)
+      .eq("organization_id", session.organization_id);
+  const exata = await escrever().in("external_id", [...formas]).select("id");
+  if (exata.error) lancarFalhaDeIngestao("messages.update alvo", exata.error);
+  // Abaixo de 16 caracteres o LIKE casaria outra mensagem por coincidência.
+  if ((exata.data ?? []).length > 0 || !/^[A-Za-z0-9]{16,}$/.test(cauda)) return;
+  const peloFinal = await escrever().like("external_id", `%\\_${cauda}`).select("id");
+  if (peloFinal.error) lancarFalhaDeIngestao("messages.update alvo", peloFinal.error);
+}
+
+/**
  * O autor editou a mensagem no aplicativo.
  *
  * O corpo é SOBRESCRITO, e não versionado: o que o CRM mostra tem que ser o que
@@ -1430,15 +1574,11 @@ async function handleMessageEdited(
   session: Session,
   p: WahaPayload,
 ): Promise<void> {
-  const alvo = bareWaMessageId(p.editedMessageId ?? "");
+  const alvo = p.editedMessageId ?? "";
   const corpo = typeof p.body === "string" ? p.body : null;
   if (!alvo || corpo === null) return;
 
-  await admin
-    .from("messages")
-    .update({ body: corpo, edited_at: new Date().toISOString() })
-    .eq("organization_id", session.organization_id)
-    .eq("external_id", alvo);
+  await mudarMensagemAlvo(admin, session, p, alvo, { body: corpo, edited_at: new Date().toISOString() });
 }
 
 /**
@@ -1455,14 +1595,10 @@ async function handleMessageRevoked(
   session: Session,
   p: WahaPayload,
 ): Promise<void> {
-  const alvo = bareWaMessageId(p.revokedMessageId ?? "");
+  const alvo = p.revokedMessageId ?? "";
   if (!alvo) return;
 
-  await admin
-    .from("messages")
-    .update({ revoked_at: new Date().toISOString() })
-    .eq("organization_id", session.organization_id)
-    .eq("external_id", alvo);
+  await mudarMensagemAlvo(admin, session, p, alvo, { revoked_at: new Date().toISOString() });
 }
 
 /**

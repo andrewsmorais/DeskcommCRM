@@ -41,12 +41,23 @@ export interface MensagemDoReenvio {
 /** Linha `queued` sem motivo há mais que isto: o processo pode ter morrido entre o envio e a marca. */
 export const QUEUED_PARADA_MS = 5 * 60 * 1000;
 
+/**
+ * A reserva do vigia da fila (`lib/agent-engine/edge/crm/session-reconciler.ts`):
+ * gravada em `messages.metadata` ANTES de falar com o canal, com o instante. Uma
+ * linha com ela já pode ter saído. O envio (`_handler.ts`) não toca nela, e a
+ * reserva que ficou para trás (processo morto no meio) vira falha, nunca reenvio.
+ */
+export const MARCA_DO_VIGIA = "reenvio_iniciado_em";
+
 const TIPOS_DE_MIDIA = new Set(["image", "audio", "video", "document", "sticker"]);
 
 /** Nada saiu, e reenviar pode resolver. */
 const FALHA_SEGURA = new Set([
   "storage_sign_failed",
   "channel_disabled",
+  // O vigia desistiu de uma mensagem que ficou na fila (número desconectado):
+  // ela nunca chegou ao canal.
+  "envio_expirado",
   // Recusa definitiva da plataforma oficial, sem relação com a nota do número:
   // fora da janela (a rota confere a janela antes), e falha de mídia/genérica.
   "131047",

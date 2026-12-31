@@ -1,6 +1,7 @@
 import { verificarGrafoDoPlano } from "@/lib/billing/grafo";
 import { preencherCamposDoNegocio } from "./campos-no-texto";
-import { gatilhoParaOPlano } from "@/lib/billing/followup-pelo-chatbot";
+import { GATILHO_DE_RECUPERACAO, gatilhoParaOPlano } from "@/lib/billing/followup-pelo-chatbot";
+import { MOTIVO_JA_PAGOU, recuperacaoJaPaga } from "@/lib/vendas/compra-paga";
 import { enviosJaFeitos, redacoesDoPasso, redacoesNaOrdemDaVez } from "./variacoes-do-passo";
 import type { JobClaim } from "@/lib/agent-engine/queue/claim";
 import { assertAgendaEffectSupabase } from "@/lib/agenda/efeito";
@@ -143,6 +144,11 @@ export interface AdminClient {
    * plano. Ausente (dublês de teste antigos) = a régua de sempre.
    */
   gatilhoDoFluxo?(enrollment: EnrollmentRow): Promise<string | null>;
+  /**
+   * Esta inscrição é lembrete de carrinho ou de Pix de uma compra que o contato
+   * JÁ PAGOU (talvez por outro pedido)? Ver `lib/vendas/compra-paga.ts`.
+   */
+  recuperacaoJaPaga?(enrollment: EnrollmentRow): Promise<boolean>;
   /**
    * Fuso da organização (`organizations.timezone`), lido só quando o grafo tem
    * espera com horário. Ausente (dublês antigos) = padrão do produto.
@@ -747,6 +753,16 @@ async function processEnrollment(
   const graph = await db.loadFlowGraph(enrollment.organization_id, enrollment.version_id);
   if (!graph) throw new Error("flow_version_not_found");
   const gatilho = db.gatilhoDoFluxo ? await db.gatilhoDoFluxo(enrollment) : null;
+  if (gatilho === GATILHO_DE_RECUPERACAO && (await db.recuperacaoJaPaga?.(enrollment))) {
+    await db.updateEnrollment(enrollment.id, enrollment.organization_id, {
+      status: "cancelled",
+      cancel_reason: MOTIVO_JA_PAGOU,
+      next_eval_at: null,
+      claimed_until: null,
+      completed_at: clock().toISOString(),
+    });
+    return;
+  }
   const acesso = await verificarGrafoDoPlano(enrollment.organization_id, graph, { gatilho });
   if (!acesso.ok) {
     // LEITURA DO PLANO INDISPONÍVEL não é falha DESTE follow-up. Lançar aqui
@@ -1034,6 +1050,9 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
       if (etapaErr) throw new Error(`stage_query_failed: ${etapaErr.message}`);
       const lida = etapa as { name?: string; is_won?: boolean } | null;
       return gatilhoParaOPlano(kind, lida?.name ? { name: lida.name, is_won: lida.is_won === true } : null);
+    },
+    async recuperacaoJaPaga(enrollment) {
+      return recuperacaoJaPaga(admin, enrollment.organization_id, enrollment);
     },
     async loadFlowGraph(orgId, versionId) {
       const { data, error } = await admin

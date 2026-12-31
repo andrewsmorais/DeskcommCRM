@@ -9,6 +9,8 @@ import {
 } from "@/lib/auth/confirmacao-de-email";
 import { precisaConfirmarEmail } from "@/lib/auth/email-a-confirmar";
 import { origemDeRetorno } from "@/lib/auth/origem-de-retorno";
+import { respostaDePonte } from "@/lib/auth/ponte-de-volta";
+import { marcaDaSaida } from "@/lib/branding/saida";
 import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -63,7 +65,10 @@ export async function GET(request: NextRequest) {
   const t = request.nextUrl.searchParams.get("t");
   const user = await contaDoToken(t, requestId);
   if (!user || !t) return ir("/login?error=link_invalido");
-  if (!precisaConfirmarEmail(user)) return ir("/app");
+  // Já confirmado: ponte, e não 302 — o clique vem do webmail e o cookie `Strict` não
+  // viaja no salto direto (ver `lib/auth/ponte-de-volta.ts`).
+  if (!precisaConfirmarEmail(user))
+    return respostaDePonte("/app", (await marcaDaSaida(null)).nome, "Entrando no sistema…");
 
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">

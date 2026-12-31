@@ -7,6 +7,7 @@
 import { supportWriteError } from "@/lib/impersonate/support";
 import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
+import { podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { OnboardingState } from "@/lib/schemas/onboarding";
 
@@ -30,6 +31,8 @@ export interface OnboardingCtx {
   email: string;
   /** Sessão dentro de um acompanhamento de suporte (a plataforma operando a conta). */
   emAcompanhamento: boolean;
+  /** Dono da plataforma: o único que escolhe provedor, modelo e chave de IA. */
+  escolheIa: boolean;
 }
 
 export async function requireOnboardingCtx(): Promise<OnboardingCtx> {
@@ -69,6 +72,7 @@ export async function requireOnboardingCtx(): Promise<OnboardingCtx> {
     fullName: user.full_name,
     email: user.email,
     emAcompanhamento: Boolean(user.support),
+    escolheIa: podeEditarConfigTecnica(user),
   };
 }
 

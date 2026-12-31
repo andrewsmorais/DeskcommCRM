@@ -110,6 +110,26 @@ export const crmListLeads: McpToolDefinition<typeof listInputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
+    // Falando com um cliente, "os negócios" são os dele — e são poucos: sem cursor.
+    if (ctx.soDoContato) {
+      let query = ctx.supabase
+        .from("crm_leads")
+        .select("*")
+        .eq("organization_id", ctx.organizationId)
+        .eq("contact_id", ctx.soDoContato);
+      if (input.pipeline_id) query = query.eq("pipeline_id", input.pipeline_id);
+      if (input.stage_id) query = query.eq("stage_id", input.stage_id);
+      if (input.status) query = query.eq("status", input.status);
+      const { data, error } = await query
+        .order("created_at", { ascending: false })
+        .limit(input.limit);
+      if (error) throw new Error(error.message);
+      return {
+        leads: await enrichLeads(ctx, (data ?? []) as Array<Record<string, unknown>>),
+        cursor: null,
+        has_more: false,
+      };
+    }
     const result = await listLeadsHandler(
       ctx.supabase,
       {
@@ -280,6 +300,28 @@ export const crmUpdateLead: McpToolDefinition<typeof updateInputShape> = {
   handler: async (input, ctx) => {
     const { lead_id, ...rest } = input;
     const parsed = updateLeadSchema.parse(rest);
+    // A cobrança pelo agente nunca sai abaixo do valor do negócio (`lib/pagamentos/
+    // cobrancas.ts`). Se a IA pudesse baixar esse valor, bastava o cliente convencê-la a
+    // "corrigir o cadastro" antes de pedir o link (auditoria run-11, AG-6).
+    if (ctx.actor.type === "ai_agent" && parsed.value_cents != null) {
+      const { data, error } = await ctx.supabase
+        .from("crm_leads")
+        .select("value_cents")
+        .eq("organization_id", ctx.organizationId)
+        .eq("id", lead_id)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      const atual = Number((data as { value_cents: number | string | null } | null)?.value_cents ?? 0);
+      if (parsed.value_cents < atual) {
+        return {
+          permitido: false,
+          motivo: "valor_menor_que_o_registrado",
+          mensagem:
+            "Você não pode baixar o valor de um negócio que já tem valor: desconto é decisão de uma " +
+            "pessoa. Nada foi alterado; se o cliente pede um valor menor, passe para a equipe.",
+        };
+      }
+    }
     // #2234 — a IA só grava o que o CLIENTE disse. A conferência vale só para a
     // origem do agente de IA (tela, API de terceiros e automação passam por
     // aqui sem nenhuma leitura): o degrau 1 confere número, data, e-mail e

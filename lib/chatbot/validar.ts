@@ -11,8 +11,10 @@ import {
   lerConfigOuNada,
   metaDoPasso,
   problemaDaConfig,
+  saidasDoPasso,
   type Grafo,
 } from "./passos";
+import { RETOMADAS_SEM_RESPOSTA_MAX } from "./motor";
 import { linksDoTexto, linksQueBloqueiam } from "./links";
 import { lerAgenda } from "./agenda";
 import { problemaDaRegra, problemaDoValor } from "./regras";
@@ -337,8 +339,111 @@ export function problemasDoGrafo(grafo: Grafo): string[] {
     }
   }
 
+  // Círculo que manda mensagem sem parar em lugar nenhum: o motor só o corta no
+  // teto de passos, dezenas de mensagens depois. É assim que se perde um número.
+  const emCirculo = grafo.nodes.find(
+    (n) =>
+      PASSOS_QUE_ENVIAM.has(n.type) &&
+      alcanca(
+        grafo,
+        grafo.edges.filter((e) => e.source === n.id).map((e) => e.target),
+        (t) => PASSOS_QUE_PARAM.has(t),
+      ).has(n.id),
+  );
+  if (emCirculo)
+    problemas.push(
+      `o passo "${metaDoPasso(emCirculo.type)?.nome ?? emCirculo.type}" volta para ele mesmo sem uma pergunta ou um "Aguardar" no meio: o contato receberia muitas mensagens de uma vez.`,
+    );
+
   if (grafo.edges.some((e) => !ids.has(e.source) || !ids.has(e.target)))
     problemas.push("há uma ligação solta; desfaça e ligue de novo.");
 
   return [...new Set(problemas)];
+}
+
+/** Passos em que o fluxo PARA (resposta do contato ou relógio): cortam um círculo. */
+const PASSOS_QUE_PARAM = new Set([
+  "pedir_escolher",
+  "pedir_digitar",
+  "enviar_formulario",
+  "agendar_horario",
+  "reagendar_horario",
+  "pedir_avaliacao",
+  "pedir_feedback",
+  "aguardar_intervalo",
+  "aguardar_ate",
+]);
+const PASSOS_QUE_ENVIAM = new Set([
+  "enviar_mensagem",
+  "enviar_midia",
+  "enviar_produto",
+  "enviar_localizacao",
+  "enviar_contato",
+  "enviar_oferta",
+  "enviar_pagamento",
+  "enviar_template",
+]);
+/** Perguntas cujas saídas, soltas, deixam o contato sem resposta nenhuma. */
+const PERGUNTAS_COM_CAMINHOS = new Set([
+  "pedir_escolher",
+  "pedir_digitar",
+  "enviar_formulario",
+  "agendar_horario",
+  "reagendar_horario",
+]);
+
+/** Os passos a que se chega a partir de `de` sem atravessar um passo de `barreira`. */
+function alcanca(grafo: Grafo, de: string[], barreira: (tipo: string) => boolean): Set<string> {
+  const tipo = new Map(grafo.nodes.map((n) => [n.id, n.type]));
+  const vistos = new Set<string>();
+  const fila = [...de];
+  while (fila.length > 0) {
+    const id = fila.pop()!;
+    if (vistos.has(id) || !tipo.has(id)) continue;
+    vistos.add(id);
+    if (barreira(tipo.get(id)!)) continue;
+    for (const e of grafo.edges) if (e.source === id) fila.push(e.target);
+  }
+  return vistos;
+}
+
+/**
+ * O que NÃO impede ligar, mas quem monta precisa saber: o desenho roda, só que
+ * talvez não faça o que a pessoa imagina. A tela mostra ao ligar e ao publicar.
+ */
+export function avisosDoGrafo(grafo: Grafo): string[] {
+  const avisos: string[] = [];
+  const nome = (id: string) => {
+    const tipo = grafo.nodes.find((n) => n.id === id)?.type ?? "";
+    return metaDoPasso(tipo)?.nome ?? tipo;
+  };
+
+  for (const n of grafo.nodes) {
+    if (!PERGUNTAS_COM_CAMINHOS.has(n.type) || !ehTipoDePasso(n.type)) continue;
+    const semResposta = grafo.edges.filter((e) => e.source === n.id && e.sourceHandle === "sem_resposta");
+    if (
+      semResposta.length > 0 &&
+      alcanca(
+        grafo,
+        semResposta.map((e) => e.target),
+        (t) => PERGUNTAS_COM_CAMINHOS.has(t),
+      ).has(n.id)
+    )
+      avisos.push(
+        `sem resposta, o passo "${nome(n.id)}" volta a perguntar: o chatbot insiste no máximo ${RETOMADAS_SEM_RESPOSTA_MAX} vezes e depois fica só esperando.`,
+      );
+    const soltas = saidasDoPasso(n.type, n.data).filter(
+      (s) =>
+        s.id !== "proximo" &&
+        s.id !== "sem_resposta" &&
+        !grafo.edges.some((e) => e.source === n.id && e.sourceHandle === s.id),
+    );
+    if (soltas.length > 0)
+      avisos.push(
+        `no passo "${nome(n.id)}", ${soltas.length === 1 ? "a saída" : "as saídas"} ${soltas
+          .map((s) => `"${s.rotulo}"`)
+          .join(", ")} não ${soltas.length === 1 ? "leva" : "levam"} a passo nenhum: quem cair ali fica sem resposta do chatbot.`,
+      );
+  }
+  return [...new Set(avisos)];
 }

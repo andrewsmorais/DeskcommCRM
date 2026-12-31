@@ -217,7 +217,15 @@ export async function createDefaultAgent(formData: FormData): Promise<CreateAgen
     if (!pub.ok) regrasNaoSalvas = pub.mensagem;
   }
 
-  const publicacao = await publishFirstVersion(admin, ctx.orgId, agent, systemPrompt, ctx.userId);
+  const publicacao = await publishFirstVersion(
+    admin,
+    ctx.orgId,
+    agent,
+    systemPrompt,
+    ctx.userId,
+    undefined,
+    { iaDaPlataforma: !ctx.escolheIa },
+  );
 
   // Estado, audit e evento saem em QUALQUER desfecho da publicação: o agente
   // existe, e o passo do onboarding é "configurar IA", não "publicar". Deixar

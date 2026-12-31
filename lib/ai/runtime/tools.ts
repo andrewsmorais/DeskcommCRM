@@ -28,6 +28,7 @@ import { recusaDeCapacidadeParaOModelo } from "@/lib/mcp/recusa-para-o-modelo";
 import type { McpContext, McpToolDefinition } from "@/lib/mcp/types";
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 import { podeChamarFerramenta, recusaParaOModelo } from "@/lib/leads/escopo-de-funil";
+import { existeNoTurnoComCliente, prenderAoClienteDoTurno } from "@/lib/mcp/turno-com-cliente";
 
 export interface RuntimeHandoffSignal {
   triggered: boolean;
@@ -74,6 +75,12 @@ export interface PickToolsInput {
    * do turno à mão, esse id é traduzido para o negócio aberto dele.
    */
   contatoDoTurno?: string;
+  /**
+   * Este turno RESPONDE ao cliente final: tudo o que ele lê e escreve é do contato
+   * `contactId` (`null` = ensaio sem contato real). Ver `lib/mcp/turno-com-cliente.ts`.
+   * Ausente = quem age não conversa com cliente (o operador interno).
+   */
+  turnoComCliente?: { contactId: string | null };
 }
 
 /**
@@ -171,6 +178,29 @@ function wrapMcpTool(
         ensureScope(input.auth.scopes, def.requiresScope);
         ensureRole(input.auth.role, def.requiresRole);
 
+        // Quem escreve estes argumentos é um modelo lendo o texto do cliente: antes
+        // de qualquer leitura, o alvo tem de ser dele (auditoria run-11, AG-1).
+        if (input.turnoComCliente) {
+          const recusa = await prenderAoClienteDoTurno(
+            input.supabase,
+            input.ctx.organizationId,
+            input.turnoComCliente.contactId,
+            def.name,
+            argsRecord,
+          );
+          if (recusa) {
+            void auditMcpToolCall({
+              ctx: input.ctx,
+              toolName: def.name,
+              args: argsAudit,
+              durationMs: Date.now() - startedAt,
+              success: false,
+              errorMessage: `turno_com_cliente:${recusa.motivo}`,
+            });
+            return recusa;
+          }
+        }
+
         // ── ESCOPO DE FUNIL (spec 17 passo 3) ────────────────────────────────
         //
         // Aqui, e não dentro de cada handler: `moveLeadHandler` e irmãos servem
@@ -250,6 +280,12 @@ function wrapMcpTool(
         const result = await def.handler(argsRecord as never, {
           ...input.ctx,
           ...(input.contatoDoTurno ? { contatoDoTurno: input.contatoDoTurno } : {}),
+          ...(input.turnoComCliente?.contactId
+            ? {
+                turnContactId: input.turnoComCliente.contactId,
+                soDoContato: input.turnoComCliente.contactId,
+              }
+            : {}),
         });
 
         // Capture handoff signal so the runtime can short-circuit the loop.
@@ -344,6 +380,10 @@ export function pickToolsFromMcp(input: PickToolsInput): Record<string, Tool> {
     // A marca era declaração sem efeito no runtime: eu a criei no catálogo e
     // não a apliquei aqui. Não montar é o que faz a declaração valer.
     if (catalogEntry(def.name)?.apenasHumano) continue;
+
+    // Busca ampla, lista de outros clientes, pedidos de privacidade: não existem
+    // para quem está conversando com um cliente.
+    if (input.turnoComCliente && !existeNoTurnoComCliente(def.name)) continue;
 
     // Módulo opcional desligado nesta instalação (doc 37): a capacidade não
     // existe aqui, então nem chega ao modelo — mesmo que a versão publicada do

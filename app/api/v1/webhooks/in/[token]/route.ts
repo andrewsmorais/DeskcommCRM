@@ -61,6 +61,7 @@ import {
   mapearAvisoDaLoja,
 } from "@/lib/webhooks/lojas";
 import { atualizarNegocioDaVenda, etapasDoFunil } from "@/lib/webhooks/negocio-da-venda";
+import { compraDosCampos, encerrarRecuperacaoDeQuemPagou, negocioJaPago } from "@/lib/vendas/compra-paga";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -528,61 +529,95 @@ async function receber(req: NextRequest, ctx: RouteCtx): Promise<NextResponse> {
   ) {
     const { data: estado } = await admin
       .from("crm_leads")
-      .select("status")
+      .select("status, custom_fields")
       .eq("organization_id", source.organization_id)
       .eq("id", deduped.id)
       .maybeSingle();
-    if ((estado as { status?: string } | null)?.status === "won") {
+    const lido = (estado ?? {}) as Parameters<typeof negocioJaPago>[0];
+    if (negocioJaPago(lido)) {
       const { error: erroDaTroca } = await admin
         .from("crm_leads")
         .update({ external_id: `${externalId.slice(0, 255 - 43)}:ganho:${deduped.id}` })
         .eq("organization_id", source.organization_id)
         .eq("source_metadata->>webhook_source_id", source.id)
         .eq("id", deduped.id)
-        .eq("status", "won");
+        .eq("status", lido.status ?? "won");
       if (!erroDaTroca) deduped = null;
     }
   }
 
-  if (deduped && vendaMapped) {
-    // Aviso novo de um pedido que já tem negócio: o negócio anda de etapa
-    // (e a automação de "lead mudou de etapa" manda o chatbot).
+  // Aviso novo de um pedido que já tem negócio: o negócio anda de etapa
+  // (e a automação de "lead mudou de etapa" manda o chatbot).
+  const aplicarNoNegocio = async (
+    venda: AvisoDeVenda,
+    negocio: { id: string; contactId: string | null },
+  ): Promise<NextResponse> => {
+    await pararCobrancaDeQuemPagou(venda, negocio.contactId, negocio.id);
     const { movido, falhou } = await atualizarNegocioDaVenda(
       admin,
       { organizationId: source.organization_id, webhookSourceId: source.id, requestId },
-      deduped.id,
-      vendaMapped,
+      negocio.id,
+      venda,
       await etapasDoFunil(
         admin,
         source.organization_id,
         source.default_pipeline_id as string | null,
       ),
     );
-    // Não leu o estado do negócio: não mexeu nele. Que a loja reenvie.
+    // Não aplicou por motivo passageiro (leitura, corrida). Que a loja reenvie.
     if (falhou) throw new LeituraIndisponivel();
     await registrarCaptacao(admin, {
       ...fonteDaCaptacao,
       ...origemDaCaptacao,
       ...dadosDaCaptacao,
-      leadId: deduped.id,
-      contactId: deduped.contactId,
+      leadId: negocio.id,
+      contactId: negocio.contactId,
       outcome: "duplicado",
     });
     void audit({
       action: "webhook.lead_received",
       organizationId: source.organization_id,
       resourceType: "crm_lead",
-      resourceId: deduped.id,
+      resourceId: negocio.id,
       requestId,
       metadata: {
         webhook_source_id: source.id,
-        plataforma: vendaMapped.plataforma,
-        evento: vendaMapped.evento,
+        plataforma: venda.plataforma,
+        evento: venda.evento,
         movido,
       },
     });
-    return respondWithLead(deduped.id);
-  }
+    return respondWithLead(negocio.id);
+  };
+
+  /**
+   * Compra aprovada: os lembretes de carrinho e de Pix desta mesma compra param,
+   * inclusive os de OUTRO pedido da pessoa (`lib/vendas/compra-paga.ts`). Falha
+   * aqui não segura a venda: o motor confere de novo antes de cada lembrete.
+   */
+  const pararCobrancaDeQuemPagou = async (
+    venda: AvisoDeVenda,
+    contatoDaCompra: string | null | undefined,
+    negocioId?: string,
+  ): Promise<void> => {
+    if (venda.evento !== "compra_aprovada" || !contatoDaCompra) return;
+    try {
+      await encerrarRecuperacaoDeQuemPagou(admin, {
+        organizationId: source.organization_id,
+        contactId: contatoDaCompra,
+        compra: compraDosCampos(venda.custom_fields),
+        ...(negocioId ? { negocioId } : {}),
+      });
+    } catch (err) {
+      logger.warn("[webhooks.inbound] lembretes da compra paga não encerrados", {
+        organizationId: source.organization_id,
+        contactId: contatoDaCompra,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  };
+
+  if (deduped && vendaMapped) return aplicarNoNegocio(vendaMapped, deduped);
 
   if (deduped) {
     // Mesmo envio repetido: 200 com o lead existente, nada é recriado — a
@@ -841,6 +876,10 @@ async function receber(req: NextRequest, ctx: RouteCtx): Promise<NextResponse> {
     ...(externalId ? { external_id: externalId } : {}),
   };
 
+  // ANTES de criar: há um follow-up vivo por contato, e o lembrete de Pix ainda
+  // aberto impediria a mensagem de "pagamento confirmado" de entrar.
+  if (vendaMapped) await pararCobrancaDeQuemPagou(vendaMapped, contactId);
+
   let lead: Record<string, unknown>;
   try {
     lead = await createLeadHandler(
@@ -859,6 +898,15 @@ async function receber(req: NextRequest, ctx: RouteCtx): Promise<NextResponse> {
       // (23505) — re-seleciona o vencedor e responde idempotente.
       if (externalId && err.message?.includes("uniq_crm_leads_org_source_external")) {
         const vencedor = await findLeadByExternalId();
+        // Aviso de venda que perdeu a corrida da CRIAÇÃO ainda tem o que dizer:
+        // "pedido criado" e "pagamento" chegam juntos, e o evento do segundo
+        // (a compra aprovada) sumia aqui com 200 (run-11, F5).
+        if (vencedor && vendaMapped) {
+          return aplicarNoNegocio(vendaMapped, {
+            id: vencedor.id,
+            contactId: vencedor.contactId ?? contactId ?? null,
+          });
+        }
         if (vencedor) {
           await registrarCaptacao(admin, {
             ...fonteDaCaptacao,
@@ -896,6 +944,28 @@ async function receber(req: NextRequest, ctx: RouteCtx): Promise<NextResponse> {
       return fail(err.code, err.message ?? "erro", err.status, { requestId });
     }
     throw err;
+  }
+
+  // VENDA QUE JÁ NASCE GANHA. O gatilho do banco só emite `lead.won` quando o
+  // status MUDA; a compra aprovada direta (cartão, sem carrinho antes) nasce na
+  // etapa de ganho e ficava sem a regra "negócio ganho" e sem o aviso da venda
+  // ao anúncio (run-11, F1). Mesma forma do gatilho: entidade `lead`.
+  if (vendaMapped && lead.status === "won") {
+    const { error: erroDoGanho } = await admin.rpc("emit_event", {
+      p_event_type: "lead.won",
+      p_entity_kind: "lead",
+      p_entity_id: String(lead.id),
+      p_payload: { lead_id: lead.id, value_cents: lead.value_cents ?? null },
+      p_metadata: { request_id: requestId, source: "webhook_de_venda" },
+      p_organization_id: source.organization_id,
+    });
+    if (erroDoGanho) {
+      logger.error("[webhooks.inbound] lead.won não emitido", {
+        organizationId: source.organization_id,
+        leadId: String(lead.id),
+        error: erroDoGanho.message,
+      });
+    }
   }
 
   await admin

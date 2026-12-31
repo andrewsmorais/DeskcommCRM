@@ -245,6 +245,16 @@ describe("quem lê e quem escreve", () => {
 });
 
 describe("no horário (worker)", () => {
+  it("número desconectado: a mensagem ficou na fila, então a agendada NÃO vira enviada", async () => {
+    const c = await conversaNova();
+    respostaDoEnvio = { status: "queued" };
+    const a = await agendar(c, { tipo: "mensagem", texto: "Oi" });
+    await drenarComandosDoChatbot(pool, log as never);
+    expect(envios).toHaveLength(1);
+    expect(await linha(a)).toMatchObject({ status: "processando", enviado_em: null });
+    expect(await notas(c.conversa)).toEqual([]);
+  });
+
   it("mensagem sai UMA vez, em nome de quem agendou; o evento repetido não manda de novo", async () => {
     const c = await conversaNova();
     const a = await agendar(c, { tipo: "mensagem", texto: "Bom dia! Seu pedido saiu." });

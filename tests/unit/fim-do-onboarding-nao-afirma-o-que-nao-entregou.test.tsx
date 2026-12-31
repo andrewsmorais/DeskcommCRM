@@ -47,6 +47,14 @@ function tela(itens: ItemDoResumo[], noAr: boolean): string {
 describe("a última página do wizard concorda com o banco", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it("no ar, mas com o número em modo de teste: diz que falta liberar para os clientes", () => {
+    render(<DoneClient itens={todosCumpridos()} pecas={[]} noAr emTeste />);
+    expect(document.body.textContent).toContain("Falta liberar o atendimento para os seus clientes");
+  });
+  it("com o número já liberado, o aviso não aparece", () => {
+    expect(tela(todosCumpridos(), true)).not.toContain("Falta liberar");
+  });
+
   it("pulou a IA e o agente não foi publicado: não diz que está de pé", () => {
     const itens = todosCumpridos().map((i) =>
       i.segmento === "setup-ai" ? item("setup-ai", { feito: false, pulado: true }) : i,

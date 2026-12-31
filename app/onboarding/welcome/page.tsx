@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lerRetratoDaInstalacao } from "@/lib/instalacao/retrato";
 import { JaEstaPronto } from "../_components/JaEstaPronto";
+import { configTecnicaDaPlataforma, podeEditarConfigTecnica } from "@/lib/ai/agents/config-tecnica";
+import { chaveDePlataforma } from "@/lib/ai/runtime/agent";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +36,19 @@ export default async function WelcomePage() {
         </p>
       </header>
 
-      <JaEstaPronto retrato={retrato} idioma={idioma} />
+      <JaEstaPronto
+        retrato={retrato}
+        idioma={idioma}
+        iaDaPlataforma={
+          podeEditarConfigTecnica(user)
+            ? undefined
+            : {
+                pronta:
+                  retrato.inteligencia.origemDaChave !== "nenhuma" ||
+                  chaveDePlataforma(configTecnicaDaPlataforma().provider) !== null,
+              }
+        }
+      />
 
       {/*
         O instalador NUNCA pergunta o nome do negócio: toda organização nasce

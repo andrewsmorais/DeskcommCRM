@@ -260,6 +260,58 @@ const PASSOS_QUE_ESPERAM_ACAO = new Set(["transferir_ia", "enviar_template", "en
 /** Chave interna: qual pergunta do "Enviar formulário" está esperando resposta (0, 1, 2…). */
 export const CHAVE_DO_FORMULARIO = "_formulario";
 
+/**
+ * Quantas vezes o relógio pode voltar ao MESMO ponto (uma pergunta com prazo, um
+ * "Aguardar") mandando mensagem sem o contato responder nada. "Não respondeu a
+ * tempo" → "Ainda está aí?" → a mesma pergunta é um desenho natural, e sem teto
+ * ele escrevia a cada prazo, para sempre, a quem nunca respondeu — é assim que o
+ * WhatsApp bloqueia um número. Volta que não manda nada (consultar um sistema a
+ * cada hora) não conta, e qualquer resposta do contato zera a conta.
+ */
+export const RETOMADAS_SEM_RESPOSTA_MAX = 3;
+/** Chave interna: quantas vezes o fluxo parou em cada ponto depois de falar, sem resposta. */
+export const CHAVE_DAS_VOLTAS = "_voltas";
+/** Chave interna: neste trecho (antes de uma ação de fora) já saiu mensagem. */
+const CHAVE_FALOU = "_falou";
+
+const EFEITOS_QUE_FALAM = new Set<Efeito["tipo"]>(["enviar", "midia", "contato", "produto"]);
+
+function lerVoltas(dados: Record<string, string>): Record<string, number> {
+  try {
+    const v = JSON.parse(dados[CHAVE_DAS_VOLTAS] ?? "{}") as unknown;
+    if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+    return Object.fromEntries(
+      Object.entries(v).filter((x): x is [string, number] => typeof x[1] === "number"),
+    );
+  } catch {
+    return {};
+  }
+}
+
+/** O contato escreveu: as voltas sem resposta recomeçam do zero. */
+function semVoltas(dados: Record<string, string>): Record<string, string> {
+  const { [CHAVE_DAS_VOLTAS]: _voltas, [CHAVE_FALOU]: _falou, ...resto } = dados;
+  return resto;
+}
+
+/** Anota a parada: chegou aqui depois de mandar mensagem? Então conta uma volta neste ponto. */
+function contarVolta(r: ResultadoDoTurno): ResultadoDoTurno {
+  const dados = r.sessao.dados;
+  const falou = Boolean(dados[CHAVE_FALOU]) || r.efeitos.some((e) => EFEITOS_QUE_FALAM.has(e.tipo));
+  if (r.pendente) {
+    if (falou || r.pendente.tipo === "mensagem" || r.pendente.tipo === "template") dados[CHAVE_FALOU] = "1";
+    return r;
+  }
+  delete dados[CHAVE_FALOU];
+  const no = r.sessao.no_atual;
+  if (falou && no && (r.sessao.status === "waiting_input" || r.sessao.status === "waiting_timer")) {
+    const voltas = lerVoltas(dados);
+    voltas[no] = (voltas[no] ?? 0) + 1;
+    dados[CHAVE_DAS_VOLTAS] = JSON.stringify(voltas);
+  }
+  return r;
+}
+
 /** O que o executor devolve depois de chamar o WebHook. */
 export type RespostaDoWebhook = { ok: boolean; status: number | null; corpo: unknown };
 
@@ -333,16 +385,42 @@ export function dentroDasFaixas(
   });
 }
 
-/** Qual opção o contato escolheu: o número ("2", "2.", "opção 2") ou o texto da opção. */
+/** Sem emoji nem pontuação, para comparar: "Corte 💈!" → "corte", "1️⃣" → "1". */
+function soLetrasENumeros(texto: string): string {
+  return normalizar(texto)
+    .replace(/[\uFE0F\u20E3\u200D]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/**
+ * Qual opção o contato escolheu, da certeza maior para a menor:
+ *   1. o TEXTO exato da opção — vence o número, porque a opção pode ser um
+ *      número ("Quantas pessoas?" 2, 3, 4) e o toque na enquete volta como texto;
+ *   2. o mesmo texto a menos de emoji e pontuação ("Corte!", "Corte 💈"), se só
+ *      uma opção bater;
+ *   3. a posição: "2", "2.", "(2)", "2️⃣", "opção 2", "número 2";
+ *   4. a posição com o texto DAQUELA opção ("2 - Barba").
+ * A mensagem inteira tem de ser a escolha: "não", uma frase com um número no
+ * meio ou "1 e 2" não viram opção.
+ */
 export function opcaoEscolhida(resposta: string, opcoes: string[]): number | null {
   const r = normalizar(resposta);
-  const numero = r.match(/^(?:opcao\s*)?(\d{1,2})\s*[.)-]?$/);
-  if (numero) {
-    const i = Number(numero[1]) - 1;
-    return i >= 0 && i < opcoes.length ? i : null;
-  }
-  const i = opcoes.findIndex((o) => normalizar(o) === r);
-  return i >= 0 ? i : null;
+  if (!r) return null;
+  const exata = opcoes.findIndex((o) => normalizar(o) === r);
+  if (exata >= 0) return exata;
+
+  const limpa = soLetrasENumeros(resposta);
+  if (!limpa) return null;
+  const limpas = opcoes.map(soLetrasENumeros);
+  const iguais = limpas.flatMap((o, i) => (o === limpa ? [i] : []));
+  if (iguais.length > 0) return iguais.length === 1 ? iguais[0]! : null;
+
+  const m = limpa.match(/^(?:(?:opcao|numero|nº|n)\s*)?(\d{1,2})(?: (.+))?$/);
+  if (!m) return null;
+  const i = Number(m[1]) - 1;
+  if (i < 0 || i >= opcoes.length) return null;
+  return m[2] === undefined || m[2] === limpas[i] ? i : null;
 }
 
 function textoDasOpcoes(pergunta: string, opcoes: string[]): string {
@@ -510,12 +588,17 @@ export function inicioQueAtende(
   return geral ? { id: geral, gatilho: "toda_conversa_nova" } : null;
 }
 
+/** Anda pelo desenho (`andarPelosPassos`) e anota a parada (`contarVolta`). */
+function andar(...args: Parameters<typeof andarPelosPassos>): ResultadoDoTurno {
+  return contarVolta(andarPelosPassos(...args));
+}
+
 /**
  * Anda pelo desenho a partir de `inicio` até parar numa pergunta, transferir,
  * finalizar ou ficar sem saída. `respondendo` = a mensagem do contato é a
  * resposta à pergunta em que a sessão estava parada.
  */
-function andar(
+function andarPelosPassos(
   grafo: Grafo,
   sessaoInicial: SessaoDoChatbot,
   inicio: string,
@@ -723,7 +806,7 @@ function andar(
           sessao.no_atual = no.id;
           sessao.status = "running";
           sessao.tentativas = 0;
-          return { sessao, efeitos, passos, pendente: { tipo: "mensagem", no: no.id, texto } };
+          return { sessao, efeitos, passos, caminho, pendente: { tipo: "mensagem", no: no.id, texto } };
         }
         if (texto) efeitos.push({ tipo: "enviar", texto });
         break;
@@ -977,6 +1060,7 @@ function andar(
             sessao,
             efeitos,
             passos,
+            caminho,
             pendente: { tipo: "setor", no: no.id, setor_id: c.setor_da_conversa ? null : c.setor_id, setor_da_conversa: c.setor_da_conversa },
           };
         }
@@ -1073,6 +1157,7 @@ function andar(
             sessao,
             efeitos,
             passos,
+            caminho,
             pendente: {
               tipo: "marcar",
               no: no.id,
@@ -1123,6 +1208,7 @@ function andar(
           sessao,
           efeitos,
           passos,
+          caminho,
           pendente: { tipo: "ia", no: no.id, agent_id: lerConfig("transferir_ia", no.data).agent_id },
         };
       case "enviar_template": {
@@ -1138,6 +1224,7 @@ function andar(
           sessao,
           efeitos,
           passos,
+          caminho,
           pendente: { tipo: "template", no: no.id, template_id: c.template_id },
         };
       }
@@ -1339,6 +1426,11 @@ export function iniciarFluxo(
   return andar(grafo, { ...sessaoNova(), dados: { ...dados } }, inicio, ctx, false, mensagemLivre);
 }
 
+/** Soma, na frente do caminho do turno, o passo que esperava e agora foi concluído. */
+function concluiu(r: ResultadoDoTurno, no: string, saida: string): ResultadoDoTurno {
+  return { ...r, caminho: [{ no, saida }, ...(r.caminho ?? [])] };
+}
+
 /** O passo "Iniciar manualmente" do desenho, se houver. */
 export function inicioManual(grafo: Grafo): string | null {
   return grafo.nodes.find((n) => n.type === "inicio_manual")?.id ?? null;
@@ -1388,9 +1480,27 @@ export function retomarFluxo(
   const parada =
     (sessao.status === "waiting_timer" || semResposta) && sessao.no_atual ? sessao.no_atual : null;
   const seguinte = parada ? proximo(grafo, parada, semResposta ? "sem_resposta" : "proximo") : null;
+  if (parada && !ctx.mensagem && (lerVoltas(sessao.dados)[parada] ?? 0) > RETOMADAS_SEM_RESPOSTA_MAX) {
+    // Já voltou aqui o bastante sem resposta. A pergunta continua esperando, só
+    // que calada: se o contato responder, o fluxo segue. O "Aguardar" não tem o
+    // que esperar além do relógio, então termina.
+    return {
+      sessao: semResposta
+        ? { ...sessao, retomar_em: null }
+        : { ...sessao, status: "completed", no_atual: null, tentativas: 0, retomar_em: null },
+      efeitos: [
+        {
+          tipo: "nota",
+          texto: `O chatbot parou de escrever: foram ${RETOMADAS_SEM_RESPOSTA_MAX} lembretes seguidos sem resposta do contato.`,
+        },
+      ],
+      passos: 0,
+    };
+  }
+  const saida = semResposta ? "sem_resposta" : "proximo";
   // A pergunta que venceu não volta: a posição do formulário e os horários
   // oferecidos saem, senão um passo igual adiante herdaria o estado dela.
-  const dados = { ...sessao.dados };
+  const dados = ctx.mensagem ? semVoltas(sessao.dados) : { ...sessao.dados };
   if (semResposta) {
     delete dados[CHAVE_DO_FORMULARIO];
     delete dados[CHAVE_DOS_HORARIOS];
@@ -1400,9 +1510,14 @@ export function retomarFluxo(
       sessao: { ...sessao, dados, status: "completed", no_atual: null, tentativas: 0, retomar_em: null },
       efeitos: [],
       passos: 0,
+      caminho: parada ? [{ no: parada, saida }] : [],
     };
   }
-  return andar(grafo, { ...sessao, dados, status: "running", tentativas: 0 }, seguinte, ctx, false);
+  return concluiu(
+    andar(grafo, { ...sessao, dados, status: "running", tentativas: 0 }, seguinte, ctx, false),
+    parada!,
+    saida,
+  );
 }
 
 /** `a.b.0.c` dentro do JSON; só valor simples (texto, número, sim/não) conta. */
@@ -1444,9 +1559,12 @@ export function continuarAposWebhook(
       dados[campo.variavel] = valor ?? "";
     }
   }
-  const seguinte = proximo(grafo, parada.id, resposta.ok ? "proximo" : "falha");
-  if (!seguinte) return { ...encerrado(), sessao: { ...encerrado().sessao, dados } };
-  return andar(grafo, { ...sessao, dados, status: "running" }, seguinte, ctx, false, false);
+  const saida = resposta.ok ? "proximo" : "falha";
+  const seguinte = proximo(grafo, parada.id, saida);
+  const r = seguinte
+    ? andar(grafo, { ...sessao, dados, status: "running" }, seguinte, ctx, false, false)
+    : { ...encerrado(), sessao: { ...encerrado().sessao, dados } };
+  return concluiu(r, parada.id, saida);
 }
 
 /** O passo de espera em que a sessão parou deixa a mensagem nova acordar o fluxo? */
@@ -1467,7 +1585,41 @@ export function continuarFluxo(
   if (sessao.status !== "waiting_input" || !sessao.no_atual) {
     return { sessao: { ...sessao, status: "completed", no_atual: null }, efeitos: [], passos: 0 };
   }
-  return andar(grafo, sessao, sessao.no_atual, ctx, true);
+  return andar(grafo, { ...sessao, dados: semVoltas(sessao.dados) }, sessao.no_atual, ctx, true);
+}
+
+/**
+ * A mensagem É uma resposta certa à pergunta em que a sessão parou? Só vale para
+ * pergunta que sabe conferir (opções, formato, horário da lista): texto livre
+ * aceita qualquer coisa, então não prova nada. É o que deixa uma resposta
+ * atrasada ("1", dias depois) valer sem que um "Oi, bom dia!" vire o dado pedido.
+ */
+export function respondeAPergunta(
+  grafo: Grafo,
+  sessao: Pick<SessaoDoChatbot, "no_atual" | "dados">,
+  mensagem: string | null,
+): boolean {
+  const no = grafo.nodes.find((n) => n.id === sessao.no_atual);
+  if (!no || !mensagem?.trim()) return false;
+  switch (no.type) {
+    case "pedir_escolher":
+      return opcaoEscolhida(mensagem, lerConfig("pedir_escolher", no.data).opcoes) !== null;
+    case "agendar_horario":
+    case "reagendar_horario":
+      return opcaoEscolhida(mensagem, ofertasGuardadas(sessao.dados).map((o) => o.quando)) !== null;
+    case "pedir_digitar": {
+      const c = lerConfig("pedir_digitar", no.data);
+      if (c.opcoes.length > 0)
+        return primeiraOpcaoQueBate(c.opcoes.filter((o) => o.formato !== "qualquer"), mensagem) !== null;
+      return c.formato !== "qualquer" && respostaNoFormato(c.formato, mensagem) !== null;
+    }
+    case "enviar_formulario": {
+      const p = lerConfig("enviar_formulario", no.data).perguntas[Number(sessao.dados[CHAVE_DO_FORMULARIO] ?? "0")];
+      return Boolean(p && p.tipo !== "texto" && respostaDoFormulario(p, mensagem) !== null);
+    }
+    default:
+      return false;
+  }
 }
 
 /**
@@ -1495,16 +1647,18 @@ export function continuarComHorarios(
   const dados = { ...sessao.dados, ...(extra.dados ?? {}) };
   if (extra.semAgendamento || ofertas.length === 0) {
     delete dados[CHAVE_DOS_HORARIOS];
-    const seguinte = proximo(grafo, parada.id, extra.semAgendamento ? "sem_agendamento" : "sem_horario");
-    if (!seguinte)
-      return { sessao: { ...sessao, dados, status: "completed", no_atual: null, tentativas: 0, retomar_em: null }, efeitos: [], passos: 0 };
-    return andar(grafo, { ...sessao, dados, status: "running", tentativas: 0 }, seguinte, ctx, false, false);
+    const saida = extra.semAgendamento ? "sem_agendamento" : "sem_horario";
+    const seguinte = proximo(grafo, parada.id, saida);
+    const r: ResultadoDoTurno = seguinte
+      ? andar(grafo, { ...sessao, dados, status: "running", tentativas: 0 }, seguinte, ctx, false, false)
+      : { sessao: { ...sessao, dados, status: "completed", no_atual: null, tentativas: 0, retomar_em: null }, efeitos: [], passos: 0 };
+    return concluiu(r, parada.id, saida);
   }
   dados[CHAVE_DOS_HORARIOS] = JSON.stringify(ofertas);
   // Com prazo, o relógio começa quando a lista sai (é ela a pergunta).
   const retomar_em =
     c.prazo_minutos > 0 ? new Date(ctx.agora.getTime() + c.prazo_minutos * 60_000).toISOString() : null;
-  return {
+  return contarVolta({
     sessao: { ...sessao, dados, status: "waiting_input", no_atual: parada.id, retomar_em },
     efeitos: [
       {
@@ -1518,7 +1672,7 @@ export function continuarComHorarios(
       },
     ],
     passos: 0,
-  };
+  });
 }
 
 /**
@@ -1553,18 +1707,21 @@ export function continuarAposMarcar(
     delete dados.horario;
     delete dados.horario_inicio;
     const seguinte = proximo(grafo, parada.id, "sem_horario");
-    if (!seguinte)
-      return { sessao: { ...sessao, dados, status: "completed", no_atual: null, tentativas: 0, retomar_em: null }, efeitos: [], passos: 0 };
-    return andar(grafo, { ...sessao, dados, status: "running", tentativas: 0 }, seguinte, ctx, false, false);
+    const recusado: ResultadoDoTurno = seguinte
+      ? andar(grafo, { ...sessao, dados, status: "running", tentativas: 0 }, seguinte, ctx, false, false)
+      : { sessao: { ...sessao, dados, status: "completed", no_atual: null, tentativas: 0, retomar_em: null }, efeitos: [], passos: 0 };
+    return concluiu(recusado, parada.id, "sem_horario");
   }
   dados.agendamento_status = r.aguardaConfirmacao ? "aguardando confirmação" : "confirmado";
   const texto = preencher(r.aguardaConfirmacao ? c.confirmacao_pendente : c.confirmacao, dados).trim();
   const efeitos: Efeito[] = texto ? [{ tipo: "enviar", texto }] : [];
   const seguinte = proximo(grafo, parada.id, "proximo");
-  if (!seguinte)
-    return { sessao: { ...sessao, dados, status: "completed", no_atual: null, tentativas: 0, retomar_em: null }, efeitos, passos: 0 };
-  const depois = andar(grafo, { ...sessao, dados, status: "running", tentativas: 0 }, seguinte, ctx, false, false);
-  return { ...depois, efeitos: [...efeitos, ...depois.efeitos] };
+  // A confirmação sai antes do que vem depois: conta como fala nesta volta.
+  if (texto) dados[CHAVE_FALOU] = "1";
+  const depois: ResultadoDoTurno = seguinte
+    ? andar(grafo, { ...sessao, dados, status: "running", tentativas: 0 }, seguinte, ctx, false, false)
+    : { sessao: { ...sessao, dados: semVoltas(dados), status: "completed", no_atual: null, tentativas: 0, retomar_em: null }, efeitos: [], passos: 0 };
+  return concluiu({ ...depois, efeitos: [...efeitos, ...depois.efeitos] }, parada.id, "proximo");
 }
 
 /**
@@ -1600,11 +1757,14 @@ export function continuarAposAcao(
     );
   if (parada.type === "transferir_ia" && deuCerto) {
     const texto = preencher(lerConfig("transferir_ia", parada.data).mensagem, sessao.dados).trim();
-    return encerrado("transferred", texto ? [{ tipo: "enviar", texto }] : []);
+    return concluiu(encerrado("transferred", texto ? [{ tipo: "enviar", texto }] : []), parada.id, "fim");
   }
-  const seguinte = proximo(grafo, parada.id, deuCerto ? "proximo" : "falha");
-  if (!seguinte) return encerrado("completed");
-  return andar(grafo, { ...sessao, status: "running", tentativas: 0 }, seguinte, ctx, false, false);
+  const saida = deuCerto ? "proximo" : "falha";
+  const seguinte = proximo(grafo, parada.id, saida);
+  const r = seguinte
+    ? andar(grafo, { ...sessao, status: "running", tentativas: 0 }, seguinte, ctx, false, false)
+    : encerrado("completed");
+  return concluiu(r, parada.id, saida);
 }
 
 /**
@@ -1625,13 +1785,14 @@ export function continuarAposCancelar(
   const dados = { ...sessao.dados, ...(agendamento ? { agendamento } : {}) };
   const saida = desfecho === "cancelado" ? "proximo" : desfecho;
   const seguinte = parada ? proximo(grafo, parada.id, saida) : null;
-  if (!seguinte)
-    return {
-      sessao: { ...sessao, dados, status: "completed", no_atual: null, tentativas: 0, retomar_em: null },
-      efeitos: [],
-      passos: 0,
-    };
-  return andar(grafo, { ...sessao, dados, status: "running", tentativas: 0 }, seguinte, ctx, false, false);
+  const r: ResultadoDoTurno = seguinte
+    ? andar(grafo, { ...sessao, dados, status: "running", tentativas: 0 }, seguinte, ctx, false, false)
+    : {
+        sessao: { ...sessao, dados, status: "completed", no_atual: null, tentativas: 0, retomar_em: null },
+        efeitos: [],
+        passos: 0,
+      };
+  return parada ? concluiu(r, parada.id, saida) : r;
 }
 
 /**

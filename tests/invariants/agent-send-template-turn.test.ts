@@ -181,6 +181,9 @@ async function rodaTurno(
 ): Promise<Error | null> {
   // O PG efêmero é compartilhado: neutraliza jobs alheios para o claim FIFO pegar o deste.
   await pool.query("update job_queue set status = 'done' where status = 'pending'");
+  // O caso anterior pode ter terminado sem resposta, e aí a conversa vai para a fila humana
+  // com a IA calada por uma hora: cada caso começa com ela liberada.
+  await pool.query("update conversations set bot_silenced_until = null where organization_id = $1", [ORG]);
   const { job } = await m.queue.enqueueJob(pool, ORG, {
     kind: "inbound_turn",
     leadId: CONTACT,

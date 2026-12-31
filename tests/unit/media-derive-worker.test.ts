@@ -83,6 +83,11 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
+/** O motivo técnico não vai mais ao aviso da empresa: vai ao dono da plataforma (run-11, AG-7). */
+const avisoAoDono = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/agent-engine/db/aviso-ao-dono", () => ({
+  avisarDonoDaPlataforma: async (_db: unknown, aviso: unknown) => void avisoAoDono(aviso),
+}));
 vi.mock("@/lib/messaging/media/derive", () => ({
   deriveMediaText: vi.fn(async () => "transcrição do áudio real"),
 }));
@@ -143,6 +148,7 @@ describe("deriveMessageMedia", () => {
     downloadMock.mockReset().mockResolvedValue({ data: new Blob([new Uint8Array([1, 2, 3])]), error: null });
     updateEqMock.mockReset();
     inboxInsertMock.mockReset();
+    avisoAoDono.mockClear();
     messageRow.media_derived_status = null;
     messageRow.type = "audio";
     messageRow.media_storage_path = "org1/conv1/msg1.ogg";
@@ -277,7 +283,7 @@ describe("deriveMessageMedia", () => {
     const RECUSA_DO_PROVEDOR =
       "The model `claude-sonnet-5` does not exist or you do not have access to it.";
 
-    it("no último attempt abre `midia_nao_lida` com a frase do provedor", async () => {
+    it("no último attempt abre `midia_nao_lida` sem jargão, e a frase do provedor vai ao dono da plataforma", async () => {
       messageRow.type = "image";
       messageRow.media_mime = "image/jpeg";
       vi.mocked(deriveMediaText).mockRejectedValue(new Error(RECUSA_DO_PROVEDOR));
@@ -292,8 +298,12 @@ describe("deriveMessageMedia", () => {
         severity: "warn",
       });
       // A frase do PROVEDOR precisa chegar: é ela que distingue "chave errada"
-      // de "modelo que sua conta não assina" — duas ações diferentes.
-      expect(String(aviso.body)).toContain("claude-sonnet-5");
+      // de "modelo que sua conta não assina" — duas ações diferentes. Quem pode agir é o
+      // dono da plataforma; a empresa não vê provedor, modelo nem chave.
+      expect(String(aviso.body)).not.toMatch(/claude|does not exist|Provedores|Credenciais/);
+      expect(avisoAoDono).toHaveBeenCalledTimes(1);
+      const doDono = avisoAoDono.mock.calls[0]![0] as { corpo: string; organizationId: string };
+      expect(doDono.organizationId).toBe("org1");
       // E o tipo tem que ser o que o operador chama de "isto", não `msg.type`.
       expect(String(aviso.title)).toContain("imagem");
       // O turno que já correu seguiu sem o texto — isso o aviso continua
@@ -303,7 +313,7 @@ describe("deriveMessageMedia", () => {
       expect(String(aviso.body)).toContain("responde avisando");
       // E a frase do provedor vem no FIM, rotulada: é inglês de API, e quem lê
       // a Central não programa.
-      const corpo = String(aviso.body);
+      const corpo = doDono.corpo;
       const rotulo = corpo.indexOf(DETALHE_TECNICO);
       expect(rotulo, "a frase do provedor sem o rótulo de detalhe técnico").toBeGreaterThan(0);
       expect(corpo.slice(0, rotulo)).not.toContain("does not exist");

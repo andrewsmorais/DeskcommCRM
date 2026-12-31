@@ -564,6 +564,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
       modulosLigados: await modulosLigados(admin),
       capacidadesLigadas: await capacidadesDaOrganizacao(admin, run.organization_id),
       handoffSignal,
+      turnoComCliente: { contactId: run.contact_id ?? null },
     });
 
     // 8) Load history with budget.

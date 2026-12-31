@@ -21,7 +21,7 @@ import { createClient } from "@/lib/supabase/server";
 import { grafoSchema, lerConfig } from "@/lib/chatbot/passos";
 import { caminhoDoChatbotDaOrg } from "@/lib/chatbot/midia";
 import { respondeMensagens } from "@/lib/chatbot/motor";
-import { problemasDoGrafo } from "@/lib/chatbot/validar";
+import { avisosDoGrafo, problemasDoGrafo } from "@/lib/chatbot/validar";
 import { cifrarSegredosDoGrafo } from "@/lib/chatbot/segredos";
 import { conferirCotaDeChatbots, conferirPassosDoPlano, disputamNumero } from "@/lib/chatbot/plano";
 import { assinaturaExigida } from "@/lib/billing/exigencia";
@@ -227,21 +227,22 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const ficaLigado = is_active ?? Boolean(atual.is_active);
   const desenhoFinal = grafoSchema.safeParse(publicadoNovo ?? atual.grafo);
   let concorrentes: string[] = [];
+  let nomesDosConcorrentes: string[] = [];
   if (ficaLigado && desenhoFinal.success && respondeMensagens(desenhoFinal.data)) {
     const { data: outros, error: erroAoLer } = await db
       .from("chatbot_flows")
-      .select("id, grafo")
+      .select("id, name, grafo")
       .eq("organization_id", auth.org.orgId)
       .eq("is_active", true)
       .neq("id", id);
     if (erroAoLer)
       return fail("internal_error", "Não foi possível ler os outros fluxos.", 500, { requestId });
-    concorrentes = (outros ?? [])
-      .filter((f) => {
-        const g = grafoSchema.safeParse(f.grafo);
-        return g.success && respondeMensagens(g.data) && disputamNumero(desenhoFinal.data, g.data);
-      })
-      .map((f) => String(f.id));
+    const disputam = (outros ?? []).filter((f) => {
+      const g = grafoSchema.safeParse(f.grafo);
+      return g.success && respondeMensagens(g.data) && disputamNumero(desenhoFinal.data, g.data);
+    });
+    concorrentes = disputam.map((f) => String(f.id));
+    nomesDosConcorrentes = disputam.map((f) => String(f.name));
   }
 
   // Ligar um chatbot que estava desligado conta no limite do plano. Os que esta
@@ -341,7 +342,15 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
       },
     });
 
-    return ok(data, { requestId });
+    return ok(data, {
+      requestId,
+      // O que a tela precisa dizer a quem ligou ou publicou: o que o desenho faz
+      // de estranho e quais chatbots do mesmo número esta operação desligou.
+      meta: {
+        ...(versaoNova ? { avisos: avisosDoGrafo(grafoSchema.parse(versaoNova)) } : {}),
+        ...(nomesDosConcorrentes.length > 0 ? { desligados: nomesDosConcorrentes } : {}),
+      },
+    });
   }
 }
 

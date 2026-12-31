@@ -24,8 +24,9 @@ import {
   iniciarFluxo,
   inicioManual,
   inicioParaAcionar,
+  inicioPeloAgente,
   inicioPorAutomacao,
-  normalizar,
+  inicioQueAtende,
   proximaMensagemDeEspera,
   retomarFluxo,
   seguirAoResponder,
@@ -35,6 +36,7 @@ import {
   type OfertaDeHorario,
   type ResultadoDoTurno,
   type SessaoDoChatbot,
+  CHAVE_DAS_VOLTAS,
 } from "./motor";
 import { lerConfig, type Grafo, type ModoDeAtendente, type TipoDeMidia } from "./passos";
 import { aplicarEtiquetas, contatoVazio, type ContatoDoTurno } from "./regras";
@@ -152,16 +154,14 @@ export function comecarTeste(grafo: Grafo, fatos: FatosDaConversa = fatosDoTeste
 
 /** O início de canal que esta primeira mensagem dispara (ignora o número: no teste não há número). */
 function inicioDoCanal(grafo: Grafo, mensagem: string): string | null {
-  for (const no of grafo.nodes) {
-    if (no.type !== "inicio_canal") continue;
-    const c = lerConfig("inicio_canal", no.data);
-    if (c.gatilho === "palavra_chave") {
-      const m = normalizar(mensagem);
-      if (!m || !c.palavras.some((p) => m.includes(normalizar(p)))) continue;
-    }
-    return no.id;
-  }
-  return null;
+  // A MESMA escolha do WhatsApp (a palavra-chave vence o "toda conversa nova").
+  const semNumero: Grafo = {
+    ...grafo,
+    nodes: grafo.nodes.map((n) =>
+      n.type === "inicio_canal" ? { ...n, data: { ...n.data, channel_session_id: null } } : n,
+    ),
+  };
+  return inicioQueAtende(semNumero, { channelSessionId: null, mensagem })?.id ?? null;
 }
 
 export function enviarNoTeste(
@@ -192,9 +192,9 @@ export function enviarNoTeste(
   return comEvento(base, { tipo: "ja_terminou" });
 }
 
-/** Fluxo de "Iniciar por automação" ou "Iniciar manualmente": como se a regra (ou o atendente) mandasse. */
+/** Fluxo que não começa por mensagem: como se a regra, o atendente ou o agente de IA mandasse. */
 export function comecarPorAutomacao(grafo: Grafo, estado: EstadoDoTeste, o: OpcoesDoTeste): EstadoDoTeste {
-  const inicio = inicioPorAutomacao(grafo) ?? inicioManual(grafo);
+  const inicio = inicioPorAutomacao(grafo) ?? inicioManual(grafo) ?? inicioPeloAgente(grafo);
   if (!inicio) return comEvento(estado, { tipo: "ja_terminou" });
   const ctx = ctxDe(estado, null, o);
   return aplicar(grafo, estado, iniciarFluxo(grafo, inicio, ctx), ctx, o);
@@ -333,7 +333,7 @@ function aplicar(
           };
         }
         estado = comEvento(estado, { tipo: "voltou_ao_inicio" });
-        const dados = Object.fromEntries(Object.entries(r.sessao.dados).filter(([k]) => !k.startsWith("_")));
+        const dados = Object.fromEntries(Object.entries(r.sessao.dados).filter(([k]) => !k.startsWith("_") || k === CHAVE_DAS_VOLTAS));
         r = iniciarFluxo(grafo, inicio, c, dados, false);
         break;
       }

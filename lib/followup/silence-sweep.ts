@@ -107,6 +107,12 @@ import { contatosComRetornoVivo } from "./retorno-segura-o-fluxo";
  */
 const STATUS_VIVOS = ["active", "waiting_reply", "paused_handoff", "paused_manual"] as const;
 
+/** Abaixo do corte de 1.000 linhas do PostgREST, para o corte nunca decidir. */
+const CONVERSAS_POR_PAGINA = 500;
+
+/** A lista do `in` vai na URL, e URL tem fim. */
+const CONTATOS_POR_CONSULTA = 100;
+
 export interface SilencePointer {
   id: string;
   organization_id: string;
@@ -331,21 +337,6 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
       // conversa, inclusive uma que um humano já fechou de propósito — medido
       // ao desenhar o primeiro fluxo de silêncio real (num tenant de produção): o gatilho
       // só faz sentido enquanto "o fluxo da conversa ainda está ativo".
-      const { data, error } = await admin
-        .from("conversations")
-        .select(
-          "id, service_revision, current_demanda_id, demandas!conversations_current_demanda_id_fkey(revision,fechada_em), status, messages!messages_conversation_id_fkey(organization_id,contact_id,conversation_id,service_revision,demanda_id,demanda_revision,sent_at), contact_id, last_inbound_at, contacts:contact_id(tags, is_blocked, ai_authorized_at, phone_number), sessao:channel_session_id(metadata), organizations:organization_id(settings)",
-        )
-        .eq("organization_id", orgId).eq("demandas.organization_id", orgId)
-        .eq("contacts.organization_id", orgId).eq("sessao.organization_id", orgId)
-        .eq("messages.organization_id", orgId).eq("messages.direction", "inbound")
-        .not("messages.service_revision", "is", null)
-        .order("sent_at", { referencedTable: "messages", ascending: false })
-        .limit(1, { referencedTable: "messages" })
-        .not("last_inbound_at", "is", null)
-        .not("status", "in", `(${CONVERSATION_TERMINAL_STATUSES.join(",")})`);
-      if (error) throw new Error(error.message);
-
       type Row = {
         id: string; service_revision: number; current_demanda_id: string | null; demandas: { revision: number; fechada_em: string | null } | null;
         status: string; messages: Array<ServiceBoundary & { sent_at: string }>;
@@ -355,6 +346,37 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
         sessao: { metadata: Record<string, unknown> | null } | null;
         organizations: { settings?: unknown } | null;
       };
+      // PÁGINA POR PÁGINA, até o fim. Sem limite declarado o PostgREST corta em
+      // 1.000 linhas calado: numa empresa com mais conversas abertas que isso, o
+      // resto nunca recebia o follow-up de silêncio — e quem tem a conversa mais
+      // nova fora do corte parecia calado (auditoria run-11, F6). O cursor é por
+      // `id`, que é total: não repete nem pula quando uma conversa fecha no meio.
+      const data: Row[] = [];
+      for (let cursor: string | null = null; ; ) {
+        let consulta = admin
+          .from("conversations")
+          .select(
+            "id, service_revision, current_demanda_id, demandas!conversations_current_demanda_id_fkey(revision,fechada_em), status, messages!messages_conversation_id_fkey(organization_id,contact_id,conversation_id,service_revision,demanda_id,demanda_revision,sent_at), contact_id, last_inbound_at, contacts:contact_id(tags, is_blocked, ai_authorized_at, phone_number), sessao:channel_session_id(metadata), organizations:organization_id(settings)",
+          )
+          .eq("organization_id", orgId).eq("demandas.organization_id", orgId)
+          .eq("contacts.organization_id", orgId).eq("sessao.organization_id", orgId)
+          .eq("messages.organization_id", orgId).eq("messages.direction", "inbound")
+          .not("messages.service_revision", "is", null)
+          .order("sent_at", { referencedTable: "messages", ascending: false })
+          .limit(1, { referencedTable: "messages" })
+          .not("last_inbound_at", "is", null)
+          .not("status", "in", `(${CONVERSATION_TERMINAL_STATUSES.join(",")})`)
+          .order("id", { ascending: true })
+          .limit(CONVERSAS_POR_PAGINA);
+        if (cursor) consulta = consulta.gt("id", cursor);
+        const { data: pagina, error } = await consulta;
+        if (error) throw new Error(error.message);
+        const linhas = (pagina ?? []) as unknown as Row[];
+        data.push(...linhas);
+        if (linhas.length < CONVERSAS_POR_PAGINA) break;
+        cursor = linhas[linhas.length - 1]!.id;
+      }
+
       const cutoff = new Date(cutoffIso).getTime();
       const agora = new Date();
       const ttlMs = ttlDaAutorizacaoMs(process.env);
@@ -362,7 +384,7 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
         string,
         { boundary: ServiceBoundary; at: number; tags: string[]; blocked: boolean; permitidoPeloGate: boolean }
       >();
-      for (const row of (data ?? []) as unknown as Row[]) {
+      for (const row of data) {
         const source = row.messages?.[0];
         const boundary = parseServiceBoundary(source);
         if (!source || !boundary) continue;
@@ -434,16 +456,20 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
 
     async loadContactIdsEmCooldown(orgId, pointerId, contactIds, cutoffIso) {
       if (contactIds.length === 0) return new Set();
-      const { data, error } = await admin
-        .from("followup_enrollments")
-        .select("contact_id")
-        .eq("organization_id", orgId)
-        .eq("pointer_id", pointerId)
-        .in("contact_id", contactIds)
-        .not("status", "in", `(${STATUS_VIVOS.join(",")})`)
-        .gte("updated_at", cutoffIso);
-      if (error) throw new Error(error.message);
-      return new Set((data ?? []).map((row: { contact_id: string }) => row.contact_id));
+      const emCooldown = new Set<string>();
+      for (let i = 0; i < contactIds.length; i += CONTATOS_POR_CONSULTA) {
+        const { data, error } = await admin
+          .from("followup_enrollments")
+          .select("contact_id")
+          .eq("organization_id", orgId)
+          .eq("pointer_id", pointerId)
+          .in("contact_id", contactIds.slice(i, i + CONTATOS_POR_CONSULTA))
+          .not("status", "in", `(${STATUS_VIVOS.join(",")})`)
+          .gte("updated_at", cutoffIso);
+        if (error) throw new Error(error.message);
+        for (const row of (data ?? []) as Array<{ contact_id: string }>) emCooldown.add(row.contact_id);
+      }
+      return emCooldown;
     },
 
     async insertEnrollment(input) {

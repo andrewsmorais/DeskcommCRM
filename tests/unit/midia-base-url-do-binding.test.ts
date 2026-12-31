@@ -106,6 +106,11 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 // `deriveMediaText` é a fronteira: os casos leem as deps que o worker passou.
+/** O motivo técnico não vai mais ao aviso da empresa: vai ao dono da plataforma (run-11, AG-7). */
+const avisoAoDono = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/agent-engine/db/aviso-ao-dono", () => ({
+  avisarDonoDaPlataforma: async (_db: unknown, aviso: unknown) => void avisoAoDono(aviso),
+}));
 vi.mock("@/lib/messaging/media/derive", () => ({
   deriveMediaText: vi.fn(async () => "derivado de mentira"),
   // O tipo `DeriveDeps` continua vindo do módulo real (import type abaixo).
@@ -243,9 +248,7 @@ function comDestinosAutorizados(valor = ""): void {
 
 /** Os corpos já escritos na Central: é por onde a recusa deixa rastro. */
 function corposDaCentral(): string[] {
-  return inboxInsertMock.mock.calls.map((c) =>
-    String((c[0] as { body?: string } | undefined)?.body ?? ""),
-  );
+  return avisoAoDono.mock.calls.map((c) => String((c[0] as { corpo: string }).corpo));
 }
 
 beforeEach(() => {
@@ -415,9 +418,7 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
 
     expect(factoryMock).not.toHaveBeenCalled();
     expect(texto).toBeTruthy();
-    const corpos = inboxInsertMock.mock.calls.map((c) =>
-      String((c[0] as { body?: string } | undefined)?.body ?? ""),
-    );
+    const corpos = avisoAoDono.mock.calls.map((c) => String((c[0] as { corpo: string }).corpo));
     expect(corpos.some((b) => b.includes("unsafe_url:private_host"))).toBe(true);
   });
 
@@ -442,9 +443,7 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
     // regra de credencial, não a de SSRF.
     expect(factoryMock).not.toHaveBeenCalled();
     expect(texto).toBeTruthy();
-    const corpos = inboxInsertMock.mock.calls.map((c) =>
-      String((c[0] as { body?: string } | undefined)?.body ?? ""),
-    );
+    const corpos = avisoAoDono.mock.calls.map((c) => String((c[0] as { corpo: string }).corpo));
     expect(corpos.some((b) => b.includes("cadastre a chave da empresa"))).toBe(true);
   });
 
@@ -476,9 +475,7 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
 
     expect(factoryMock).not.toHaveBeenCalled();
     expect(texto).toBeTruthy();
-    const corpos = inboxInsertMock.mock.calls.map((c) =>
-      String((c[0] as { body?: string } | undefined)?.body ?? ""),
-    );
+    const corpos = avisoAoDono.mock.calls.map((c) => String((c[0] as { corpo: string }).corpo));
     expect(corpos.some((b) => b.includes("unsafe_url:private_ip"))).toBe(true);
   });
 
@@ -493,9 +490,7 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
 
     expect(transcribeDoSvcMock).not.toHaveBeenCalled();
     expect(texto).not.toContain("transcrição de mentira");
-    const corpos = inboxInsertMock.mock.calls.map((c) =>
-      String((c[0] as { body?: string } | undefined)?.body ?? ""),
-    );
+    const corpos = avisoAoDono.mock.calls.map((c) => String((c[0] as { corpo: string }).corpo));
     expect(corpos.some((b) => b.includes("unsafe_url:private_host"))).toBe(true);
   });
 

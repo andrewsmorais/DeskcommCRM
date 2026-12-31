@@ -13,6 +13,7 @@ export function DoneClient({
   itens,
   pecas,
   noAr,
+  emTeste = false,
 }: {
   itens: ItemDoResumo[];
   pecas: PecaDoSistema[];
@@ -22,6 +23,8 @@ export function DoneClient({
    * é cliente e não tem como perguntar sem um fetch que faria a tela piscar.
    */
   noAr: boolean;
+  /** Todos os números conectados estão em modo de teste: a IA ainda não responde ao público. */
+  emTeste?: boolean;
 }) {
   const t = useT();
   const [pending, startTransition] = useTransition();
@@ -59,6 +62,17 @@ export function DoneClient({
         <h2 className="text-2xl font-semibold tracking-tight">{titulo}</h2>
         <p className="text-sm text-muted-foreground">{resumo}</p>
       </div>
+
+      {noAr && emTeste ? (
+        <div role="note" className="rounded-md border border-warning bg-warning-bg p-4 text-sm">
+          <p className="font-medium">{t("Falta liberar o atendimento para os seus clientes")}</p>
+          <p className="mt-1">
+            {t(
+              "Seu WhatsApp começa em modo de teste: a IA só responde aos números de teste que você autorizar. Para atender todo mundo, abra Conexões, clique em Configurar acesso da IA e em Liberar atendimento ao público.",
+            )}
+          </p>
+        </div>
+      ) : null}
 
       <ul className="mx-auto max-w-sm space-y-2 text-left text-sm">
         {itens.map((it) => (

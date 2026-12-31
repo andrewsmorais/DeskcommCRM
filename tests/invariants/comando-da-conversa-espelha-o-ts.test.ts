@@ -271,10 +271,11 @@ describe("comando da conversa: o banco espelha o TypeScript", () => {
     expect(
       antesDoSend,
       "o stopGate mudou de forma — reveja este bloco antes de confiar nele",
-    ).toContain("is_blocked or force_human");
+    ).toContain("c.is_blocked or c.force_human");
 
     // Para cada conversa com `comando_da_conversa = 'automatico'`, o motor tem de
-    // concordar: sem handoff no lead E sem parada dura no contato.
+    // concordar: sem handoff no lead E sem parada dura no contato. O silêncio que o
+    // stopGate relê antes de enviar é o mesmo do handoff, já coberto abaixo.
     const conflitos = sql(
       `select coalesce(string_agg(right(v.id::text, 3), ','), '')
          from conversations v

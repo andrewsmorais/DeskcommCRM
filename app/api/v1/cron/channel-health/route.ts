@@ -61,8 +61,10 @@ import { recursoOcioso } from "@/lib/cron/piso-ocioso";
 
 export const dynamic = "force-dynamic";
 
-/** Teto por rodada. Cada sessão é uma chamada de rede ao transporte. */
+/** Teto de PERGUNTAS por rodada. Cada uma é uma chamada de rede ao transporte. */
 const LIMITE = 50;
+/** Ler linha é barato, e a conexão que o vigia não pergunta (voz, teste) não gasta vaga. */
+const LEITURA = 1000;
 
 type LinhaDeSessao = ChannelSessionRef & {
   id: string;
@@ -96,7 +98,11 @@ async function handle(req: NextRequest): Promise<Response> {
       `id, organization_id, status, display_name, phone_number, archived_at, ${CHANNEL_SESSION_REF_COLUMNS}`,
     )
     .is("archived_at", null)
-    .limit(LIMITE);
+    // O RODÍZIO: quem está há mais tempo sem pergunta vem primeiro, e a rodada
+    // carimba cada uma antes de perguntar. Sem ordem, o banco devolvia sempre as
+    // mesmas 50, e a 51ª conexão da instalação nunca era vigiada.
+    .order("last_health_check_at", { ascending: true, nullsFirst: true })
+    .limit(LEITURA);
 
   if (error) {
     logger.error("[channel-health] query falhou", { detail: error.message, requestId });
@@ -107,8 +113,10 @@ async function handle(req: NextRequest): Promise<Response> {
   let verificadas = 0;
   const desfechos: Record<string, number> = {};
   let ignoradas = 0;
+  let perguntadas = 0;
 
   for (const s of sessoes) {
+    if (perguntadas >= LIMITE) break;
     // Canal CONHECIDO que não transporta mensagem não tem saúde de mensagem a
     // vigiar — e a linha de chamada de voz (spec 18) é uma dessas. Este
     // `continue` vem ANTES de `getAdapter` de propósito: é decisão de escopo,
@@ -154,6 +162,17 @@ async function handle(req: NextRequest): Promise<Response> {
       // operador via 500 no cron sem nenhuma pista de qual linha o derrubou.
       const adapter = getAdapter((s.provider ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider);
       if (!adapter.checkHealth || !sessionRef) continue;
+      perguntadas++;
+      // ANTES de perguntar: a que não responde também cede a vez, senão as mudas
+      // voltariam sempre para a frente da fila.
+      const { error: erroDoCarimbo } = await admin
+        .from("channel_sessions")
+        .update({ last_health_check_at: new Date().toISOString() })
+        .eq("id", s.id)
+        .eq("organization_id", s.organization_id);
+      if (erroDoCarimbo) {
+        logger.warn("[channel-health] o rodízio não foi gravado", { sessionId: s.id, detail: erroDoCarimbo.message, requestId });
+      }
 
       const saude = await adapter.checkHealth({
         organizationId: s.organization_id,

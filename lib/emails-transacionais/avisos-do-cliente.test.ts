@@ -32,6 +32,7 @@ function montar(
     fatura?: string | null;
     whatsapp?: boolean;
     emailDePlano?: boolean;
+    valorPago?: number | null;
     envioFalha?: boolean;
     agora?: number;
   } = {},
@@ -67,6 +68,7 @@ function montar(
   const ler = {
     fatura: async () =>
       o.fatura === null ? null : { url: o.fatura ?? "https://www.asaas.com/i/abc" },
+    valorPago: async () => o.valorPago ?? null,
     jaConectouWhatsapp: async () => o.whatsapp ?? false,
     emailDePlanoDesde: async () => o.emailDePlano ?? false,
   };
@@ -126,6 +128,39 @@ describe("enviar", () => {
     const m = montar();
     expect((await m.rodar(a)).enviados).toBe(1);
     expect(m.enviar.mock.calls[0]![0].subject).toBe("Pagamento confirmado: plano Impulso");
+  });
+
+  it("o recibo mostra o que entrou, não o valor do contrato (run-11, PG-6)", async () => {
+    const a = { current_period_start: ha(15), updated_at: ha(1) };
+    const m = montar({ valorPago: 12990 });
+    await m.rodar(a);
+    expect(m.enviar.mock.calls[0]![0].text).toContain("Valor: R$\u00a0129,90");
+  });
+
+  it("descida agendada paga adiantada: recibo do plano novo, com a data (run-11, PG-6)", async () => {
+    const a = {
+      current_period_start: ha(-24 * 5),
+      current_period_end: ha(-24 * 35),
+      updated_at: ha(1),
+      troca_tipo: "downgrade",
+      troca_plano: "essencial",
+      troca_efetiva_em: ha(-24 * 5),
+    };
+    const m = montar({ valorPago: 8990 });
+    await m.rodar(a);
+    const texto = m.enviar.mock.calls[0]![0].text;
+    expect(texto).toContain("Valor: R$\u00a089,90");
+    expect(texto).toContain("já é do plano Essencial, que passa a valer em 15/01/2027");
+    // Sem resposta do Asaas, melhor sem valor do que com o do plano maior.
+    const sem = montar({ valorPago: null });
+    await sem.rodar(a);
+    expect(sem.enviar.mock.calls[0]![0].text).not.toContain("149,90");
+  });
+
+  it("sem saber a forma de pagamento, o atraso não culpa o cartão (run-11, PG-6)", async () => {
+    const m = montar();
+    await m.rodar({ status: "past_due", updated_at: ha(2), billing_type: null });
+    expect(m.enviar.mock.calls[0]![0].text).not.toContain("cartão");
   });
 
   it("lembra de confirmar o e-mail só quem ainda não confirmou", async () => {

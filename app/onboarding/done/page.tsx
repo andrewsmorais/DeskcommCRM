@@ -2,6 +2,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { redirect } from "next/navigation";
 import { loadOnboardingState } from "@/app/actions/onboarding/_shared";
 import { resumoDoOnboarding } from "@/lib/onboarding/passos";
+import { empresaEmModoDeTeste } from "@/lib/onboarding/modo-de-teste";
 import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { oQueMaisExiste } from "@/lib/onboarding/o-que-mais-existe";
@@ -36,5 +37,7 @@ export default async function DonePage() {
     .limit(1);
   const noAr = (publicados ?? []).length > 0;
 
-  return <DoneClient itens={itens} pecas={oQueMaisExiste()} noAr={noAr} />;
+  const emTeste = await empresaEmModoDeTeste(activeOrg.orgId);
+
+  return <DoneClient itens={itens} pecas={oQueMaisExiste()} noAr={noAr} emTeste={emTeste} />;
 }

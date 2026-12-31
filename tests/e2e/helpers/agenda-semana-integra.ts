@@ -383,10 +383,16 @@ async function diasCheios(page: Page): Promise<string[]> {
   // mês em tela. Sem este passo as specs reprovariam nos dias 30/31 — a mesma
   // classe de vermelho-por-calendário que este módulo existe para fechar.
   await page.getByTestId("mes-seguinte").click();
-  await expect(
-    page.locator('[data-testid^="dia-"][data-disponivel="true"]').first(),
-    "nem o mês seguinte oferece dia — a consulta deveria ter pedido o mês visível",
-  ).toBeVisible({ timeout: 20_000 });
+  // Espera por DIAS FUTUROS, e não por "algum dia aceso": logo depois do clique o mês
+  // novo aparece com os horários do velho por baixo (ver `escolherDiaDesenhado`), e a
+  // varredura lia vazio. Mais de um, porque o dia 1º acende sozinho nesse quadro.
+  // Medido em 31/12/2026, o último dia do mês.
+  await expect
+    .poll(async () => (await varrer()).length, {
+      timeout: 20_000,
+      message: "nem o mês seguinte oferece dia — a consulta deveria ter pedido o mês visível",
+    })
+    .toBeGreaterThan(1);
   return varrer();
 }
 

@@ -1,4 +1,6 @@
-import Link from "next/link";
+import { signOut } from "@/app/actions/auth/signOut";
+import { OutrasOrganizacoes } from "@/app/onboarding/_components/OutrasOrganizacoes";
+import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { emailDeSuporte } from "@/lib/branding/saida";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -33,6 +35,17 @@ export default async function AccountSuspendedPage() {
     (user?.user_metadata?.locale as string | undefined) ?? null,
   );
 
+  // Quem participa de outra empresa precisa de uma porta até ela: o seletor do topo
+  // mora em /app, que está fechado. Leitura que falha só esconde o botão — esta tela
+  // não pode cair por causa dele.
+  const conta = await loadAuthUser().catch(() => null);
+  const ativa = conta && !conta.support ? await resolveActiveOrg(conta) : null;
+  const outras = ativa
+    ? (conta?.organizations ?? [])
+        .filter((o) => o.organization_id !== ativa.orgId && o.organization_status !== "suspended")
+        .map((o) => ({ id: o.organization_id, nome: o.organization_name }))
+    : [];
+
   return (
     <IdiomaProvider locale={idioma}>
       <main className="flex min-h-screen items-center justify-center p-8">
@@ -57,11 +70,12 @@ export default async function AccountSuspendedPage() {
               )}
             </p>
           )}
-          <div className="pt-2">
-            <Button asChild variant="outline">
-              <Link href="/login">{traduzir("Sair", idioma)}</Link>
+          {outras.length > 0 ? <OutrasOrganizacoes outras={outras} /> : null}
+          <form action={signOut} className="pt-2">
+            <Button type="submit" variant="outline">
+              {traduzir("Sair", idioma)}
             </Button>
-          </div>
+          </form>
         </Card>
       </main>
     </IdiomaProvider>

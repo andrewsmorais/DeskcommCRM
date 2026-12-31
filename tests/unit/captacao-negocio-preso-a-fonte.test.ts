@@ -78,7 +78,7 @@ vi.mock("@/lib/supabase/admin", () => ({
               },
               maybeSingle: async () => {
                 if (estado.ganhoNaChaveDoCarrinho) {
-                  if (colunas === "status") return { data: { status: "won" }, error: null };
+                  if (colunas?.startsWith("status")) return { data: { status: "won" }, error: null };
                   const presa = filtros.some(([c]) => c === "source_metadata->>webhook_source_id");
                   if (presa) return { data: { id: "lead-ganho", contact_id: null }, error: null };
                   return { data: null, error: null };

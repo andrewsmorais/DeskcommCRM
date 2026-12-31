@@ -48,6 +48,9 @@ export type AssinaturaDoAviso = {
   canceled_at: string | null;
   asaas_subscription_id: string | null;
   asaas_payment_id: string | null;
+  troca_tipo?: string | null;
+  troca_plano?: string | null;
+  troca_efetiva_em?: string | null;
 };
 
 export type Aviso =
@@ -63,6 +66,8 @@ export type Aviso =
 export type LeiturasDosAvisos = {
   /** A fatura em aberto. `null` = não há, ou o Asaas não respondeu. */
   fatura(organizationId: string): Promise<{ url: string } | null>;
+  /** Quanto entrou neste pagamento, em centavos. `null` = o Asaas não respondeu. */
+  valorPago(pagamentoId: string): Promise<number | null>;
   /** Algum número já foi conectado nesta organização? */
   jaConectouWhatsapp(organizationId: string): Promise<boolean>;
   /** Algum e-mail de plano saiu desde este instante? */
@@ -138,6 +143,18 @@ function data(v: string | null): Date | null {
   return Number.isNaN(t) ? null : new Date(t);
 }
 
+/** O período pago já é o da descida de plano, que ainda não começou? */
+function descidaPagaAdiantada(
+  a: AssinaturaDoAviso,
+  agora: number,
+): { plano: PlanoComercial; em: Date } | null {
+  const novo = a.troca_tipo === "downgrade" ? planoComercial(a.troca_plano ?? "") : null;
+  const em = data(a.troca_efetiva_em ?? null);
+  if (!novo || !em || em.getTime() <= agora) return null;
+  const inicio = (a.current_period_start ?? "").slice(0, 10);
+  return inicio >= em.toISOString().slice(0, 10) ? { plano: novo, em } : null;
+}
+
 async function prepararEmail(
   deps: DepsDosEmails,
   ler: LeiturasDosAvisos,
@@ -180,7 +197,22 @@ async function prepararEmail(
       if (quem.emailPendente) return null;
       if (!a.current_period_start || (await ler.emailDePlanoDesde(org, a.current_period_start)))
         return null;
-      return () => montarPagamentoRecebido(base);
+      {
+        // O recibo diz o que ENTROU: numa descida agendada paga adiantada, o
+        // contratado ainda é o do plano maior.
+        const descida = descidaPagaAdiantada(a, deps.agora().getTime());
+        const pago = a.asaas_payment_id ? await ler.valorPago(a.asaas_payment_id) : null;
+        return () =>
+          montarPagamentoRecebido({
+            ...base,
+            plano: descida?.plano ?? plano,
+            valeAPartirDe: descida?.em ?? null,
+            resumo: {
+              ...base.resumo,
+              valorEmCentavos: pago ?? (descida ? null : base.resumo.valorEmCentavos),
+            },
+          });
+      }
     case "pagamento_atrasado":
     case "pagamento_atrasado_2": {
       const fatura = await ler.fatura(org);

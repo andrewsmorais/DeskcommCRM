@@ -67,9 +67,11 @@ import {
   proximaMensagemDeEspera,
   relogioDaEspera,
   respondeMensagens,
+  respondeAPergunta,
   respostasVisiveis,
   retomarFluxo,
   seguirAoResponder,
+  CHAVE_DAS_VOLTAS,
   CHAVE_DO_AGENDAMENTO,
   type ContextoDoTurno,
   type Efeito,
@@ -94,6 +96,7 @@ import { quemPodeAssumirAgora } from "@/lib/escalacao/disponibilidade";
 import { createLgpdRequest } from "@/lib/lgpd/repository";
 import { lerConfig } from "./passos";
 import { decifrarSegredosDoPasso } from "./segredos";
+import { destinoDaMensagem, PAUSA_DEPOIS_DA_PESSOA_MS } from "./validade";
 import { chamarWebhookDoChatbot } from "./webhook";
 import { capacidadeDoNumero, temQuemAtenda } from "@/lib/ai/agents/capacidade-do-numero";
 import { devolverAtendimentoAoAgente } from "@/lib/escalacao/retomada";
@@ -117,6 +120,36 @@ export const CHAVE_MANUAL = "_manual";
 
 /** Quem a mensagem de espera considera "a equipe respondeu": pessoa, pelo CRM ou pelo celular. */
 const ENVIO_DE_PESSOA = ["user", "crm", "external_device"];
+
+/**
+ * A sessão em que o atendimento (`conversations.service_revision`) estava quando
+ * ela parou: encerrar a conversa muda o número, e a pergunta antiga deixa de valer.
+ * É número, e não hora, porque a hora da mensagem é a do WhatsApp e a da sessão é a
+ * do nosso banco: um relógio poucos segundos à frente derrubaria resposta certa.
+ */
+const CHAVE_DO_ATENDIMENTO = "_atendimento";
+/** Quando a pergunta saiu (`messages.created_at`): a mensagem que chegou antes não é resposta. */
+const CHAVE_DA_PERGUNTA_EM = "_pergunta_em";
+
+/**
+ * A última fala de uma PESSOA da equipe depois que a sessão `s` parou — pela tela
+ * ou pelo celular do dono. O eco do próprio chatbot pode aparecer por instantes
+ * como mensagem do celular (`removerEcoDoProprioEnvio` o apaga): mesmo texto de
+ * um envio automático recente não conta, nem a enquete.
+ */
+const PESSOA_FALOU_EM = `(
+  select max(m.created_at) from messages m
+   where m.organization_id = s.organization_id and m.conversation_id = s.conversation_id
+     and m.direction = 'outbound' and m.sent_via in ('user', 'crm', 'external_device')
+     and m.created_at > s.updated_at
+     and not (m.sent_via = 'external_device' and (
+       coalesce(m.metadata->>'raw_type', '') like 'poll%'
+       or exists (select 1 from messages a
+                   where a.organization_id = m.organization_id and a.conversation_id = m.conversation_id
+                     and a.direction = 'outbound' and a.sent_via in ('ai', 'automation', 'system')
+                     and a.body is not distinct from m.body
+                     and a.created_at between m.created_at - interval '10 minutes'
+                                          and m.created_at + interval '10 minutes'))))`;
 
 /** Depois de terminar, o fluxo só recomeça na mesma conversa passado este tempo. */
 export const HORAS_PARA_RECOMECAR = 6;
@@ -162,6 +195,15 @@ type SessaoGravada = {
   is_active: boolean;
 };
 
+/** A sessão que espera, com o que decide se a mensagem que chegou é para ela. */
+type SessaoEsperando = SessaoGravada & {
+  retomar_em: string | null;
+  horas: number;
+  atendimento: number;
+  pessoa_falou_em: string | null;
+  antes_da_pergunta: boolean;
+};
+
 const TERMINAIS = new Set(["completed", "transferred"]);
 
 /** O contato como o motor o enxerga em "Definir condição". */
@@ -204,17 +246,24 @@ export async function atenderPeloChatbot(
   e: EntradaDoChatbot & { inboundMessageId: string },
   log: Log,
 ): Promise<DesfechoDoChatbot> {
-  let sessaoEsperando: SessaoGravada | null;
+  let sessaoEsperando: SessaoEsperando | null;
   try {
-    const { rows } = await pool.query<SessaoGravada>(
-      `select s.id, s.flow_id, s.status, s.no_atual, s.tentativas, s.collected_data, f.grafo, f.is_active
+    const { rows } = await pool.query<SessaoEsperando>(
+      `select s.id, s.flow_id, s.status, s.no_atual, s.tentativas, s.collected_data, f.grafo, f.is_active,
+              s.retomar_em::text as retomar_em,
+              (extract(epoch from now() - s.updated_at) / 3600)::float8 as horas,
+              c.service_revision::float8 as atendimento,
+              ${PESSOA_FALOU_EM}::text as pessoa_falou_em,
+              coalesce((select m.created_at from messages m where m.organization_id = $1 and m.id = $3)
+                         < nullif(s.collected_data->>'${CHAVE_DA_PERGUNTA_EM}', '')::timestamptz, false) as antes_da_pergunta
          from chatbot_sessions s
          join chatbot_flows f on f.id = s.flow_id and f.organization_id = s.organization_id
+         join conversations c on c.id = s.conversation_id and c.organization_id = s.organization_id
         where s.organization_id = $1 and s.conversation_id = $2
           and s.status in ('waiting_input', 'waiting_timer')
         order by s.updated_at desc
         limit 1`,
-      [e.organizationId, e.conversationId],
+      [e.organizationId, e.conversationId, e.inboundMessageId],
     );
     sessaoEsperando = rows[0] ?? null;
   } catch (err) {
@@ -283,6 +332,43 @@ export async function atenderPeloChatbot(
       await encerrarSessao(pool, e.organizationId, sessaoEsperando.id, "completed");
       return "nao_atende";
     }
+    const s = sessaoEsperando;
+    const dados = dadosDeTexto(s.collected_data);
+    const destino = destinoDaMensagem({
+      status: s.status === "waiting_timer" ? "waiting_timer" : "waiting_input",
+      passo: g.data.nodes.find((n) => n.id === s.no_atual)?.type ?? null,
+      manual,
+      // Sessão gravada antes desta marca não diz de qual atendimento é: não cai por isto.
+      atendimentoNovo:
+        dados[CHAVE_DO_ATENDIMENTO] !== undefined &&
+        dados[CHAVE_DO_ATENDIMENTO] !== String(s.atendimento),
+      horas: s.horas,
+      temPrazo: s.retomar_em !== null,
+      responde: respondeAPergunta(g.data, { no_atual: s.no_atual, dados }, texto),
+      pessoaFalouEm: s.pessoa_falou_em ? new Date(s.pessoa_falou_em) : null,
+      antesDaPergunta: s.antes_da_pergunta,
+      agora: new Date(),
+    });
+    if (destino !== "seguir")
+      log.info("chatbot: a mensagem não é resposta da sessão que esperava", {
+        flow_id: s.flow_id,
+        session_id: s.id,
+        destino,
+      });
+    if (destino === "ignorar") return "atendeu";
+    if (destino === "dar_a_vez") return "nao_atende";
+    if (destino === "sair") {
+      await encerrarSessao(pool, e.organizationId, s.id, "completed");
+      return "nao_atende";
+    }
+    if (destino === "recomecar") {
+      await encerrarSessaoVencida(pool, e.organizationId, s.id);
+      sessaoEsperando = null;
+    }
+  }
+
+  if (sessaoEsperando) {
+    const g = { data: grafoSchema.parse(sessaoEsperando.grafo) };
     fluxoId = sessaoEsperando.flow_id;
     grafo = g.data;
     sessaoId = sessaoEsperando.id;
@@ -302,6 +388,13 @@ export async function atenderPeloChatbot(
         flow_id: fluxoId,
         session_id: sessaoId,
       });
+      // O contato está respondendo: os lembretes sem resposta recomeçam do zero.
+      if (sessaoAnterior.dados[CHAVE_DAS_VOLTAS])
+        await pool.query(
+          `update chatbot_sessions set collected_data = collected_data - $3::text
+            where organization_id = $1 and id = $2`,
+          [e.organizationId, sessaoId, CHAVE_DAS_VOLTAS],
+        );
       return "atendeu";
     }
   } else {
@@ -413,7 +506,17 @@ export async function atenderPeloChatbot(
   const conduzido = await conduzir(pool, admin, e, fluxoId, grafo, sessaoId, resultado, ctx, log);
   // "Transferir p/ agentes de IA" neste turno: a mensagem que chegou é do
   // agente agora — o drain segue o caminho da IA e ele a responde já.
-  return conduzido.entregouAoAgente ? "nao_atende" : "atendeu";
+  if (conduzido.entregouAoAgente) return "nao_atende";
+  // O contato respondeu e caiu numa saída sem ligação: o fluxo acabou calado. A
+  // mensagem segue o caminho da IA em vez de ficar sem ninguém.
+  const ultima = resultado.caminho?.at(-1)?.saida;
+  const acabouCalado =
+    sessaoAnterior?.status === "waiting_input" &&
+    resultado.sessao.status === "completed" &&
+    !resultado.pendente &&
+    resultado.efeitos.length === 0 &&
+    (ultima === "invalida" || Boolean(ultima?.startsWith("opcao-")));
+  return acabouCalado ? "nao_atende" : "atendeu";
 }
 
 /**
@@ -515,6 +618,10 @@ async function conduzir(
             ...respostasVisiveis(resultado.sessao.dados),
             // Fluxo começado por um atendente segue sendo dele no fluxo chamado.
             ...(resultado.sessao.dados[CHAVE_MANUAL] ? { [CHAVE_MANUAL]: "1" } : {}),
+            // "Voltar ao início" depois do prazo é o mesmo lembrete: a conta segue.
+            ...(resultado.sessao.dados[CHAVE_DAS_VOLTAS]
+              ? { [CHAVE_DAS_VOLTAS]: resultado.sessao.dados[CHAVE_DAS_VOLTAS] }
+              : {}),
           },
           false,
         );
@@ -1003,7 +1110,10 @@ async function prepararEnvio(
 ): Promise<{
   enviar: (corpo: Record<string, unknown>) => Promise<boolean>;
   boundary: ServiceBoundary | null;
+  /** `created_at` da última mensagem gravada por este envio (null = nenhuma). */
+  ultimaEm: () => string | null;
 }> {
+  let ultimaEm: string | null = null;
   let boundary = e.boundary ?? null;
   if (!boundary && e.inboundMessageId) {
     const { rows: b } = await pool.query(
@@ -1032,14 +1142,15 @@ async function prepararEnvio(
         requestId,
       },
       { conversation_id: e.conversationId, ...corpo } as Parameters<typeof sendMessageHandler>[2],
-    )) as { status?: string } | null;
+    )) as { status?: string; created_at?: string } | null;
+    ultimaEm = enviada?.created_at ?? ultimaEm;
     if (enviada?.status === "failed") {
       log.warn("chatbot: envio marcado como falho", { flow_id: fluxoId });
       return false;
     }
     return true;
   };
-  return { enviar, boundary };
+  return { enviar, boundary, ultimaEm: () => ultimaEm };
 }
 
 /** O fluxo que "Acionar outro fluxo" começa — ligado, desta organização, com passo de início. */
@@ -1375,7 +1486,10 @@ async function marcarHorario(
         organization_id: e.organizationId,
         actor: { type: "webhook_source", id: `chatbot:${fluxoId}` },
         requestId: `chatbot:${fluxoId}:${sessaoId}`,
-        idempotencyKey: `chatbot:${sessaoId}:${pendente.inicio}`,
+        // A mensagem que escolheu entra na chave: a sessão é a MESMA linha em toda
+        // rodada, e sem ela remarcar um horário cancelado no mesmo dia devolvia a
+        // confirmação antiga sem marcar nada. O replay do mesmo evento segue igual.
+        idempotencyKey: `chatbot:${sessaoId}:${e.inboundMessageId ?? e.referencia ?? "sem-mensagem"}:${pendente.inicio}`,
       },
       {
         event_type_id: c.event_type_id,
@@ -1487,7 +1601,16 @@ async function concluirTurno(
   const token = temRelogio(resultado.sessao) ? randomUUID() : null;
   const gravada = await gravarSessao(pool, e, fluxoId, sessaoAnteriorId, resultado.sessao, token);
 
-  await executarEfeitos(pool, admin, e, fluxoId, gravada, resultado.efeitos, log);
+  const saiuEm = await executarEfeitos(pool, admin, e, fluxoId, gravada, resultado.efeitos, log);
+  // A hora da pergunta vem da própria mensagem (gravada ANTES de sair, no relógio
+  // do banco, o mesmo da mensagem que chega): resposta de verdade é sempre depois.
+  if (saiuEm && resultado.sessao.status === "waiting_input")
+    await pool.query(
+      `update chatbot_sessions
+          set collected_data = collected_data || jsonb_build_object('${CHAVE_DA_PERGUNTA_EM}', $3::text)
+        where organization_id = $1 and id = $2 and status = 'waiting_input'`,
+      [e.organizationId, gravada.id, saiuEm],
+    );
   await somarEstatistica(pool, e.organizationId, fluxoId, resultado.caminho ?? [], log);
 
   if (token && resultado.sessao.retomar_em)
@@ -1816,11 +1939,13 @@ export async function retomarChatbotPeloRelogio(
       variaveis_da_empresa: unknown;
       ended_at: string | null;
       started_at: string;
+      pessoa_falou_em: string | null;
     }
   >(
     `select s.id, s.flow_id, s.status, s.no_atual, s.tentativas, s.collected_data, s.retomar_em,
             s.ended_at::text as ended_at, s.started_at::text as started_at,
-            f.grafo, f.is_active, o.timezone, o.settings->'variaveis' as variaveis_da_empresa
+            f.grafo, f.is_active, o.timezone, o.settings->'variaveis' as variaveis_da_empresa,
+            ${PESSOA_FALOU_EM}::text as pessoa_falou_em
        from chatbot_sessions s
        join chatbot_flows f on f.id = s.flow_id and f.organization_id = s.organization_id
        join organizations o on o.id = s.organization_id
@@ -1853,8 +1978,11 @@ export async function retomarChatbotPeloRelogio(
     aniversario: string | null;
     custom_fields: Record<string, unknown> | null;
     tags_da_conversa: string[] | null;
+    calado_de_vez: boolean;
   }>(
     `select c.assignee_kind,
+            coalesce(c.bot_silenced_until = 'infinity'
+                       and c.last_handoff_at >= coalesce(c.service_started_at, c.created_at), false) as calado_de_vez,
             (coalesce(ct.is_blocked, false) or ct.is_personal or ct.ai_opt_out) as is_blocked,
             ct.tags, coalesce(ct.name, ct.display_name) as nome, ct.email,
             ct.birthdate::text as aniversario, ct.custom_fields, c.tags as tags_da_conversa
@@ -1868,6 +1996,18 @@ export async function retomarChatbotPeloRelogio(
   if (!conversa || (conversa.assignee_kind === "user" && !manual) || conversa.is_blocked === true) {
     await encerrarSessao(pool, organizationId, sessao.id, "completed");
     return "descartado";
+  }
+  // Uma pessoa da equipe falou depois que o fluxo parou. A pergunta já foi
+  // resolvida por ela: nada de "Ainda está aí?" por cima. O "Aguardar" é espera de
+  // propósito: só dá licença enquanto a pessoa está conversando, e depois segue —
+  // a não ser que ela tenha desligado o automático de vez nesta conversa.
+  if (sessao.pessoa_falou_em && !manual) {
+    if (sessao.status === "waiting_input" || conversa.calado_de_vez) {
+      await encerrarSessao(pool, organizationId, sessao.id, "completed");
+      return "descartado";
+    }
+    const livre = new Date(sessao.pessoa_falou_em).getTime() + PAUSA_DEPOIS_DA_PESSOA_MS;
+    if (livre > Date.now()) return { adiarAte: new Date(livre).toISOString() };
   }
 
   const acesso = await acessoPeloPlanoDaOrganizacao(organizationId, pool);
@@ -2043,6 +2183,27 @@ async function encerrarSessao(
   );
 }
 
+/**
+ * A pergunta venceu ou é de um atendimento encerrado. Termina na hora em que ela
+ * PAROU, e não agora: contada como "acabou de terminar", a barreira de
+ * `HORAS_PARA_RECOMECAR` impediria o fluxo de receber quem está voltando.
+ */
+async function encerrarSessaoVencida(pool: pg.Pool, org: string, id: string): Promise<void> {
+  await pool.query(
+    `update chatbot_sessions
+        set status = 'completed', no_atual = null, ended_at = updated_at,
+            retomar_em = null, retomada_token = null
+      where organization_id = $1 and id = $2`,
+    [org, id],
+  );
+}
+
+/** As marcas da espera são de UMA parada: cada gravação põe as suas. */
+function semMarcasDaEspera(dados: Record<string, string>): Record<string, string> {
+  const { [CHAVE_DO_ATENDIMENTO]: _a, [CHAVE_DA_PERGUNTA_EM]: _p, ...resto } = dados;
+  return resto;
+}
+
 async function gravarSessao(
   pool: pg.Pool,
   e: EntradaDoChatbot,
@@ -2056,7 +2217,13 @@ async function gravarSessao(
     `insert into chatbot_sessions
        (organization_id, flow_id, conversation_id, status, no_atual, tentativas, collected_data,
         started_at, updated_at, ended_at, retomar_em, retomada_token)
-     values ($1, $2, $3, $4, $5, $6, $7::jsonb, now(), now(), case when $8 then now() end, $10, $11)
+     values ($1, $2, $3, $4, $5, $6,
+             -- Só quem fica esperando leva a marca do atendimento (CHAVE_DO_ATENDIMENTO).
+             case when $4 in ('waiting_input', 'waiting_timer')
+                  then $7::jsonb || jsonb_build_object('${CHAVE_DO_ATENDIMENTO}',
+                         (select service_revision::text from conversations where organization_id = $1 and id = $3))
+                  else $7::jsonb end,
+             now(), now(), case when $8 then now() end, $10, $11)
      on conflict (organization_id, conversation_id, flow_id) do update
        set status = excluded.status,
            no_atual = excluded.no_atual,
@@ -2079,7 +2246,7 @@ async function gravarSessao(
       s.tentativas,
       // As variáveis da empresa valem só no turno: gravadas, um valor trocado
       // em Configurações não chegaria às sessões que já estavam esperando.
-      JSON.stringify(semVariaveisDaEmpresa(s.dados)),
+      JSON.stringify(semMarcasDaEspera(semVariaveisDaEmpresa(s.dados))),
       terminal,
       sessaoId,
       temRelogio(s) ? (s.retomar_em ?? null) : null,
@@ -2102,8 +2269,8 @@ async function executarEfeitos(
   sessao: SessaoDoTurno,
   efeitos: Efeito[],
   log: Log,
-): Promise<void> {
-  if (efeitos.length === 0) return;
+): Promise<string | null> {
+  if (efeitos.length === 0) return null;
   const requestId = `chatbot:${fluxoId}:${e.inboundMessageId ?? e.referencia ?? sessao.id}`;
   const notaInterna = (texto: string) => notaDoChatbot(pool, e, fluxoId, requestId, texto);
   // Fila humana: a IA fica calada nesta conversa e a Distribuição de
@@ -2804,4 +2971,6 @@ async function executarEfeitos(
       log.warn("chatbot: efeito falhou", { efeito: efeito.tipo, erro: String(err).slice(0, 160) });
     }
   }
+  /** Quando saiu a última mensagem deste turno. */
+  return envio.ultimaEm();
 }

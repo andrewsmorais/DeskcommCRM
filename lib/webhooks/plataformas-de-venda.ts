@@ -68,6 +68,8 @@ const SINONIMOS: Record<EventoDaVenda, string[]> = {
     "abandoned",
     "checkout_abandonment",
     "abandonment",
+    // Hotmart, "Abandono de carrinho".
+    "purchase_out_of_shopping_cart",
   ],
   aguardando_pagamento: [
     "boleto_gerado",
@@ -347,6 +349,7 @@ export function mapearAvisoDeVenda(payload: Objeto): AvisoDeVenda | null {
       "customer.cellphone",
       "customer.phone_number",
       "customerCellphone",
+      "buyer.phone",
       "phone",
       "mobile",
     ]);

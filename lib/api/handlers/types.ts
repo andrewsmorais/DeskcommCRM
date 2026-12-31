@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ProspectingDelivery } from "@/lib/prospecting/guard";
 import type { AgentOperationContext } from "@/lib/ai/agents/operation";
 import type { ApprovedReplyContext } from "@/lib/ai/replies/delivery";
@@ -78,6 +79,12 @@ export interface HandlerCtx {
   approvedReply?: ApprovedReplyContext;
   meetingBooking?: MeetingBookingContext;
   internalMessageId?: string;
+  /**
+   * O cliente do servidor, para o que o ENVIO grava na conversa em nome do sistema
+   * (IA calada, espera zerada). Quem chama com a sessão de uma pessoa passa
+   * `createAdminClient`; quem já chama com a service role não precisa.
+   */
+  clienteDoServidor?: () => SupabaseClient;
   proactiveContext?: ProactiveContext;
   /** Trusted origin captured by the runtime, never request-body metadata. */
   serviceBoundary?: ServiceBoundary | null;

@@ -254,3 +254,47 @@ it("ação de automação conserva origem durante pacing e dois envios vigentes 
     expect(hits.filter((url) => url.endsWith("/sendText"))).toHaveLength(4);
   } finally { await new Promise<void>((resolve) => receiver.close(() => resolve())); }
 });
+
+describe('sendMessageHandler — o carimbo da resposta e a reserva do vigia da fila (auditoria run-11)', () => {
+  it('com sessão de pessoa, quem carimba a conversa é o cliente do servidor (WA-6)', async () => {
+    wahaConfigured();
+    const sessao = dubleDo(null);
+    const servidor = dubleDo(null);
+    const ctx: HandlerCtx = {
+      organization_id: ORG, actor: { type: 'user', id: USER }, requestId: 'req-9',
+      clienteDoServidor: () => servidor.supabase,
+    };
+    await sendMessageHandler(sessao.supabase, ctx, input);
+    expect(sessao.patches, 'a RLS recusa este UPDATE sem erro e a IA não cala').toHaveLength(0);
+    expect(servidor.patches.at(-1)).toHaveProperty('bot_silenced_until');
+    expect(servidor.patches.at(-1)).toHaveProperty('awaiting_since');
+  });
+
+  it('linha reservada pelo vigia não é enviada por mais ninguém; o próprio vigia segue (WA-3)', async () => {
+    wahaConfigured();
+    const enviar = async (metadata: Row) => {
+      vi.mocked(fetch).mockClear();
+      const { supabase } = dubleDo(null);
+      const linha = { id: 'm-1', organization_id: ORG, conversation_id: CONV, status: 'queued', metadata: { reenvio_iniciado_em: 'T1' } };
+      const comColisao = {
+        rpc: supabase.rpc.bind(supabase),
+        from: (tabela: string) => {
+          if (tabela !== 'messages') return supabase.from(tabela);
+          const q = {
+            insert: () => ({ select: () => ({ single: async () => ({ data: null, error: { code: '23505' } }) }) }),
+            select: () => q, eq: () => q, delete: () => q, neq: () => q, in: () => q, update: () => q,
+            single: async () => ({ data: linha, error: null }),
+            maybeSingle: async () => ({ data: { ...linha, status: 'sent' }, error: null }),
+          };
+          return q;
+        },
+      } as unknown as typeof supabase;
+      const ctx: HandlerCtx = { organization_id: ORG, actor: { type: 'user', id: USER }, requestId: 'req-10', internalMessageId: 'm-1' };
+      const r = await sendMessageHandler(comColisao, ctx, { ...input, metadata });
+      const saiu = vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('/api/send'));
+      return { status: r.status, saiu };
+    };
+    expect(await enviar({})).toEqual({ status: 'queued', saiu: false });
+    expect(await enviar({ reenvio_iniciado_em: 'T1' })).toEqual({ status: 'sent', saiu: true });
+  });
+});

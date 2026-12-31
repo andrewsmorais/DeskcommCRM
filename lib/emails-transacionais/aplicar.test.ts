@@ -231,6 +231,40 @@ describe("aplicaEmailTransacional", () => {
     expect(arg.text).not.toContain("R$");
   });
 
+  it("Escala combinado só nos recursos: não anuncia o que foi tirado (run-11, PG-6)", async () => {
+    const m = montar({
+      assinatura: {
+        plan_type: "escala",
+        limites_personalizados: { whatsapp: 6, agentes_ia: 3, chatbots: 3, pipelines: 6, usuarios: 6 },
+        recursos_desligados: ["follow_up", "api"],
+      },
+      ultimoPlano: "essencial",
+    });
+    await aplicaEmailTransacional(m.deps, evento("plano.alterado"));
+    const arg = m.enviar.mock.calls[0]![0] as unknown as { tipo: string; text: string };
+    expect(arg.tipo).toBe("escala_ativo");
+    expect(arg.text).not.toMatch(/follow-up|API/i);
+  });
+
+  it("a cobrança da subida diz o dia certo, mesmo perto da renovação (run-11, PG-6)", async () => {
+    const texto = async (fim: string) => {
+      const m = montar({
+        assinatura: {
+          plan_type: "essencial",
+          current_period_end: fim,
+          troca_plano: "impulso",
+          troca_tipo: "upgrade",
+          troca_valor_cents: 3000,
+          troca_pedida_em: "2026-11-19T15:00:00.000Z",
+        },
+      });
+      await aplicaEmailTransacional(m.deps, evento("plano.troca_pedida", { user_id: "u1" }));
+      return (m.enviar.mock.calls[0]![0] as unknown as { text: string }).text;
+    };
+    expect(await texto("2026-12-19T00:00:00.000Z")).toContain("vence em 21/11/2026");
+    expect(await texto("2026-11-21T00:00:00.000Z")).toContain("vence em 20/11/2026");
+  });
+
   it("sair do Escala envia o e-mail de plano reduzido, como nos outros planos", async () => {
     const m = montar({ assinatura: { plan_type: "impulso" }, ultimoPlano: "escala" });
     const r = await aplicaEmailTransacional(m.deps, evento("plano.alterado"));

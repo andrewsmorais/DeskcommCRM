@@ -163,9 +163,13 @@ describe("isolamento entre organizações (estrutural)", () => {
   });
 
   it("resolve o canal DENTRO da organização do compromisso", () => {
-    const buscaDeCanal = fonte.slice(fonte.indexOf('.from("channel_sessions")'));
-    expect(fonte).toContain('.from("channel_sessions")');
-    expect(buscaDeCanal.slice(0, 400)).toContain('.eq("organization_id", org)');
+    // A escolha do número mora em `lib/agenda/canal-do-lembrete.ts` (run-11, F7).
+    expect(fonte).toContain("canalDoLembrete(admin, org, contato.id, agora)");
+    const canal = readFileSync(join(process.cwd(), "lib/agenda/canal-do-lembrete.ts"), "utf8");
+    for (const tabela of ["conversations", "channel_sessions"]) {
+      const busca = canal.slice(canal.indexOf(`.from("${tabela}")`));
+      expect(busca.slice(0, 250)).toContain('.eq("organization_id", organizationId)');
+    }
   });
 
   it("carimba o compromisso DENTRO da organização dele", () => {

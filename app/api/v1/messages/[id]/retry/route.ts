@@ -27,8 +27,9 @@ import { roleAtLeast } from "@/lib/auth/types";
 import { estadoDaJanela } from "@/lib/channels/janela";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { reenvioDaMensagem } from "@/lib/messaging/reenvio";
+import { MARCA_DO_VIGIA, reenvioDaMensagem } from "@/lib/messaging/reenvio";
 import type { SendMessageInput } from "@/lib/schemas";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -101,9 +102,16 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   const metadataSemMotivo = Object.fromEntries(
-    Object.entries((lida.metadata ?? {}) as Record<string, unknown>).filter(([k]) => k !== "queued_reason"),
+    Object.entries((lida.metadata ?? {}) as Record<string, unknown>)
+      .filter(([k]) => k !== "queued_reason" && k !== MARCA_DO_VIGIA),
   );
-  const { data: travada } = await supabase.from("messages")
+  // A TRAVA É DO SERVIDOR. O gatilho `fn_mensagem_colunas_de_envio` (0509)
+  // recusa `failed → queued` para qualquer login: com o cliente da sessão, este
+  // UPDATE falhava SEMPRE e a rota dizia "já está sendo reenviada". Quem
+  // autoriza já autorizou acima (papel, autoria, visibilidade pela RLS da
+  // leitura); aqui a service role filtra a organização resolvida da sessão.
+  const admin = createAdminClient();
+  const { data: travada, error: erroDaTrava } = await admin.from("messages")
     .update({
       status: "queued",
       error_code: null,
@@ -117,6 +125,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("id", id).eq("organization_id", orgId)
     .eq("status", lida.status).eq("updated_at", lida.updated_at)
     .select("id, updated_at").maybeSingle();
+  if (erroDaTrava) return fail("internal_error", t("Não foi possível enviar esta mensagem."), 500, { requestId });
   if (!travada) {
     return fail("reenvio_em_curso", t("Esta mensagem já está sendo reenviada."), 409, { requestId });
   }
@@ -139,6 +148,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       requestId,
       idioma: authz.user.idioma,
       internalMessageId: id,
+      clienteDoServidor: createAdminClient,
     }, input);
   } catch (err) {
     // Recusa ANTES de tocar na linha (contato bloqueado, pessoal, citação de
@@ -146,7 +156,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     // `ApiError` — sem isto a linha ficava `queued` sem motivo, sem marca de
     // falha na tela. A mesma trava garante que, se o handler chegou a mexer na
     // linha, nada é desfeito por cima.
-    await supabase.from("messages")
+    await admin.from("messages")
       .update({
         status: lida.status,
         external_id: lida.external_id,

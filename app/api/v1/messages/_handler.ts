@@ -48,6 +48,7 @@ import {
 import type { ListMessagesQuery, SendMessageInput } from "@/lib/schemas";
 import { sendTemplateForSession } from "@/lib/channels/meta/send-template-for-session";
 import { escolhasDoEnvio } from "@/lib/channels/escolhas";
+import { MARCA_DO_VIGIA } from "@/lib/messaging/reenvio";
 import { emitirFalhaDeEntrega } from "@/lib/messaging/falha-de-entrega";
 import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -839,6 +840,12 @@ export async function sendMessageHandler(
       )
     )
       return created as unknown as Message;
+    // O vigia da fila está com esta linha na mão (`MARCA_DO_VIGIA`): ela já pode
+    // ter saído, e mandar daqui seria a segunda vez. Só o próprio vigia, que
+    // devolve a marca que gravou, segue adiante.
+    const marca = (created as unknown as Message).metadata?.[MARCA_DO_VIGIA];
+    if (marca !== undefined && marca !== input.metadata?.[MARCA_DO_VIGIA])
+      return created as unknown as Message;
   }
   if (insErr || !created) {
     throw new ApiError(
@@ -1279,7 +1286,17 @@ export async function sendMessageHandler(
     if (silenceUntil) conversationUpdate.bot_silenced_until = silenceUntil;
   }
 
-  await supabase.from("conversations").update(conversationUpdate).eq("id", c.id);
+  // PELO SERVIDOR nas rotas com sessão (`ctx.clienteDoServidor`): a pessoa pode
+  // responder numa conversa que lê e não controla (convite, ou conversa do próprio
+  // setor), e a RLS de lá recusa o UPDATE sem erro — a IA não calava e a espera
+  // seguia contando. Grava só o carimbo da resposta, na conversa lida acima.
+  const gravador = ctx.clienteDoServidor?.() ?? supabase;
+  const { error: erroNaConversa } = await gravador
+    .from("conversations")
+    .update(conversationUpdate)
+    .eq("id", c.id)
+    .eq("organization_id", c.organization_id);
+  if (erroNaConversa) console.error("[messages.send] a conversa não foi carimbada", erroNaConversa.message);
 
   // Envio pelo CRM não passa por `fn_mark_conversation_message` — carimba o
   // contato aqui para /app/contacts refletir a resposta (migration 0162).

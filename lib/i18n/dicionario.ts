@@ -5433,6 +5433,11 @@ export const DICIONARIO: Traducoes = {
   "Escolha um atendente": { es: "Elige un agente" },
   "Faixas de horário": { es: "Franjas horarias" },
   "Fluxo desligado.": { es: "Flujo apagado." },
+  "Confira": { es: "Revisa" },
+  "Cada número tem um chatbot de entrada. Desliguei o que atendia o mesmo número:": {
+    es: "Cada número tiene un chatbot de entrada. Apagué el que atendía el mismo número:",
+  },
+  "Não foi possível criar o chatbot.": { es: "No fue posible crear el chatbot." },
   "Fluxo ligado: ele já responde no WhatsApp.": { es: "Flujo encendido: ya responde en WhatsApp." },
   "Fluxo salvo.": { es: "Flujo guardado." },
   "Guardar a resposta em": { es: "Guardar la respuesta en" },
@@ -9990,6 +9995,17 @@ export const DICIONARIO: Traducoes = {
     es: "En cuanto se confirme, vuelve a publicar; no hace falta pegar otra.",
   },
   "Continuar sem publicar": { es: "Continuar sin publicar" },
+  "Seu atendente foi criado, mas ainda não está no ar.": {
+    es: "Tu asistente se creó, pero todavía no está en línea.",
+  },
+  "A inteligência artificial do sistema ainda não está pronta. Você não precisa configurar nada: siga em frente e fale com o suporte para colocarmos ele no ar.":
+    {
+      es: "La inteligencia artificial del sistema todavía no está lista. No necesitas configurar nada: sigue adelante y habla con soporte para que lo pongamos en línea.",
+    },
+  "Inteligência artificial já incluída": { es: "Inteligencia artificial ya incluida" },
+  "A inteligência artificial ainda está sendo preparada": {
+    es: "La inteligencia artificial todavía se está preparando",
+  },
   "— e rascunho não responde mensagem.": { es: "— y un borrador no responde mensajes." },
   "Os modelos": { es: "Los modelos" },
   "que esta instalação conhece não sabem usar ferramentas — sem isso ele conversaria bem e nunca criaria um cliente nem moveria um negócio no funil. Escolha outra empresa de IA em":
@@ -10200,6 +10216,12 @@ export const DICIONARIO: Traducoes = {
     es: "Tu empleado ya está en marcha. Lo que dejaste para después te sigue esperando.",
   },
   "Quase lá!": { es: "¡Ya casi!" },
+  "Falta liberar o atendimento para os seus clientes": {
+    es: "Falta liberar la atención para tus clientes",
+  },
+  "Seu WhatsApp começa em modo de teste: a IA só responde aos números de teste que você autorizar. Para atender todo mundo, abra Conexões, clique em Configurar acesso da IA e em Liberar atendimento ao público.": {
+    es: "Tu WhatsApp comienza en modo de prueba: la IA solo responde a los números de prueba que autorices. Para atender a todos, abre Conexiones, haz clic en Configurar acceso de la IA y en Habilitar atención al público.",
+  },
   "O passo da IA ficou para depois: ele ainda não foi treinado nem colocado no ar.": {
     es: "El paso de la IA quedó para después: todavía no fue entrenado ni puesto en marcha.",
   },
@@ -13465,10 +13487,10 @@ export const DICIONARIO: Traducoes = {
   },
   "Aviso do assistente": { es: "Aviso del asistente" },
   // ─── lib/agent-engine/queue/espera-de-saldo.ts ───
-  "A IA está sem saldo no provedor": { es: "La IA se quedó sin saldo en el proveedor" },
-  "As respostas aos clientes estão esperando. Recarregue o saldo na conta do provedor: elas saem sozinhas quando o saldo voltar, durante até 6 horas. Depois disso, a conversa que não foi respondida aparece aqui na Central.":
+  "A IA está com uma instabilidade": { es: "La IA está inestable" },
+  "As respostas automáticas aos clientes estão demorando. Já fomos avisados: elas saem sozinhas quando tudo voltar. Se alguém precisar de resposta agora, responda você pela conversa.":
     {
-      es: "Las respuestas a los clientes están esperando. Recarga el saldo en la cuenta del proveedor: salen solas cuando vuelva el saldo, durante hasta 6 horas. Después de eso, la conversación que no se respondió aparece aquí en la Central.",
+      es: "Las respuestas automáticas a los clientes están tardando. Ya nos avisaron: salen solas cuando todo vuelva. Si alguien necesita respuesta ahora, respóndele tú desde la conversación.",
     },
   "Revisar credencial": { es: "Revisar credencial" },
   // ─── lib/leads/aviso-de-etapa.ts + editor de etapas (migration 0440) ───
@@ -15007,9 +15029,9 @@ export const DICIONARIO: Traducoes = {
   "Direcionar conversa para alguém": { es: "Asignar conversación a alguien" },
   "Encerrar o negócio como ganho ou perdido": { es: "Cerrar el negocio como ganado o perdido" },
   "Encerrar um chamado com o desfecho": { es: "Cerrar un caso con el desenlace" },
-  "Encontra um cliente pelo nome, telefone ou e-mail, para o agente saber com quem está falando antes de responder.":
+  "Encontra um cliente pelo nome, telefone ou e-mail. Só quem organiza o sistema usa: conversando com um cliente, o agente não procura os outros.":
     {
-      es: "Busca un cliente por nombre, teléfono o correo, para que el agente sepa con quién habla antes de responder.",
+      es: "Busca un cliente por nombre, teléfono o correo. Solo lo usa quien organiza el sistema: al conversar con un cliente, el agente no busca a los demás.",
     },
   "Entrada automática de contatos": { es: "Entrada automática de contactos" },
   "Envia uma mensagem de WhatsApp para o cliente. Ele recebe de verdade, no celular dele, e não dá para desfazer.":

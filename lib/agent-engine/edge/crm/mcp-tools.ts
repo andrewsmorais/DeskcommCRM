@@ -61,7 +61,11 @@ export async function buildMcpTurnTools(
   ids: { organizationId: string; jobId: string; contactId?: string },
   agentConfig: PublishedAgentConfig,
   log: Logger,
-  options?: { readOnly: boolean },
+  /**
+   * `interno`: quem age não conversa com o cliente (o operador). Sem dizer nada, o
+   * turno é de atendimento e só alcança o que é do contato dele.
+   */
+  options?: { readOnly?: boolean; interno?: boolean },
 ): Promise<McpTurnTools | null> {
   const callbackFiltered = filtrarToolsComCallbackDesabilitado(
     agentConfig.toolIds,
@@ -153,6 +157,7 @@ export async function buildMcpTurnTools(
     modulosLigados: await modulosLigados(cfg.supabase),
     capacidadesLigadas: await capacidadesDaOrganizacao(cfg.supabase, ids.organizationId),
     ...(ids.contactId ? { contatoDoTurno: ids.contactId } : {}),
+    ...(options?.interno ? {} : { turnoComCliente: { contactId: ids.contactId ?? null } }),
   });
 
   return {
