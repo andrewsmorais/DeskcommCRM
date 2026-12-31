@@ -1166,7 +1166,7 @@ Pedido do dono: "fazer o que o ManyChat faz", com as conversas e os cards vindo 
   "Segue o perfil?". Escolha do fluxo em `gatilhos.ts`: o mais específico vence. Comentário só entra em Conversas se acionar fluxo.
 - **Regra da Meta** (`direto.ts`): quem comentou recebe UMA mensagem até responder, em até 7 dias. `rede_comentarios.direto_enviado_em`
   é a trava; o editor não deixa ligar fluxo com duas mensagens seguidas no começo.
-- **Telas** (com dados de exemplo): `evidence/redes-sociais/conexoes.png`, `evidence/redes-sociais/conexoes-celular.png` e
+- **Telas** (com dados de exemplo): `evidence/redes-sociais/conexoes.png`, `evidence/redes-sociais/conexoes-celular.png`, `evidence/redes-sociais/perguntas-iniciais-celular.png` e
   `evidence/redes-sociais/passo-do-chatbot.png`.
 - **Funil:** o card mostra o ícone da rede, e o negócio nasce com a origem certa (antes, todo canal social virava "whatsapp").
 - **Relógio:** `cron/redes-renovar-acesso`, de hora em hora (Instagram de app antigo vale 60 dias, TikTok 1 dia).

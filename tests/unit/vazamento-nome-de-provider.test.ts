@@ -24,8 +24,10 @@ import { describe, expect, it } from "vitest";
 
 import { detectarVazamentoInterno } from "@/lib/agent-engine/guardrails/vazamento-interno";
 import { CHANNEL_CAPABILITIES } from "@/lib/channels/capabilities";
+import { ehRedeDireta, REDES_DIRETAS } from "@/lib/channels/diretas/catalogo";
 
-const PROVIDERS = Object.keys(CHANNEL_CAPABILITIES);
+// As redes ligadas direto (0612) têm nome público, que a loja escreve e o cliente lê.
+const PROVIDERS = Object.keys(CHANNEL_CAPABILITIES).filter((p) => !ehRedeDireta(p));
 
 describe("nome de provider de canal é vazamento", () => {
   /**
@@ -41,6 +43,10 @@ describe("nome de provider de canal é vazamento", () => {
     const r = detectarVazamentoInterno(`Não consegui enviar pelo ${p}, tente de novo.`);
     expect(r.achou, `o nome do provider chegou ao cliente`).toBe(true);
     expect(r.categorias).toContain("arquitetura");
+  });
+
+  it.each(REDES_DIRETAS)("deixa passar o nome da rede que o cliente conhece: %s", (rede) => {
+    expect(detectarVazamentoInterno(`Me chama no ${rede} que eu te respondo por lá.`).termos).toEqual([]);
   });
 
   /**
