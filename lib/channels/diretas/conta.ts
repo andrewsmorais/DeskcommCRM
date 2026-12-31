@@ -143,7 +143,8 @@ export async function guardarConta(admin: SupabaseClient, n: NovaConta): Promise
     const r = await reactivateChannelSession(
       admin,
       { organizationId: n.organizationId, channelSessionId: existente.id, archivedAt: existente.archived_at },
-      { ...linha, display_name: existente.display_name ?? n.nome },
+      // O nome que a empresa deu à conexão fica: reconectar não o apaga.
+      existente.display_name ? linha : { ...linha, display_name: n.nome },
       { userId: n.userId, requestId: n.requestId, metadata: { provider: n.rede } },
     );
     if (r.error) throw new ErroDaRede("Não foi possível gravar a conexão. Tente de novo.", 503);
