@@ -188,6 +188,44 @@ describe("eco do que a conta mandou", () => {
   });
 });
 
+describe("escolhas para quem comentou", () => {
+  const perguntar = () =>
+    instagramAdapter.send({
+      organizationId: ORG, sessionRef: CONTA, to: "x", kind: "text", body: "Toque no botão\n1. Quero", providerConversationId: PESSOA,
+      escolhas: { pergunta: "Toque no botão", opcoes: ["Quero receber"] },
+    });
+
+  it("o botão vai DENTRO da mensagem (resposta rápida não aparece nas solicitações)", async () => {
+    await receber(comentario("c1"));
+    await perguntar();
+    expect(chamadas.at(-1)?.corpo).toMatchObject({
+      recipient: { comment_id: "c1" },
+      message: { attachment: { payload: { template_type: "button", text: "Toque no botão", buttons: [{ type: "postback", title: "Quero receber", payload: "opcao-1" }] } } },
+    });
+  });
+
+  it("a Meta recusou o modelo: sai a resposta rápida, na mesma vez do comentário", async () => {
+    await receber(comentario("c1"));
+    const antes = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string | URL, init?: RequestInit) =>
+      String(init?.body ?? "").includes('"template"')
+        ? Response.json({ error: { message: "recusado", code: 100 } }, { status: 400 })
+        : antes(url, init));
+    await perguntar();
+    expect(chamadas.at(-1)?.corpo).toMatchObject({ recipient: { comment_id: "c1" }, message: { quick_replies: [{ title: "Quero receber" }] } });
+    expect(tabelas.rede_comentarios![0]!.direto_enviado_em).not.toBeNull();
+  });
+});
+
+describe("resposta curta pelo celular", () => {
+  it("um \"ok\" digitado não é confundido com pedaço da nossa mensagem", async () => {
+    await receber(direto("m1", "oi"));
+    tabelas.messages!.push({ id: "nossa", organization_id: ORG, conversation_id: "conv", direction: "outbound", sent_via: "crm", type: "text", body: "Está tudo ok por aqui, pode pedir", external_id: null, created_at: new Date().toISOString(), metadata: {} });
+    expect(await receber(direto("m2", "ok", true))).not.toEqual(["eco"]);
+    expect(tabelas.messages!.at(-1)).toMatchObject({ body: "ok", sent_via: "external_device" });
+  });
+});
+
 describe("botão de link", () => {
   it("vira botão de verdade no direct, também na mensagem única de quem comentou", async () => {
     await receber(comentario("c-botao"));

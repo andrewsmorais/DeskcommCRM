@@ -26,6 +26,9 @@ export async function receberWebhookDoApp(
   if (Number(req.headers.get("content-length") ?? 0) > MAIOR_CORPO)
     return fail("payload_too_large", "corpo grande demais", 413, { requestId });
   const corpo = await req.text();
+  // Sem `content-length` (envio em pedaços) o teto é conferido depois de ler.
+  if (corpo.length > MAIOR_CORPO)
+    return fail("payload_too_large", "corpo grande demais", 413, { requestId });
   const app = await appDaRede(rede);
   const assinado =
     app !== null &&

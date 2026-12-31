@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   FalhaDoAssistente,
   MODELO_DA_AJUDA,
+  MODELO_RESERVA_DA_AJUDA,
   pedidoDeAjudaSchema,
   perguntarAoAssistente,
 } from "@/lib/ajuda/assistente";
@@ -40,7 +41,7 @@ describe("assistente de ajuda", () => {
     });
     const corpo = JSON.parse(String(f.mock.calls[0]![1]!.body));
     expect(corpo.model).toBe(MODELO_DA_AJUDA);
-    expect(corpo.system[0]).toMatchObject({ text: "FIXO", cache_control: { type: "ephemeral" } });
+    expect(corpo.system[0]).toMatchObject({ text: "FIXO", cache_control: { type: "ephemeral", ttl: "1h" } });
     expect(corpo.system[1].cache_control).toBeUndefined();
     expect(corpo.messages[0].role).toBe("user");
     expect(JSON.stringify(corpo.messages)).toContain("/app/settings/billing");
@@ -58,7 +59,26 @@ describe("assistente de ajuda", () => {
     expect(f).toHaveBeenCalledTimes(1);
   });
 
-  it("instabilidade tenta duas vezes", async () => {
+  it("o modelo forte falhou (sobrecarga, sem acesso, rede ou vazio): o reserva responde", async () => {
+    const boa = () => resposta(200, { content: [{ type: "text", text: "Resolvido" }] });
+    for (const primeira of [
+      async () => resposta(529, {}),
+      async () => resposta(400, {}),
+      async () => { throw new TypeError("rede"); },
+      async () => resposta(200, { content: [], stop_reason: "refusal" }),
+    ]) {
+      const f = vi.fn(async (_u: string, _i?: RequestInit) => boa()).mockImplementationOnce(primeira as never);
+      const r = await perguntarAoAssistente({ ...base, fetch: f as unknown as typeof fetch, pedido: pedidoDeAjudaSchema.parse({ mensagem: "oi" }) });
+      expect(r.texto).toBe("Resolvido");
+      expect(f.mock.calls.map((c) => JSON.parse(String(c[1]!.body)).model)).toEqual([MODELO_DA_AJUDA, MODELO_RESERVA_DA_AJUDA]);
+    }
+  });
+
+  it("um prompt comprido que nós escrevemos cabe no histórico da próxima pergunta", () => {
+    expect(pedidoDeAjudaSchema.safeParse({ mensagem: "ficou bom", historico: [{ papel: "assistant", texto: "a".repeat(20_000) }] }).success).toBe(true);
+  });
+
+  it("instabilidade nos dois modelos para em duas chamadas", async () => {
     const f = vi.fn(async () => resposta(529, {}));
     await expect(
       perguntarAoAssistente({

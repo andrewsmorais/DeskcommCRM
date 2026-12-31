@@ -6,6 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { ContextoDoCliente } from "@/lib/ajuda/prompt";
+import { situacaoDaConta } from "@/lib/ajuda/situacao";
 import type { Role } from "@/lib/auth/types";
 import { getOrganizationBilling } from "@/lib/billing";
 import { LIMITES_DO_PLANO, planoComercial, type LimiteDoPlano } from "@/lib/billing/catalogo";
@@ -23,11 +24,14 @@ export async function contextoDoCliente(
   admin: SupabaseClient,
   a: { organizationId: string; role: Role | null; isPlatformAdmin: boolean; marca: string },
 ): Promise<ContextoDoCliente> {
-  const [leitura, modulos, org, contato] = await Promise.all([
+  // O retrato mostra o que gerente e administrador já veem nas telas deles.
+  const veTudo = a.role === "manager" || a.role === "admin";
+  const [leitura, modulos, org, contato, situacao] = await Promise.all([
     getOrganizationBilling(a.organizationId),
     modulosLigados(admin),
     admin.from("organizations").select("settings").eq("id", a.organizationId).maybeSingle(),
     contatosDeSuporte(),
+    veTudo ? situacaoDaConta(admin, a.organizationId) : null,
   ]);
   const billing = leitura.ok ? leitura.billing : null;
   const plano = billing ? planoComercial(billing.plan_slug) : null;
@@ -58,5 +62,6 @@ export async function contextoDoCliente(
     papel: a.role,
     telasVisiveis: telas,
     contato,
+    situacao,
   };
 }

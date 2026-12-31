@@ -47,6 +47,10 @@ function explicar(rede: RedeDireta, err: unknown): Error {
     return new Error(`O acesso ao ${nome} caiu. Reconecte em Conexões › Redes sociais. (${err.codigo})`);
   if (rede === "telegram" && err.codigo === 403)
     return new Error("A pessoa bloqueou o robô no Telegram: não dá para mandar mensagem a ela.");
+  if (rede === "instagram" && err.codigo === 200)
+    return new Error(
+      "O Instagram desta conta não deixa outros sistemas mandarem mensagem. No aplicativo do Instagram, ligue “Permitir acesso às mensagens” em Configurações › Mensagens e respostas a stories › Controles de mensagens.",
+    );
   if ((rede === "instagram" || rede === "facebook") && err.codigo === 10)
     return new Error(`Passaram 24 horas desde a última mensagem da pessoa: o ${nome} não deixa mandar agora.`);
   return new Error(err.message);
@@ -103,6 +107,28 @@ function respostasRapidas(rede: "instagram" | "facebook", e: Escolhas | null | u
       title: o.trim(),
       payload: `opcao-${i + 1}`,
     })),
+  };
+}
+
+/**
+ * Quem só COMENTOU recebe nas "solicitações de mensagem", onde a resposta rápida costuma não
+ * aparecer: as escolhas vão como botões DENTRO da mensagem. O toque volta como `postback`.
+ * Modelo de botão: até 3 botões e 640 letras.
+ */
+function botoesNaMensagem(e: OutboundEnvelope): Record<string, unknown> | null {
+  const esc = e.kind === "text" ? e.escolhas : null;
+  if (!esc || esc.opcoes.length > 3 || esc.opcoes.some((o) => o.trim().length > 20)) return null;
+  const text = esc.pergunta.trim() || "Escolha uma opção:";
+  if (text.length > 640) return null;
+  return {
+    attachment: {
+      type: "template",
+      payload: {
+        template_type: "button",
+        text,
+        buttons: esc.opcoes.map((o, i) => ({ type: "postback", title: o.trim(), payload: `opcao-${i + 1}` })),
+      },
+    },
   };
 }
 
@@ -184,6 +210,15 @@ async function enviarPelaMeta(
     }
     let ultima = "";
     try {
+      const botoes = "comment_id" in destino ? botoesNaMensagem(e) : null;
+      if (botoes) {
+        try {
+          return { externalId: idDaMensagem(rede, e.sessionRef, await enviar(token, e.sessionRef, destino, botoes)) };
+        } catch (err) {
+          // Recusado (4xx) não foi entregue: vale a forma comum. Outra falha pode ter chegado.
+          if (!(err instanceof FalhaDaRede) || err.http < 400 || err.http >= 500 || err.acessoPerdido) throw err;
+        }
+      }
       for (const m of mensagens) ultima = await enviar(token, e.sessionRef, destino, m);
     } catch (err) {
       // Só devolve a vez se a Meta RECUSOU; rede caída pode ter entregue.

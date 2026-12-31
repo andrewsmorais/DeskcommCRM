@@ -34,7 +34,7 @@ const SEMANA_DESENHADA = [
 
 // O painel reduzido ao que o helper lê. `janela(mes)` repete a conta de
 // `janelaDoMesVisivel`: do 1º (ou de agora) até `endOfMonth + 1 dia`.
-const PAGINA = `<!doctype html><html><body><div id="painel"></div>
+const PAGINA = `<!doctype html><html><body><span data-testid="mes-do-painel">mês</span><div id="painel"></div>
 <button data-testid="mes-seguinte">›</button>
 <script>
   const chave = (d) => d.toISOString().slice(0, 10);
@@ -50,6 +50,7 @@ const PAGINA = `<!doctype html><html><body><div id="painel"></div>
   };
   function pintar() {
     const primeiro = new Date(mes); primeiro.setUTCDate(1 - mes.getUTCDay());
+    document.querySelector('[data-testid="mes-do-painel"]').dataset.mes = chave(mes).slice(0, 7);
     let html = "";
     for (let i = 0; i < 42; i++) {
       const d = new Date(primeiro); d.setUTCDate(primeiro.getUTCDate() + i);

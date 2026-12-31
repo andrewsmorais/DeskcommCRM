@@ -87,10 +87,20 @@ async function ehNossoEnvio(admin: SupabaseClient, conta: ContaLigada, msg: Soci
       if (m.external_id === msg.externalId) return true;
       // Texto comprido sai em partes, e a pergunta com botões sai sem a lista numerada.
       const escolhas = (m.metadata as { escolhas?: { pergunta?: string } } | null)?.escolhas?.pergunta;
-      if (eco) return limpo(m.body).includes(eco) || (escolhas ? limpo(escolhas) === eco : false);
+      if (eco) return mesmoEnvio(limpo(m.body), eco) || (escolhas ? limpo(escolhas) === eco : false);
       return msg.attachments.length > 0 && m.type !== "text";
     },
   );
+}
+
+/**
+ * O que a rede devolveu é (parte do) que mandamos? Pedaço curto no meio não vale: o "ok"
+ * que a pessoa digitou no celular está dentro de quase toda mensagem nossa.
+ */
+function mesmoEnvio(enviado: string, eco: string): boolean {
+  if (enviado === eco) return true;
+  if (eco.length >= 12 && (enviado.startsWith(eco) || enviado.endsWith(eco))) return true;
+  return eco.length >= 40 && enviado.includes(eco);
 }
 
 /** Nome, @ e link do perfil de quem escreve pela primeira vez. Best-effort. */

@@ -82,6 +82,7 @@ export function PainelDeMarcacao({
   fontesDefasadas,
   googleCoberturaParcial,
   onMesVisivel,
+  horariosProntos = false,
   quemSeraAtendido,
   horarioInicial,
   permiteEncaixe = false,
@@ -150,6 +151,8 @@ export function PainelDeMarcacao({
    * entrega 42 dias mortos ou desliga para não produzir esse estado.
    */
   onMesVisivel?: (mes: Date) => void;
+  /** Os horários do mês visível já chegaram? Só então "nenhum dia livre" é verdade. */
+  horariosProntos?: boolean;
   /** Agenda conectada que parou de atualizar: o horário fica bloqueado, e a tela diz desde quando. */
   fontesDefasadas?: Array<{ nome?: string; desde?: string }>;
   /**
@@ -317,6 +320,31 @@ export function PainelDeMarcacao({
     isSameMonth(d, mes) &&
     ((horariosPorDia[format(d, "yyyy-MM-dd")]?.length ?? 0) > 0 ||
       (encaixeLigado && d.getTime() >= inicioDeHoje));
+
+  /**
+   * O mês de HOJE acabou para quem marca: no fim do último dia útil não resta horário nele, e
+   * o painel abria num calendário todo apagado. Abre então no mês seguinte, uma vez só, e só
+   * enquanto a pessoa não mexeu: quem volta para o mês atual fica nele.
+   */
+  const [mesFoiEscolhido, setMesFoiEscolhido] = React.useState(false);
+  const mesAtualAcabou =
+    horariosProntos &&
+    publicouHorarios &&
+    !erroAoCarregar &&
+    !horarioInicial &&
+    !dia &&
+    !mesFoiEscolhido &&
+    isSameMonth(mes, agora) &&
+    !semanas.flat().some((d) => isSameMonth(d, mes) && (horariosPorDia[format(d, "yyyy-MM-dd")]?.length ?? 0) > 0);
+  React.useEffect(() => {
+    if (!mesAtualAcabou) return;
+    setMesFoiEscolhido(true);
+    setMes((m) => startOfMonth(addDays(startOfMonth(m), 32)));
+  }, [mesAtualAcabou]);
+  const irParaOMes = (dias: number) => {
+    setMesFoiEscolhido(true);
+    setMes((m) => startOfMonth(addDays(startOfMonth(m), dias)));
+  };
 
   const nenhumDiaClicavel = semanas.flat().every((d) => !diaClicavel(d));
 
@@ -609,7 +637,11 @@ export function PainelDeMarcacao({
         className="flex min-w-0 flex-1 flex-col p-4 lg:min-w-[420px]"
       >
         <div className="mb-3 flex items-center justify-between">
-          <span className="text-sm font-semibold first-letter:uppercase">
+          <span
+            className="text-sm font-semibold first-letter:uppercase"
+            data-testid="mes-do-painel"
+            data-mes={format(mes, "yyyy-MM")}
+          >
             {format(mes, t("MMMM 'de' yyyy"), { locale: localeDaData })}
           </span>
           <div className="flex items-center gap-1">
@@ -618,7 +650,7 @@ export function PainelDeMarcacao({
               size="icon"
               aria-label={t("Mês anterior")}
               data-testid="mes-anterior"
-              onClick={() => setMes((m) => startOfMonth(addDays(startOfMonth(m), -1)))}
+              onClick={() => irParaOMes(-1)}
             >
               <CaretLeft size={16} weight="bold" aria-hidden />
             </Button>
@@ -627,7 +659,7 @@ export function PainelDeMarcacao({
               size="icon"
               aria-label={t("Próximo mês")}
               data-testid="mes-seguinte"
-              onClick={() => setMes((m) => startOfMonth(addDays(startOfMonth(m), 32)))}
+              onClick={() => irParaOMes(32)}
             >
               <CaretRight size={16} weight="bold" aria-hidden />
             </Button>
