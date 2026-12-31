@@ -33,6 +33,9 @@ import { lerEnvelopeMeta } from "./meta/envelope";
 import { ingestMetaEcho, ingestMetaInbound } from "./meta/ingest";
 import { parseMetaWebhook } from "./meta/webhook";
 import { samePhone } from "./phone-variants";
+import { CABECALHO_DO_TELEGRAM, segredoDoTelegram } from "./diretas/assinatura";
+import { receberEvento } from "./diretas/entrada";
+import { lerTelegram } from "./diretas/leitura";
 import {
   atualizarEspelhoDoTemplate,
   avisoDoEvento,
@@ -86,12 +89,13 @@ export function acceptsInboundWebhook(provider: string): boolean {
   // O canal Datafy é opcional da instalação: desligado, a entrada dele não
   // existe — nem para quem tem o token de uma sessão gravada antes.
   if (provider === CHANNEL_PROVIDER_DATAFY) return canalGraphParceiroLigado();
-  return provider === CHANNEL_PROVIDER_ZERNIO || provider === CHANNEL_PROVIDER_SOCIAL;
+  return provider === CHANNEL_PROVIDER_ZERNIO || provider === CHANNEL_PROVIDER_SOCIAL || provider === "telegram";
 }
 
 /** Authenticate before archiving raw payloads. The handler repeats this guard for non-HTTP callers. */
 export function verifyInboundWebhookSignature(provider: string, raw: string, headers: Headers, secret: string | null): boolean {
   if (!acceptsInboundWebhook(provider) || !secret || secret.length < MIN_SECRET_LEN) return false;
+  if (provider === "telegram") return segredoDoTelegram(headers.get(CABECALHO_DO_TELEGRAM), secret);
   // Cada canal assina do seu jeito; o esquema do Datafy está em `graph-parceiro/webhook`.
   if (provider === CHANNEL_PROVIDER_DATAFY) {
     return verifyGraphPartnerSignature(raw, headers.get(HEADER_ASSINATURA), headers.get(HEADER_TIMESTAMP), secret);
@@ -194,11 +198,45 @@ export async function handleInboundWebhook(
       return zernioInbound(admin, input);
     case CHANNEL_PROVIDER_DATAFY:
       return datafyInbound(admin, input);
+    case "telegram":
+      return telegramInbound(admin, input);
     default:
       // Token de um canal que não entra por aqui. É configuração trocada, não
       // ataque — mas processar seria ler o payload com o parser errado.
       return { ok: false, code: "provider_mismatch", message: "canal não recebe por esta rota" };
   }
+}
+
+/** O robô do Telegram: a conta é a da SESSÃO que o caminho achou, nunca a do corpo. */
+async function telegramInbound(admin: SupabaseClient, input: InboundWebhookInput): Promise<InboundWebhookOutcome> {
+  if (!verifyInboundWebhookSignature(input.session.provider, input.rawBody, input.headers, input.secret))
+    return { ok: false, code: "unauthorized", message: "bad_signature" };
+  let payload: unknown;
+  try {
+    payload = JSON.parse(input.rawBody);
+  } catch {
+    return { ok: false, code: "invalid_json", message: "invalid_json" };
+  }
+  const { data, error } = await admin
+    .from("channel_sessions")
+    .select("rede_conta_id, display_name")
+    .eq("organization_id", input.session.organization_id)
+    .eq("id", input.session.id)
+    .is("archived_at", null)
+    .maybeSingle();
+  if (error) throw new Error("telegram_session_lookup_failed");
+  const contaId = (data as { rede_conta_id: string | null } | null)?.rede_conta_id;
+  if (!contaId) return { ok: true, body: { status: "ignored", reason: "canal_desconhecido" } };
+  const conta = {
+    sessionId: input.session.id,
+    organizationId: input.session.organization_id,
+    contaId,
+    nome: input.session.display_name ?? null,
+  };
+  const desfechos: string[] = [];
+  for (const evento of lerTelegram(payload, contaId))
+    desfechos.push(await receberEvento(admin, "telegram", conta, evento));
+  return { ok: true, body: { received: desfechos.length, outcomes: desfechos } };
 }
 
 async function zernioInbound(

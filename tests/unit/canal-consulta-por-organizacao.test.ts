@@ -115,6 +115,14 @@ function consultas(fonte: string, arquivo: string): Consulta[] {
   return out;
 }
 
+/**
+ * Onde a consulta EXISTE para descobrir a empresa. Só vale para referência com índice
+ * único na instalação inteira: aí duas linhas vivas são impossíveis no banco.
+ */
+const DESCOBRE_A_EMPRESA = new Map([
+  ["lib/channels/diretas/conta.ts", { coluna: "rede_conta_id", indice: "channel_sessions_rede_conta_ativa_unique" }],
+]);
+
 const TODAS = arquivosTs(DIR).flatMap((a) => consultas(fs.readFileSync(a, "utf8"), a));
 
 describe("lib/channels: consulta a channel_sessions por identificador do provider", () => {
@@ -128,11 +136,20 @@ describe("lib/channels: consulta a channel_sessions por identificador do provide
     expect(COLUNAS_DE_REF).not.toContain("provider");
   });
 
+  it("a exceção só vale com o índice único da instalação no baseline", () => {
+    const baseline = fs.readFileSync(path.join(RAIZ, "supabase/baseline.sql"), "utf8");
+    for (const { coluna, indice } of DESCOBRE_A_EMPRESA.values())
+      expect(baseline).toMatch(
+        new RegExp(`create unique index if not exists ${indice}\\s+on public\\.channel_sessions \\(provider, ${coluna}\\)`),
+      );
+  });
+
   it("quem filtra por identificador do provider filtra organization_id também", () => {
     const faltando = TODAS.filter(
       (c) =>
         c.filtros.some((f) => COLUNAS_DE_REF.includes(f)) &&
-        !c.filtros.includes("organization_id"),
+        !c.filtros.includes("organization_id") &&
+        !c.filtros.includes(DESCOBRE_A_EMPRESA.get(c.arquivo)?.coluna ?? "—"),
     ).map((c) => `${c.arquivo}:${c.linha} (filtros: ${c.filtros.join(", ") || "nenhum"})`);
 
     expect(

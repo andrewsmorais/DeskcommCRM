@@ -6,6 +6,7 @@
  * nasce de uma diferença real e medida entre WAHA e Meta Cloud; capability que
  * ninguém consome é código morto, e o teste de matriz reprova.
  */
+import { ehRedeDireta } from "./diretas/catalogo";
 import type { ChannelCapabilities, ChannelProvider, ProviderDeMensagem } from "./types";
 
 export type { ChannelProvider, ChannelCapabilities, ProviderDeMensagem };
@@ -137,6 +138,61 @@ export const CHANNEL_CAPABILITIES: Record<ProviderDeMensagem, ChannelCapabilitie
     podeReagir: false,
     phonebook: false,
   },
+  // Redes ligadas direto na API oficial (migration 0612). Instagram e TikTok só deixam
+  // responder a quem escreveu há pouco (24 h num, 48 h no outro: vale o menor) e não têm
+  // modelo aprovado que reabra a conversa. No Telegram, quem abriu o robô recebe sempre.
+  instagram: {
+    freeformOutsideWindow: false,
+    requiresTemplates: false,
+    canManageTemplates: false,
+    banRisk: false,
+    minIntervalMs: 1000,
+    voiceNote: "server-convert",
+    groups: "none",
+    costPerMessage: false,
+    alteraMensagemEnviada: false,
+    podeReagir: false,
+    phonebook: false,
+  },
+  facebook: {
+    freeformOutsideWindow: false,
+    requiresTemplates: false,
+    canManageTemplates: false,
+    banRisk: false,
+    minIntervalMs: 1000,
+    voiceNote: "server-convert",
+    groups: "none",
+    costPerMessage: false,
+    alteraMensagemEnviada: false,
+    podeReagir: false,
+    phonebook: false,
+  },
+  tiktok: {
+    freeformOutsideWindow: false,
+    requiresTemplates: false,
+    canManageTemplates: false,
+    banRisk: false,
+    minIntervalMs: 1000,
+    voiceNote: "server-convert",
+    groups: "none",
+    costPerMessage: false,
+    alteraMensagemEnviada: false,
+    podeReagir: false,
+    phonebook: false,
+  },
+  telegram: {
+    freeformOutsideWindow: true,
+    requiresTemplates: false,
+    canManageTemplates: false,
+    banRisk: false,
+    minIntervalMs: 1000,
+    voiceNote: "opus-only",
+    groups: "none",
+    costPerMessage: false,
+    alteraMensagemEnviada: false,
+    podeReagir: false,
+    phonebook: false,
+  },
 };
 
 /**
@@ -167,6 +223,14 @@ export const CHANNEL_PROVIDER_WACALLS: ChannelProvider = "wacalls";
 export const CHANNEL_PROVIDER_WEBCHAT: ChannelProvider = "webchat";
 
 /**
+ * O canal é de REDE SOCIAL: endereça por conversa, não por telefone. Quem tem só um
+ * número na mão (lembrete, campanha, lista de WhatsApps) não alcança ninguém por ele.
+ */
+export function ehCanalDeRedeSocial(provider: string | null | undefined): boolean {
+  return provider === CHANNEL_PROVIDER_SOCIAL || ehRedeDireta(provider);
+}
+
+/**
  * Os providers por onde MENSAGEM entra e sai — a única lista que responde
  * "este canal serve para conversar?".
  *
@@ -188,6 +252,10 @@ export const PROVIDERS_DE_MENSAGEM = [
   "zernio_social",
   "datafy",
   "webchat",
+  "instagram",
+  "facebook",
+  "tiktok",
+  "telegram",
 ] as const satisfies readonly ProviderDeMensagem[];
 
 /**

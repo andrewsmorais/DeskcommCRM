@@ -399,6 +399,14 @@ const schema = z.object({
    * painel de ajuda mostra só os contatos.
    */
   AJUDA_ANTHROPIC_API_KEY: z.string().optional().default(""),
+  /** App do Instagram e do TikTok desta plataforma. O normal é preencher em Admin › Redes sociais. */
+  INSTAGRAM_APP_ID: z.string().optional().default(""),
+  INSTAGRAM_APP_SECRET: z.string().optional().default(""),
+  INSTAGRAM_CONFIGURACAO_ID: z.string().optional().default(""),
+  FACEBOOK_CONFIGURACAO_ID: z.string().optional().default(""),
+  TIKTOK_APP_ID: z.string().optional().default(""),
+  TIKTOK_APP_SECRET: z.string().optional().default(""),
+  TIKTOK_LINK_DE_AUTORIZACAO: z.string().optional().default(""),
 
   // EPIC-11 Impersonate cookie HMAC secret. Optional at boot (route returns
   // 503 at runtime if missing/short); required in prod for the feature to

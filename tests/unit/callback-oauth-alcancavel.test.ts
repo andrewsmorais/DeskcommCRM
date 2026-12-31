@@ -60,7 +60,7 @@ function rotasDeCallback(): string[] {
 
 /** `app/api/v1/x/callback/route.ts` → `/api/v1/x/callback` */
 function caminhoDaRota(arquivo: string): string {
-  return "/" + arquivo.replace(/^app\//, "").replace(/\/route\.ts$/, "");
+  return "/" + arquivo.replace(/^app\//, "").replace(/\/route\.ts$/, "").replace("[rede]", "instagram");
 }
 
 describe("todo callback de OAuth é alcançável sem cookie de sessão", () => {
@@ -103,12 +103,14 @@ describe("todo callback de OAuth é alcançável sem cookie de sessão", () => {
     "app/api/v1/agenda/google/connect/route.ts",
     "app/api/v1/plataformas-de-anuncio/google/connect/route.ts",
     "app/actions/integrations/connectNuvemshop.ts",
+    "app/api/v1/channels/redes/[rede]/conectar/route.ts",
   ];
   /** As três voltas que conferem o vínculo e queimam o nonce. */
   const VOLTAS_COM_VINCULO = [
     "app/api/v1/agenda/google/callback/route.ts",
     "app/api/v1/plataformas-de-anuncio/google/callback/route.ts",
     "app/api/v1/integrations/nuvemshop/callback/route.ts",
+    "app/api/v1/channels/redes/[rede]/callback/route.ts",
   ];
 
   it("o vínculo não usa sameSite strict — seria o mesmo defeito de novo", () => {

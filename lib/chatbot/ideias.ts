@@ -366,6 +366,81 @@ export const MODELOS_POR_NEGOCIO: Ideia[] = [
 
 export const IDEIAS_DE_BOT: readonly Ideia[] = [
   {
+    id: "comentou_recebe_link",
+    nome: "Comentou, recebe o link (Instagram)",
+    descricao: "Quem comenta “quero” na publicação recebe um botão no direct e, ao tocar, o link.",
+    nos: [
+      {
+        chave: "ini",
+        tipo: "inicio_rede",
+        dados: {
+          gatilho: "comentario",
+          palavras: ["quero", "eu quero", "link"],
+          respostas_publicas: ["Te mandei no direct, {{usuario}}! 📩", "Prontinho, {{usuario}}! Olha o seu direct 😉"],
+        },
+      },
+      {
+        chave: "botao",
+        tipo: "pedir_escolher",
+        dados: {
+          pergunta: "Oi! Vi o seu comentário 😊 Toque no botão que eu te mando o link.",
+          opcoes: ["Quero o link"],
+          mensagem_invalida: "Toque em “Quero o link” que eu te mando.",
+        },
+      },
+      {
+        chave: "link",
+        tipo: "enviar_mensagem",
+        dados: { texto: "Aqui está! Troque este texto pelo endereço da sua oferta: https://" },
+      },
+    ],
+    ligacoes: [
+      ["ini", "botao"],
+      ["botao", "link", "opcao-0"],
+    ],
+  },
+  {
+    id: "link_so_para_seguidor",
+    nome: "Link só para quem segue (Instagram)",
+    descricao: "Comentou, recebe o botão; se ainda não segue o perfil, o chatbot pede para seguir antes.",
+    nos: [
+      {
+        chave: "ini",
+        tipo: "inicio_rede",
+        dados: { gatilho: "comentario", palavras: ["quero"], respostas_publicas: ["Olha o seu direct, {{usuario}}! 📩"] },
+      },
+      {
+        chave: "botao",
+        tipo: "pedir_escolher",
+        dados: {
+          pergunta: "Oi! Vi o seu comentário 😊 Toque no botão para receber.",
+          opcoes: ["Quero receber"],
+        },
+      },
+      { chave: "segue", tipo: "segue_perfil" },
+      {
+        chave: "pede",
+        tipo: "pedir_escolher",
+        dados: {
+          pergunta: "Falta só um passo: siga o nosso perfil e toque no botão abaixo.",
+          opcoes: ["Já segui"],
+        },
+      },
+      {
+        chave: "link",
+        tipo: "enviar_mensagem",
+        dados: { texto: "Obrigado por seguir! Aqui está: troque este texto pelo endereço da sua oferta: https://" },
+      },
+    ],
+    ligacoes: [
+      ["ini", "botao"],
+      ["botao", "segue", "opcao-0"],
+      ["segue", "link", "sim"],
+      ["segue", "pede", "nao"],
+      ["pede", "segue", "opcao-0"],
+    ],
+  },
+  {
     id: "menu",
     nome: "Menu de atendimento",
     descricao: "Boas-vindas com opções numeradas: cada opção leva a um caminho.",

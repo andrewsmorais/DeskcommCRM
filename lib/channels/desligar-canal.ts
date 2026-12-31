@@ -21,6 +21,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getWahaClient } from "@/lib/waha/client";
 
 import { CHANNEL_PROVIDER_WAHA } from "./capabilities";
+import { desligarDaRede } from "./diretas/conectar";
 import { devolverWebhookDoNumero, revogacaoDoCanalOficial } from "./meta/devolver-webhook";
 
 /** O `select` que `desligar` precisa: a string nomeia coluna de provedor, por isso mora aqui. */
@@ -80,8 +81,13 @@ export function prepararDesligamento(
       // Antes de zerar a credencial: é ela que autoriza a chamada ao provedor.
       const devolucao = await devolverWebhookDoNumero(db, canal, contexto);
       const tinhaOverride = Boolean(canal.meta_token_encrypted && canal.meta_phone_number_id);
+      const daRede = await desligarDaRede(db, {
+        organizationId: String(contexto.organization_id ?? ""),
+        sessionId: canal.id,
+        provider: canal.provider,
+      });
       return {
-        patch: revogacaoDoCanalOficial(),
+        patch: { ...revogacaoDoCanalOficial(), ...daRede },
         webhookPendente: tinhaOverride && devolucao !== "desfeito",
       };
     },

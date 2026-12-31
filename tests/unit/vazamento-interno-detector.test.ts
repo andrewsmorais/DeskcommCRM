@@ -193,6 +193,8 @@ describe("sondas de mecanismo — pares mínimos por correção", () => {
     expect(detectarVazamentoInterno("@loja_da_ana").termos).toEqual([]);
     expect(detectarVazamentoInterno("instagram.com/loja_da_ana").termos).toEqual([]);
     expect(detectarVazamentoInterno("#black_friday").termos).toEqual([]);
+    // As redes ligadas direto (0612) são nome público: a resposta tem de sair.
+    expect(detectarVazamentoInterno("Me chama no Instagram, TikTok ou Telegram").termos).toEqual([]);
     // A menção com pontuação em volta é o caso que o teste do token BRUTO segura sozinho:
     // aqui o token não COMEÇA com `@`, e o descascamento faria o `@` sumir de novo.
     expect(detectarVazamentoInterno("Segue a gente no insta (@loja_da_ana)").termos).toEqual([]);

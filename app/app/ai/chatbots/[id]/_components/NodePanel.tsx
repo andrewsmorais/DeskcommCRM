@@ -43,6 +43,7 @@ import { cabecalhoReservado, corpoPersonalizadoValido } from "@/lib/chatbot/webh
 import { IconeDoPasso } from "./icones";
 import { RespostasAceitas } from "./RespostasAceitas";
 import { EstatisticaDoBloco } from "./EstatisticaDoBloco";
+import { InicioPelaRede } from "./InicioPelaRede";
 import type { NodeData } from "./node-types";
 
 export type OpcoesDoPainel = {
@@ -387,6 +388,8 @@ function Campos({
       return <InicioManual dados={dados} aplicar={aplicar} />;
     case "inicio_agente":
       return <InicioPeloAgente dados={dados} aplicar={aplicar} />;
+    case "inicio_rede":
+      return <InicioPelaRede dados={dados} aplicar={aplicar} />;
     case "distribuir_fluxo":
       return <DistribuirFluxo dados={dados} aplicar={aplicar} />;
     case "contato_ativo": {
@@ -456,6 +459,14 @@ function Campos({
         <p className="text-xs text-muted-foreground">
           {t(
             'Segue por "Primeira vez" quando o contato nunca tinha mandado mensagem antes deste atendimento. Bom para dar boas-vindas a quem chega e um "que bom te ver de novo" a quem volta.',
+          )}
+        </p>
+      );
+    case "segue_perfil":
+      return (
+        <p className="text-xs text-muted-foreground">
+          {t(
+            'Pergunta ao Instagram se a pessoa segue a sua conta. Coloque depois de uma pergunta: ele só responde quando a pessoa já escreveu ou tocou num botão. Em outros canais, segue por "Segue".',
           )}
         </p>
       );

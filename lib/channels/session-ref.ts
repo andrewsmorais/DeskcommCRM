@@ -16,7 +16,8 @@ export type ChannelSessionRef =
   | { provider: "meta_cloud"; meta_phone_number_id: string }
   | { provider: "zernio" | "zernio_social"; zernio_account_id: string }
   | { provider: "datafy"; datafy_phone_number_id: string }
-  | { provider: "webchat"; webchat_key: string };
+  | { provider: "webchat"; webchat_key: string }
+  | { provider: "instagram" | "facebook" | "tiktok" | "telegram"; rede_conta_id: string };
 
 /**
  * Colunas que um `select` do PostgREST precisa trazer para `resolveSessionRef`
@@ -24,7 +25,7 @@ export type ChannelSessionRef =
  * nomeia coluna de provider, e ela some da feature junto com a decisão.
  */
 export const CHANNEL_SESSION_REF_COLUMNS =
-  "provider, waha_session_name, meta_phone_number_id, zernio_account_id, datafy_phone_number_id, webchat_key";
+  "provider, waha_session_name, meta_phone_number_id, zernio_account_id, datafy_phone_number_id, webchat_key, rede_conta_id";
 
 export function resolveSessionRef(session: ChannelSessionRef): string {
   switch (session.provider) {
@@ -46,5 +47,11 @@ export function resolveSessionRef(session: ChannelSessionRef): string {
     // a linha; quem lê é o próprio balão, então o ref só identifica o canal.
     case "webchat":
       return session.webchat_key;
+    // A conta na própria rede (migration 0612): conta profissional, open_id ou robô.
+    case "instagram":
+    case "facebook":
+    case "tiktok":
+    case "telegram":
+      return session.rede_conta_id;
   }
 }

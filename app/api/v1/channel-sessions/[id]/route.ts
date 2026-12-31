@@ -27,6 +27,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
 import { requireRole } from "@/lib/auth/require-role";
 import { CHANNEL_PROVIDER_WAHA } from "@/lib/channels/capabilities";
+import { desligarDaRede } from "@/lib/channels/diretas/conectar";
 import { resolverSaudeDaConexaoRemovida } from "@/lib/channels/health";
 import { devolverWebhookDoNumero, revogacaoDoCanalOficial } from "@/lib/channels/meta/devolver-webhook";
 import { numeroObservadoDaSessao } from "@/lib/channels/numero-observado";
@@ -404,6 +405,15 @@ export async function DELETE(
     // o que a plataforma tem configurado do outro lado deixa de valer. Só faz
     // sentido no ramo que PRESERVA a linha — no hard delete ela some inteira.
     Object.assign(patch, revogacaoDoCanalOficial());
+    // Instagram e Telegram param de entregar aqui; a credencial sai junto.
+    Object.assign(
+      patch,
+      await desligarDaRede(createAdminClient(), {
+        organizationId: activeOrg.orgId,
+        sessionId: id,
+        provider: session.provider,
+      }),
+    );
   }
 
   if (arquivar) {

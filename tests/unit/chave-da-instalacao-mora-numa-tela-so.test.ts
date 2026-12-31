@@ -25,6 +25,7 @@ import { CATALOGO_DA_INSTALACAO } from "@/lib/instalacao/catalogo";
 
 const CREDENCIAIS = "app/admin/(protected)/configuracao/page.tsx";
 const EMAIL = "app/admin/(protected)/email/page.tsx";
+const REDES = "app/admin/(protected)/redes-sociais/page.tsx";
 
 describe("uma chave da instalação mora numa tela só", () => {
   it("o catálogo atribui UMA tela a cada chave, e a da Resend é a de e-mail", () => {
@@ -42,7 +43,7 @@ describe("uma chave da instalação mora numa tela só", () => {
   });
 
   it("as duas telas filtram pelo catálogo — nenhuma cita nome de chave", () => {
-    for (const tela of [CREDENCIAIS, EMAIL]) {
+    for (const tela of [CREDENCIAIS, EMAIL, REDES]) {
       const fonte = readFileSync(tela, "utf8");
       const semProsa = fonte.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
       const citadas = CATALOGO_DA_INSTALACAO.filter((d) => semProsa.includes(d.chave)).map(

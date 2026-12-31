@@ -13,7 +13,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  CHANNEL_PROVIDER_SOCIAL,
+  ehCanalDeRedeSocial,
   CHANNEL_PROVIDER_WEBCHAT,
   transportaMensagem,
 } from "@/lib/channels/capabilities";
@@ -32,7 +32,7 @@ function serve(canal: Canal | null, ultimaDoCliente: string | null, agora: Date)
     canal.status === "WORKING" &&
     canal.archived_at === null &&
     transportaMensagem(canal.provider) &&
-    canal.provider !== CHANNEL_PROVIDER_SOCIAL &&
+    !ehCanalDeRedeSocial(canal.provider) &&
     canal.provider !== CHANNEL_PROVIDER_WEBCHAT &&
     canalAceitaTextoLivreAgora(canal.provider, ultimaDoCliente, agora)
   );

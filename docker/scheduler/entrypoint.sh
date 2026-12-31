@@ -85,6 +85,8 @@ CRONS="
 # Avisos do cliente: Pix não pago, e-mail não confirmado, WhatsApp não conectado,
 # teste acabando, recibo e pagamento em atraso (só das 8h às 21h de Brasília).
 37 * * * *|90|api/v1/cron/avisos-do-cliente
+# O acesso do Instagram vale 60 dias e o do TikTok, 1: renova antes de vencer.
+17 * * * *|90|api/v1/cron/redes-renovar-acesso
 # Carrinho abandonado da Nuvemshop: a loja não avisa, o CRM lê pela API. O
 # carrinho precisa estar parado há 30 min, então 15 min de cadência basta.
 */15 * * * *|120|api/v1/cron/nuvemshop-checkouts

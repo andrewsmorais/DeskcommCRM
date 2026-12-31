@@ -17,6 +17,7 @@ import {
   Palette,
   Key,
   EnvelopeSimple,
+  InstagramLogo,
   Gear,
   Plugs,
   WebhooksLogo,
@@ -85,6 +86,8 @@ const NAV_ITEMS: NavItem[] = [
   // `lib/navigation/` cobre só `app/app/**`). O rótulo é "E-mail" e não "SMTP"
   // porque quem instala não precisa conhecer a sigla para achar a tela.
   { href: "/admin/email", label: "E-mail", icon: EnvelopeSimple },
+  // O app do Instagram e o do TikTok, que valem para todas as empresas.
+  { href: "/admin/redes-sociais", label: "Redes sociais", icon: InstagramLogo },
   // A porta da tela do COMPORTAMENTO da instalação (issue #1034) — mesma razão
   // das três de cima: são chaves da INSTALAÇÃO, e /admin tem navegação própria.
   // O rótulo é o do assunto da tela para quem chega por aqui sabendo o que foi

@@ -105,6 +105,7 @@ export async function salvarConfiguracaoDaInstalacao(
   });
 
   revalidatePath("/admin/configuracao");
+  revalidatePath("/admin/redes-sociais");
   return { ok: true, estado: await estadoParaTela(chave, doCatalogo.natureza === "segredo") };
 }
 
@@ -133,5 +134,6 @@ export async function voltarConfiguracaoAoPadrao(chave: string): Promise<Resulta
   });
 
   revalidatePath("/admin/configuracao");
+  revalidatePath("/admin/redes-sociais");
   return { ok: true, estado: await estadoParaTela(chave, doCatalogo.natureza === "segredo") };
 }

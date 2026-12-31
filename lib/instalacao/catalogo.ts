@@ -71,7 +71,7 @@ export interface ChaveDaInstalacao {
    * mostram campos diferentes do MESMO mecanismo, e nenhuma opção aparece em
    * duas. Se um dia aparecer, o defeito não é de tela — é de catálogo.
    */
-  readonly telaDona?: "credenciais" | "email";
+  readonly telaDona?: "credenciais" | "email" | "redes";
   readonly rotulo: string;
   /** O que é, para quem não programa. Uma frase. */
   readonly explicacao: string;
@@ -146,6 +146,70 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
     grupo: "ajuda",
     natureza: "texto",
     controle: "edita",
+  },
+  {
+    chave: "INSTAGRAM_APP_ID",
+    rotulo: "ID do app da Meta",
+    explicacao: "Fica em Configurações do app › Básico. Vale para todas as empresas.",
+    grupo: "integracao",
+    natureza: "texto",
+    controle: "edita",
+    telaDona: "redes",
+  },
+  {
+    chave: "INSTAGRAM_APP_SECRET",
+    rotulo: "Chave secreta do app da Meta",
+    explicacao: "Fica ao lado do ID do app. Prova que as mensagens que chegam vieram mesmo do Instagram.",
+    grupo: "integracao",
+    natureza: "segredo",
+    controle: "edita",
+    telaDona: "redes",
+  },
+  {
+    chave: "INSTAGRAM_CONFIGURACAO_ID",
+    rotulo: "ID da configuração do Instagram",
+    explicacao:
+      "O número da configuração criada em “Configuração da API com login unificado”. Só fica vazio em app criado antes de outubro de 2026.",
+    grupo: "integracao",
+    natureza: "texto",
+    controle: "edita",
+    telaDona: "redes",
+  },
+  {
+    chave: "FACEBOOK_CONFIGURACAO_ID",
+    rotulo: "ID da configuração do Messenger",
+    explicacao: "O número da configuração criada em “Login do Facebook para Empresas”, no mesmo app do Instagram.",
+    grupo: "integracao",
+    natureza: "texto",
+    controle: "edita",
+    telaDona: "redes",
+  },
+  {
+    chave: "TIKTOK_APP_ID",
+    rotulo: "ID do app do TikTok",
+    explicacao: "O número do app no portal TikTok API for Business.",
+    grupo: "integracao",
+    natureza: "texto",
+    controle: "edita",
+    telaDona: "redes",
+  },
+  {
+    chave: "TIKTOK_APP_SECRET",
+    rotulo: "Chave secreta do app do TikTok",
+    explicacao: "Prova que as mensagens que chegam vieram mesmo do TikTok.",
+    grupo: "integracao",
+    natureza: "segredo",
+    controle: "edita",
+    telaDona: "redes",
+  },
+  {
+    chave: "TIKTOK_LINK_DE_AUTORIZACAO",
+    rotulo: "Link de autorização do TikTok",
+    explicacao: "O link que o portal do TikTok monta para a empresa autorizar a conta dela.",
+    grupo: "integracao",
+    natureza: "texto",
+    controle: "edita",
+    telaDona: "redes",
   },
   {
     chave: "AJUDA_ANTHROPIC_API_KEY",

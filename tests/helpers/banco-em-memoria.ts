@@ -64,6 +64,7 @@ export function bancoEmMemoria(tabelas: Record<string, Linha[]>, opts: { maxRows
       update: (valores: Linha) => ((gravar = { tipo: "update", valores }), q),
       delete: () => ((gravar = { tipo: "delete", valores: {} }), q),
       eq: comparar((a, b) => a === b),
+      neq: comparar((a, b) => a !== b),
       gt: comparar((a, b) => a > b),
       gte: comparar((a, b) => a >= b),
       lt: comparar((a, b) => a < b),
@@ -72,6 +73,8 @@ export function bancoEmMemoria(tabelas: Record<string, Linha[]>, opts: { maxRows
       in: (c: string, vs: unknown[]) => (filtros.push((l) => vs.includes(ler(l, c))), q),
       not: (c: string, op: string, v: unknown) => {
         if (op === "is") filtros.push((l) => (ler(l, c) ?? null) !== v);
+        // Só o `prefixo%`, que é o que o código usa. NULL não casa, como no Postgres.
+        else if (op === "like") filtros.push((l) => typeof ler(l, c) === "string" && !String(ler(l, c)).startsWith(String(v).slice(0, -1)));
         else filtros.push((l) => !String(v).slice(1, -1).split(",").includes(String(ler(l, c))));
         return q;
       },

@@ -1142,3 +1142,54 @@ Pedido do dono: "do pagamento ao login, agente, menu, chatbot, follow-ups, cards
 o banco externo da empresa (`crm_query_external_data`) não tem como ser preso a um contato.
 **Só se prova com conta real:** cartão recusado e 3ª cobrança do dia 31 no Asaas, aviso de carrinho da Hotmart,
 WhatsApp de verdade.
+
+## Instagram, Messenger, TikTok e Telegram pela API oficial (31/12/2026, Opus 5.6)
+
+Pedido do dono: "fazer o que o ManyChat faz", com as conversas e os cards vindo dessas redes. **Entra na 2.10.0, depois da 2.9.0.**
+
+- **Decisão do dono (31/12):** o código vai aberto, mas **não anunciar na página de vendas** antes de a Meta aprovar o app. Sem as
+  chaves em Admin › Redes sociais, cada rede aparece como "Em breve". O recurso é grátis para todos os planos (as redes não cobram por
+  mensagem; o que gasta é a IA).
+- **Quatro canais novos** (`instagram`, `facebook` = Messenger, `tiktok`, `telegram`), em `lib/channels/diretas/`, migration 0612. Sem intermediário pago.
+  A gravação é a mesma do conector social (`ingestZernioInbound` com `socialMessage`).
+- **Chaves:** o app do Instagram e o do TikTok são da PLATAFORMA (Admin › Redes sociais, com o passo a passo); a empresa só
+  clica em Conectar. No Telegram cada empresa cola o token do próprio robô. O token de verificação da Meta é derivado
+  (`tokenDeVerificacao`), ninguém inventa.
+- **⚠️ Dois logins do Instagram.** Desde o fim de outubro de 2026 app NOVO da Meta só tem o **login unificado** (`graph.facebook.com`,
+  acesso "EA…" que não vence). Vale quando `INSTAGRAM_CONFIGURACAO_ID` está preenchida; vazia = app antigo (`graph.instagram.com`).
+  Quem escolhe a porta em cada chamada é o próprio acesso (`unificado()` em `instagram-api.ts`). No unificado: a tela da Meta devolve
+  as contas marcadas (todas são ligadas), o webhook do app é cadastrado sozinho, e o envio sai pela **Página** da conta quando ela foi
+  marcada (cota própria; sem a Página a Meta não entrega os directs de um Instagram que tem uma, e a tela avisa).
+- **Perguntas iniciais** (até 4 botões na abertura do direct): Conexões › Redes sociais, na conta do Instagram. Guardadas no Instagram.
+- **Projetos abertos consultados** (pedido do dono, todos com licença MIT): `jasonc00person/fewchat` e `ChatbotXIO/ChatbotX`. Foi por eles
+  que se descobriu o login unificado, e o exemplo de produção do ChatbotX conferiu o formato do TikTok. Nenhum código copiado.
+- **Messenger** (`facebook-api.ts`): a Página do Facebook, com o MESMO app do Instagram e uma configuração própria
+  (`FACEBOOK_CONFIGURACAO_ID`). Mensagens, comentários (`feed`), resposta pública, link m.me com código e perguntas iniciais. O login
+  e o cadastro do webhook são compartilhados em `login-da-meta.ts`. O conector pago continua, recolhido na tela.
+- **Webhooks:** `/api/v1/webhooks/instagram`, `/api/v1/webhooks/facebook` e `/api/v1/webhooks/tiktok` (por app: assinatura do app, empresa pela conta que
+  recebeu); Telegram entra por `/api/v1/webhooks/channel/<token>`.
+- **Chatbot:** passo "Iniciar pelas redes sociais" (comentário, live, resposta e menção em story, link com código) e a condição
+  "Segue o perfil?". Escolha do fluxo em `gatilhos.ts`: o mais específico vence. Comentário só entra em Conversas se acionar fluxo.
+- **Regra da Meta** (`direto.ts`): quem comentou recebe UMA mensagem até responder, em até 7 dias. `rede_comentarios.direto_enviado_em`
+  é a trava; o editor não deixa ligar fluxo com duas mensagens seguidas no começo.
+- **Telas** (com dados de exemplo): `evidence/redes-sociais/conexoes.png`, `evidence/redes-sociais/conexoes-celular.png`, `evidence/redes-sociais/perguntas-iniciais-celular.png` e
+  `evidence/redes-sociais/passo-do-chatbot.png`.
+- **Funil:** o card mostra o ícone da rede, e o negócio nasce com a origem certa (antes, todo canal social virava "whatsapp").
+- **Relógio:** `cron/redes-renovar-acesso`, de hora em hora (Instagram de app antigo vale 60 dias, TikTok 1 dia).
+- **Não medido com conta real:** as quatro. O TikTok ainda depende de aprovação da empresa por eles.
+- **Fora desta entrega:** SMS, "seguiu, recebe mensagem" (a Meta não abre o
+  aviso de novo seguidor) e comentário no TikTok que vira mensagem direta (o TikTok só libera para Tailândia, Indonésia e Vietnã).
+
+## Auditoria das redes sociais e fecho da run-11 (31/12/2026, Opus 5.6)
+
+- **Run-11 conferida item a item:** os 52 itens do relatório foram relidos no código da 2.9.0; todos têm correção. Só falta o que
+  depende de conta real (lista na seção da run-11).
+- **Redes sociais (código novo), revisão focada.** Assinatura dos webhooks, volta da autorização, isolamento entre empresas, segredos e
+  LGPD. Nenhum caminho para uma empresa ver ou responder a conta de outra. Corrigido, cada um com teste:
+  1. A volta do login do Messenger não estava liberada no proxy: a conexão morreria na tela de login.
+  2. Apagar o contato (LGPD) deixava o id da pessoa na rede (`contacts.social_identity`, `conversations.provider_conversation_id`).
+     Valia também para o chat do site e o conector pago.
+  3. O comentário não saía na cópia dos dados nem era limpo na anonimização.
+  4. A trava de vocabulário interno do agente barrava resposta que citasse "Instagram", "TikTok" ou "Telegram".
+  5. A mídia recebida passa a ser baixada com IP público fixado, conferindo cada redirecionamento.
+- Rede social não ocupa a vaga de WhatsApp do plano (`fn_cota_do_plano_na_escrita`).

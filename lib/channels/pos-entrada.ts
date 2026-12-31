@@ -136,6 +136,13 @@ export interface EntradaDeMensagem {
    * Quem quer oferecer "parar de receber" no menu usa o passo "Bloquear contato".
    */
   escolhaDeMenu?: boolean;
+  /**
+   * O canal da conversa (`conversations.channel`) quando NÃO é WhatsApp: dá a origem
+   * e o título do negócio que nasce dela.
+   */
+  canal?: string;
+  /** Um fluxo do chatbot já vai conduzir esta mensagem: não acorda quem responde. */
+  semDespacho?: boolean;
 }
 
 /**
@@ -184,7 +191,7 @@ export async function aplicarEfeitosPosEntrada(
     messageId: entrada.messageId,
     texto: entrada.texto,
   });
-  await pedirDespachoDoAgente(admin, entrada);
+  if (!entrada.semDespacho) await pedirDespachoDoAgente(admin, entrada);
 }
 
 /**
@@ -500,6 +507,17 @@ async function fecharNegociosAbertosDeQuemPediuParar(
   }
 }
 
+const NOME_DO_CANAL: Record<string, string> = {
+  instagram: "Instagram",
+  facebook: "Messenger",
+  tiktok: "TikTok",
+  telegram: "Telegram",
+};
+function origemDoCanal(canal: string) {
+  const rotulo = NOME_DO_CANAL[canal] ?? canal;
+  return { rotulo, source: canal, motivo: `primeira mensagem recebida no ${rotulo}` };
+}
+
 /**
  * 2 · A conversa vira demanda no funil.
  *
@@ -513,6 +531,7 @@ async function abrirDemanda(admin: Admin, entrada: EntradaDeMensagem): Promise<v
       contactId: entrada.contactId,
       conversationId: entrada.conversationId,
       nomeDoContato: entrada.nomeDoContato,
+      ...(entrada.canal ? { origem: origemDoCanal(entrada.canal) } : {}),
     });
 
     // Os DOIS desfechos viram log. Sem a linha do "não criou", o silêncio de

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { CANAIS_DE_CONVERSA, ehCanalDeConversa } from "@/lib/channels/canais-de-conversa";
+import { ehRedeDireta } from "@/lib/channels/diretas/catalogo";
 import { SOCIAL_NETWORKS } from "@/lib/channels/social/catalog";
 
 /**
@@ -63,7 +64,8 @@ describe("o vocabulário do canal é derivado, não copiado", () => {
   });
 
   it("nenhuma rede SEM inbox entrou na lista", () => {
-    for (const rede of SOCIAL_NETWORKS.filter((r) => !r.inbox)) {
+    // TikTok e Telegram não têm inbox NO INTERMEDIÁRIO, mas têm pela API oficial (0612).
+    for (const rede of SOCIAL_NETWORKS.filter((r) => !r.inbox && !ehRedeDireta(r.id))) {
       expect(
         (CANAIS_DE_CONVERSA as readonly string[]).includes(rede.id),
         `${rede.id} não tem inbox e mesmo assim é canal de conversa`,

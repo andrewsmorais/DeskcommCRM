@@ -275,6 +275,27 @@ export const configDoPasso = {
   inicio_agente: z.object({
     quando_usar: z.string().trim().max(300).default(""),
   }),
+  /**
+   * Começa por um ACONTECIMENTO numa rede social, e não por uma mensagem comum: um
+   * comentário na publicação (ou na live), a resposta ou a menção num story, ou o link
+   * que abre a conversa. Pode ficar ligado junto com o fluxo de atendimento da mesma
+   * conta. Quem escolhe o fluxo é `lib/channels/diretas/gatilhos.ts`.
+   */
+  inicio_rede: z.object({
+    /** null = qualquer conta conectada. */
+    channel_session_id: z.string().uuid().nullable().default(null),
+    gatilho: z
+      .enum(["comentario", "ao_vivo", "resposta_story", "mencao_story", "link"])
+      .default("comentario"),
+    publicacoes: z.enum(["todas", "escolhidas"]).default("todas"),
+    publicacao_ids: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)).max(50).default([]),
+    /** Vazio = qualquer comentário (ou qualquer resposta ao story). */
+    palavras: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
+    /** Respostas embaixo do comentário; sai uma, sorteada. Vazio = só no direto. */
+    respostas_publicas: z.array(z.string().trim().max(300)).max(5).default([]),
+    /** Só `link`: o código que vai no endereço (ig.me/m/conta?ref=codigo). */
+    codigo: z.string().trim().regex(/^[A-Za-z0-9_-]{0,64}$/, "Use letras, números, - e _.").default(""),
+  }),
   inicio_canal: z.object({
     /** null = qualquer número de WhatsApp da empresa. */
     channel_session_id: z.string().uuid().nullable().default(null),
@@ -613,6 +634,8 @@ export const configDoPasso = {
   }),
   /** É o primeiro atendimento do contato (nenhuma mensagem antes deste atendimento)? */
   primeira_conversa: z.object({}),
+  /** Quem está na conversa segue a conta do Instagram? */
+  segue_perfil: z.object({}),
   /** A conversa é por um destes números de WhatsApp? */
   canal_da_conversa: z.object({
     canais: z.array(z.string().uuid()).max(20).default([]),
@@ -977,6 +1000,15 @@ export const PASSOS: readonly MetaDoPasso[] = [
     temEntrada: false,
   },
   {
+    tipo: "inicio_rede",
+    grupo: "inicio",
+    nome: "Iniciar pelas redes sociais",
+    descricao: "Começa com um comentário, um story ou um link do Instagram, do Messenger ou do Telegram.",
+    icone: "AtSign",
+    cor: "text-pink-500",
+    temEntrada: false,
+  },
+  {
     tipo: "inicio_automacao",
     grupo: "inicio",
     nome: "Iniciar por automação",
@@ -1091,6 +1123,15 @@ export const PASSOS: readonly MetaDoPasso[] = [
     descricao: "Verifica se é o primeiro atendimento do contato.",
     icone: "Sparkles",
     cor: "text-orange-500",
+    temEntrada: true,
+  },
+  {
+    tipo: "segue_perfil",
+    grupo: "condicao",
+    nome: "Segue o perfil?",
+    descricao: "Verifica se a pessoa segue a sua conta do Instagram.",
+    icone: "UserCheck",
+    cor: "text-pink-500",
     temEntrada: true,
   },
   {
@@ -1663,6 +1704,11 @@ export function saidasDoPasso(tipo: TipoDePasso, dados: unknown): { id: string; 
       return [
         { id: "sim", rotulo: "Primeira vez" },
         { id: "nao", rotulo: "Já conversou antes" },
+      ];
+    case "segue_perfil":
+      return [
+        { id: "sim", rotulo: "Segue" },
+        { id: "nao", rotulo: "Não segue" },
       ];
     case "canal_da_conversa":
       return [
