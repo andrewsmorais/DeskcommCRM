@@ -27,6 +27,8 @@ export function inicioDaRede(
   grafo: Grafo,
   sessionId: string,
   a: Acontecimento,
+  /** Para "só na próxima": `proxima_desde` → o id da primeira publicação postada depois. */
+  proximas: ReadonlyMap<string, string> = new Map(),
 ): { noId: string; peso: number; respostasPublicas: string[] } | null {
   let melhor: { noId: string; peso: number; respostasPublicas: string[] } | null = null;
   const escrito = ` ${normalizar(a.texto).replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
@@ -41,6 +43,10 @@ export function inicioDaRede(
     } else {
       if (a.tipo === "comentario" && c.publicacoes === "escolhidas") {
         if (!a.publicacaoId || !c.publicacao_ids.includes(a.publicacaoId)) continue;
+        peso += 4;
+      }
+      if (a.tipo === "comentario" && c.publicacoes === "proxima") {
+        if (!a.publicacaoId || !c.proxima_desde || proximas.get(c.proxima_desde) !== a.publicacaoId) continue;
         peso += 4;
       }
       if (c.palavras.length > 0) {
@@ -62,6 +68,8 @@ export async function fluxoDaRede(
   admin: SupabaseClient,
   conta: { organizationId: string; sessionId: string },
   a: Acontecimento,
+  /** As publicações desde uma data. Só é chamada se algum fluxo espera "a próxima". */
+  publicacoesDesde?: (desde: string) => Promise<{ id: string; em: string | null }[]>,
 ): Promise<FluxoEscolhido | null> {
   const { data, error } = await admin
     .from("chatbot_flows")
@@ -71,15 +79,39 @@ export async function fluxoDaRede(
     .order("updated_at", { ascending: false })
     .limit(200);
   if (error) throw new Error("rede_fluxos_lookup_failed");
-  let melhor: (FluxoEscolhido & { peso: number }) | null = null;
-  for (const f of (data ?? []) as { id: string; grafo: unknown }[]) {
+  const fluxos = ((data ?? []) as { id: string; grafo: unknown }[]).flatMap((f) => {
     const g = grafoSchema.safeParse(f.grafo);
-    if (!g.success) continue;
-    const i = inicioDaRede(g.data, conta.sessionId, a);
+    return g.success ? [{ id: f.id, grafo: g.data }] : [];
+  });
+  const proximas = await acharProximas(fluxos.map((f) => f.grafo), a, publicacoesDesde);
+  let melhor: (FluxoEscolhido & { peso: number }) | null = null;
+  for (const f of fluxos) {
+    const i = inicioDaRede(f.grafo, conta.sessionId, a, proximas);
     if (i && (!melhor || i.peso > melhor.peso))
       melhor = { flowId: f.id, noId: i.noId, respostasPublicas: i.respostasPublicas, peso: i.peso };
   }
   return melhor;
+}
+
+async function acharProximas(
+  grafos: Grafo[],
+  a: Acontecimento,
+  publicacoesDesde?: (desde: string) => Promise<{ id: string; em: string | null }[]>,
+): Promise<Map<string, string>> {
+  const achadas = new Map<string, string>();
+  if (a.tipo !== "comentario" || !a.publicacaoId || !publicacoesDesde) return achadas;
+  const datas = new Set<string>();
+  for (const no of grafos.flatMap((g) => g.nodes)) {
+    if (no.type !== "inicio_rede") continue;
+    const c = lerConfigOuNada("inicio_rede", no.data);
+    if (c?.gatilho === "comentario" && c.publicacoes === "proxima" && c.proxima_desde) datas.add(c.proxima_desde);
+  }
+  for (const desde of datas) {
+    const posts = (await publicacoesDesde(desde)).filter((p) => p.em && Date.parse(p.em) > Date.parse(desde));
+    const primeira = posts.sort((x, y) => Date.parse(x.em!) - Date.parse(y.em!))[0];
+    if (primeira) achadas.set(desde, primeira.id);
+  }
+  return achadas;
 }
 
 /** Uma das respostas, sorteada: a mesma frase em todo comentário parece robô para a Meta. */

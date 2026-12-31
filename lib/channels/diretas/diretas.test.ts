@@ -10,8 +10,8 @@ import { problemasDoGrafo } from "@/lib/chatbot/validar";
 import { assinaturaDaMeta, assinaturaDoTikTok, segredoDoTelegram } from "./assinatura";
 import { isPublicPath } from "@/lib/auth/public-paths";
 
-import { DADOS_DA_REDE, linkDoPerfil, partirTexto, REDES_DIRETAS } from "./catalogo";
-import { inicioDaRede, respostaPublica } from "./gatilhos";
+import { DADOS_DA_REDE, linkDoPerfil, partirTexto, REDES_DIRETAS, separarBotao } from "./catalogo";
+import { fluxoDaRede, inicioDaRede, respostaPublica } from "./gatilhos";
 import { FalhaDaRede, pedir } from "./http";
 import {
   assinarEventosDoInstagram,
@@ -154,6 +154,11 @@ describe("erro da rede", () => {
 });
 
 describe("texto e perfil", () => {
+  it("o botão de link do chatbot é separado do texto; endereço no meio da frase não", () => {
+    expect(separarBotao("Aqui está!\n\nAbrir: https://loja.com/x")).toEqual({ texto: "Aqui está!", rotulo: "Abrir", url: "https://loja.com/x" });
+    for (const t of ["Veja https://loja.com", "Abrir: https://loja.com/x", "Oi\nAbrir: https://loja.com/x", "Oi\n\nAbrir: http://loja.com", "Oi\n\nUm rótulo comprido demais: https://x.com"])
+      expect(separarBotao(t)).toBeNull();
+  });
   it("no Instagram o limite é em bytes, e nada se perde", () => {
     const texto = "ação ".repeat(400).trim();
     const partes = partirTexto("instagram", texto);
@@ -191,6 +196,28 @@ describe("qual fluxo o acontecimento começa", () => {
     expect(inicioDaRede(g, CANAL, c("x", "p2"))).toBeNull();
     expect(inicioDaRede(g, CANAL, { tipo: "ao_vivo", texto: "x" })).toBeNull();
     expect(inicioDaRede(grafo({ channel_session_id: "22222222-2222-4222-8222-222222222222" }), CANAL, c("x"))).toBeNull();
+  });
+  it("\"só na próxima\" vale para a primeira publicação depois da data, e só ela", async () => {
+    const desde = "2026-12-31T12:00:00.000Z";
+    const g = grafo({ publicacoes: "proxima", proxima_desde: desde });
+    const admin = {
+      from: () => {
+        const q: Record<string, unknown> = {};
+        for (const m of ["select", "eq", "order"]) q[m] = () => q;
+        q.limit = async () => ({ data: [{ id: "f", grafo: g }], error: null });
+        return q;
+      },
+    } as never;
+    const posts = async () => [
+      { id: "p3", em: "2026-12-31T18:00:00+0000" },
+      { id: "p2", em: "2026-12-31T13:00:00+0000" },
+      { id: "p1", em: "2026-12-31T11:00:00+0000" },
+    ];
+    const conta = { organizationId: "o", sessionId: CANAL };
+    expect(await fluxoDaRede(admin, conta, c("x", "p2"), posts)).toMatchObject({ flowId: "f" });
+    expect(await fluxoDaRede(admin, conta, c("x", "p1"), posts)).toBeNull();
+    expect(await fluxoDaRede(admin, conta, c("x", "p3"), posts)).toBeNull();
+    expect(inicioDaRede(g, CANAL, c("x", "p2"))).toBeNull();
   });
   it("o mais específico vence o geral", () => {
     const geral = inicioDaRede(grafo({}), CANAL, c("quero"))!;

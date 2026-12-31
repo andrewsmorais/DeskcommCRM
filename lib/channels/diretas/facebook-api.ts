@@ -9,7 +9,7 @@ import type { AppDaRede } from "./apps";
 import type { DestinoNaMeta } from "./direto";
 import { FalhaDaRede, json, lista, objeto, pedir, texto } from "./http";
 import { acessoPeloCodigo, apiDaMeta, comToken } from "./login-da-meta";
-import type { Publicacao } from "./instagram-api";
+import { recorte, type Publicacao } from "./instagram-api";
 
 /** `feed` são os comentários; `message_echoes`, o que a empresa responde fora daqui. */
 export const EVENTOS_DO_FACEBOOK = [
@@ -112,10 +112,10 @@ export async function responderComentarioDaPagina(token: string, comentarioId: s
   await pedir("facebook", `${apiDaMeta()}/${encodeURIComponent(comentarioId)}/comments`, json(token, { message }));
 }
 
-export async function publicacoesDaPagina(token: string, paginaId: string): Promise<Publicacao[]> {
+export async function publicacoesDaPagina(token: string, paginaId: string, desde?: string): Promise<Publicacao[]> {
   const r = await pedir(
     "facebook",
-    `${urlDaPagina(paginaId)}/published_posts?fields=id,message,full_picture,permalink_url,created_time&limit=30`,
+    `${urlDaPagina(paginaId)}/published_posts?fields=id,message,full_picture,permalink_url,created_time&${recorte(desde)}`,
     comToken(token),
   );
   return lista(r.data).flatMap((bruto) => {

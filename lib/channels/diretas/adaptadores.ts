@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 import type { Escolhas } from "../escolhas";
 import type { ChannelAdapter, ChannelTenantScope, OutboundEnvelope } from "../types";
-import { DADOS_DA_REDE, idDaMensagem, partirTexto, type RedeDireta } from "./catalogo";
+import { DADOS_DA_REDE, idDaMensagem, partirTexto, separarBotao, type RedeDireta } from "./catalogo";
 import { acessoDaConta } from "./conta";
 import { destinoNaMeta } from "./direto";
 import { enviarNoMessenger, minhaPagina } from "./facebook-api";
@@ -106,11 +106,29 @@ function respostasRapidas(rede: "instagram" | "facebook", e: Escolhas | null | u
   };
 }
 
+/** Texto com botão que abre um link (Instagram e Messenger: até 640 letras no texto). */
+function textosDaMeta(rede: "instagram" | "facebook", t: string | null | undefined): Record<string, unknown>[] {
+  const b = separarBotao(t ?? "");
+  if (b && b.texto.length <= 640)
+    return [
+      {
+        attachment: {
+          type: "template",
+          payload: {
+            template_type: "button",
+            text: b.texto,
+            buttons: [{ type: "web_url", url: b.url, title: b.rotulo }],
+          },
+        },
+      },
+    ];
+  return partirTexto(rede, t ?? "").map((text) => ({ text }));
+}
+
 const AUDIO_DO_INSTAGRAM = /^audio\/(aac|mp4|m4a|x-m4a|wav|x-wav|mpeg)/;
 
 function mensagensDoInstagram(e: OutboundEnvelope): Record<string, unknown>[] {
-  const textos = (t: string | null | undefined) =>
-    partirTexto("instagram", t ?? "").map((text) => ({ text }));
+  const textos = (t: string | null | undefined) => textosDaMeta("instagram", t);
   if (e.kind === "text") {
     const rapidas = respostasRapidas("instagram", e.escolhas);
     return rapidas ? [rapidas] : textos(e.body);
@@ -128,7 +146,7 @@ function mensagensDoInstagram(e: OutboundEnvelope): Record<string, unknown>[] {
 
 /** No Messenger cabe qualquer arquivo; a legenda também vai separada. */
 function mensagensDoMessenger(e: OutboundEnvelope): Record<string, unknown>[] {
-  const textos = (t: string | null | undefined) => partirTexto("facebook", t ?? "").map((text) => ({ text }));
+  const textos = (t: string | null | undefined) => textosDaMeta("facebook", t);
   if (e.kind === "text") {
     const rapidas = respostasRapidas("facebook", e.escolhas);
     return rapidas ? [rapidas] : textos(e.body);
@@ -220,11 +238,13 @@ export const telegramAdapter: ChannelAdapter = {
     const envios: [string, Record<string, unknown>][] = [];
     const teclado = tecladoDoTelegram(e.escolhas);
     if (e.kind === "text") {
-      const partes = partirTexto("telegram", teclado ? (e.escolhas?.pergunta || e.body) ?? "" : (e.body ?? ""));
+      const botao = teclado ? null : separarBotao(e.body ?? "");
+      const marcacao = botao ? { inline_keyboard: [[{ text: botao.rotulo, url: botao.url }]] } : teclado;
+      const partes = partirTexto("telegram", teclado ? (e.escolhas?.pergunta || e.body) ?? "" : (botao?.texto ?? e.body ?? ""));
       partes.forEach((text, i) =>
         envios.push([
           "sendMessage",
-          { ...comum, text, ...(teclado && i === partes.length - 1 ? { reply_markup: teclado } : {}) },
+          { ...comum, text, ...(marcacao && i === partes.length - 1 ? { reply_markup: marcacao } : {}) },
         ]),
       );
     } else {
