@@ -18,6 +18,7 @@ export type DesfechoDaVolta =
   | "conectada"
   | "conectada_sem_pagina"
   | "nenhuma_conta"
+  | "nenhuma_pagina"
   | "cancelada"
   | "falhou"
   | "nao_verificavel"

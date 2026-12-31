@@ -8,7 +8,8 @@ import type { Escolhas } from "../escolhas";
 import type { ChannelAdapter, ChannelTenantScope, OutboundEnvelope } from "../types";
 import { DADOS_DA_REDE, idDaMensagem, partirTexto, type RedeDireta } from "./catalogo";
 import { acessoDaConta } from "./conta";
-import { destinoNoInstagram } from "./direto";
+import { destinoNaMeta } from "./direto";
+import { enviarNoMessenger, minhaPagina } from "./facebook-api";
 import { FalhaDaRede } from "./http";
 import { enviarNoInstagram, minhaContaDoInstagram } from "./instagram-api";
 import { MIDIA_DO_TELEGRAM, MIDIA_DO_TIKTOK } from "./leitura";
@@ -46,8 +47,8 @@ function explicar(rede: RedeDireta, err: unknown): Error {
     return new Error(`O acesso ao ${nome} caiu. Reconecte em Conexões › Redes sociais. (${err.codigo})`);
   if (rede === "telegram" && err.codigo === 403)
     return new Error("A pessoa bloqueou o robô no Telegram: não dá para mandar mensagem a ela.");
-  if (rede === "instagram" && err.codigo === 10)
-    return new Error("Passaram 24 horas desde a última mensagem da pessoa: o Instagram não deixa mandar agora.");
+  if ((rede === "instagram" || rede === "facebook") && err.codigo === 10)
+    return new Error(`Passaram 24 horas desde a última mensagem da pessoa: o ${nome} não deixa mandar agora.`);
   return new Error(err.message);
 }
 
@@ -91,10 +92,10 @@ function base(rede: RedeDireta, sonda: (token: string, conta: string) => Promise
 // ─── Instagram ──────────────────────────────────────────────────────────────
 
 /** Respostas rápidas: até 13, com 20 letras cada. Passou disso, vale a lista numerada. */
-function respostasRapidas(e: Escolhas | null | undefined): Record<string, unknown> | null {
+function respostasRapidas(rede: "instagram" | "facebook", e: Escolhas | null | undefined): Record<string, unknown> | null {
   if (!e || e.opcoes.length > 13 || e.opcoes.some((o) => o.trim().length > 20)) return null;
   const text = e.pergunta.trim() || "Escolha uma opção:";
-  if (partirTexto("instagram", text).length > 1) return null;
+  if (partirTexto(rede, text).length > 1) return null;
   return {
     text,
     quick_replies: e.opcoes.map((o, i) => ({
@@ -111,7 +112,7 @@ function mensagensDoInstagram(e: OutboundEnvelope): Record<string, unknown>[] {
   const textos = (t: string | null | undefined) =>
     partirTexto("instagram", t ?? "").map((text) => ({ text }));
   if (e.kind === "text") {
-    const rapidas = respostasRapidas(e.escolhas);
+    const rapidas = respostasRapidas("instagram", e.escolhas);
     return rapidas ? [rapidas] : textos(e.body);
   }
   if (!e.media) throw new Error("Este tipo de mensagem não existe no Instagram.");
@@ -125,15 +126,32 @@ function mensagensDoInstagram(e: OutboundEnvelope): Record<string, unknown>[] {
   return [{ attachment: { type: tipo, payload: { url: e.media.url } } }, ...textos(e.media.caption)];
 }
 
-export const instagramAdapter: ChannelAdapter = {
-  ...base("instagram", minhaContaDoInstagram),
-  async send(e) {
-    const pessoaId = conversa("instagram", e);
-    let mensagens = mensagensDoInstagram(e);
+/** No Messenger cabe qualquer arquivo; a legenda também vai separada. */
+function mensagensDoMessenger(e: OutboundEnvelope): Record<string, unknown>[] {
+  const textos = (t: string | null | undefined) => partirTexto("facebook", t ?? "").map((text) => ({ text }));
+  if (e.kind === "text") {
+    const rapidas = respostasRapidas("facebook", e.escolhas);
+    return rapidas ? [rapidas] : textos(e.body);
+  }
+  const tipo = { image: "image", video: "video", audio: "audio", document: "file" }[e.kind as string];
+  if (!tipo || !e.media) throw new Error("Este tipo de mensagem não existe no Messenger.");
+  return [{ attachment: { type: tipo, payload: { url: e.media.url } } }, ...textos(e.media.caption)];
+}
+
+/** O envio na Meta: mesma janela de 24 horas e mesma mensagem única para quem só comentou. */
+async function enviarPelaMeta(
+  rede: "instagram" | "facebook",
+  e: OutboundEnvelope,
+  prontas: Record<string, unknown>[],
+  enviar: typeof enviarNoInstagram,
+): Promise<{ externalId: string }> {
+    const pessoaId = conversa(rede, e);
+    let mensagens = prontas;
     if (mensagens.length === 0) throw new Error("Mensagem vazia.");
-    const { admin, token, sessionId } = await abrir("instagram", e);
+    const { admin, token, sessionId } = await abrir(rede, e);
     await e.beforeSend?.();
-    const { destino, devolver } = await destinoNoInstagram(admin, {
+    const { destino, devolver } = await destinoNaMeta(admin, {
+      rede,
       organizationId: e.organizationId,
       sessionId,
       pessoaId,
@@ -143,19 +161,29 @@ export const instagramAdapter: ChannelAdapter = {
       if (e.kind !== "text") mensagens = mensagens.slice(0, 1);
       else {
         await devolver();
-        throw new Error("A primeira mensagem para quem comentou precisa caber em 1.000 letras.");
+        throw new Error("A primeira mensagem para quem comentou precisa caber em " + DADOS_DA_REDE[rede].limiteDoTexto + " letras.");
       }
     }
     let ultima = "";
     try {
-      for (const m of mensagens) ultima = await enviarNoInstagram(token, e.sessionRef, destino, m);
+      for (const m of mensagens) ultima = await enviar(token, e.sessionRef, destino, m);
     } catch (err) {
       // Só devolve a vez se a Meta RECUSOU; rede caída pode ter entregue.
       if (!ultima && err instanceof FalhaDaRede && err.http >= 400) await devolver();
-      throw explicar("instagram", err);
+      throw explicar(rede, err);
     }
-    return { externalId: idDaMensagem("instagram", e.sessionRef, ultima) };
-  },
+    return { externalId: idDaMensagem(rede, e.sessionRef, ultima) };
+}
+
+export const messengerAdapter: ChannelAdapter = {
+  ...base("facebook", minhaPagina),
+  send: async (e) => enviarPelaMeta("facebook", e, mensagensDoMessenger(e), enviarNoMessenger),
+  fetchInboundMedia: (input) => baixar(input.url, input.hintMime),
+};
+
+export const instagramAdapter: ChannelAdapter = {
+  ...base("instagram", minhaContaDoInstagram),
+  send: async (e) => enviarPelaMeta("instagram", e, mensagensDoInstagram(e), enviarNoInstagram),
   fetchInboundMedia: (input) => baixar(input.url, input.hintMime),
 };
 

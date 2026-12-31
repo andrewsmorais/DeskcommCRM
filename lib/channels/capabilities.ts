@@ -154,6 +154,19 @@ export const CHANNEL_CAPABILITIES: Record<ProviderDeMensagem, ChannelCapabilitie
     podeReagir: false,
     phonebook: false,
   },
+  facebook: {
+    freeformOutsideWindow: false,
+    requiresTemplates: false,
+    canManageTemplates: false,
+    banRisk: false,
+    minIntervalMs: 1000,
+    voiceNote: "server-convert",
+    groups: "none",
+    costPerMessage: false,
+    alteraMensagemEnviada: false,
+    podeReagir: false,
+    phonebook: false,
+  },
   tiktok: {
     freeformOutsideWindow: false,
     requiresTemplates: false,
@@ -240,6 +253,7 @@ export const PROVIDERS_DE_MENSAGEM = [
   "datafy",
   "webchat",
   "instagram",
+  "facebook",
   "tiktok",
   "telegram",
 ] as const satisfies readonly ProviderDeMensagem[];

@@ -20,7 +20,7 @@ import { apiClient } from "@/lib/api/client";
 const ROTA = "/api/v1/channels/redes/perguntas";
 const QUATRO = [0, 1, 2, 3] as const;
 
-/** Até 4 botões para quem abre a conversa do Instagram pela primeira vez. */
+/** Até 4 botões para quem abre a conversa do Instagram ou do Messenger pela primeira vez. */
 export function PerguntasIniciais({ canalId }: { canalId: string }) {
   const t = useT();
   const [aberto, setAberto] = useState(false);
@@ -35,7 +35,7 @@ export function PerguntasIniciais({ canalId }: { canalId: string }) {
       setPerguntas(QUATRO.map((i) => r.data.perguntas[i] ?? ""));
     } catch (e) {
       setAberto(false);
-      toast.error(e instanceof Error ? e.message : t("O Instagram não respondeu agora. Tente de novo."));
+      toast.error(e instanceof Error ? e.message : t("A rede não respondeu agora. Tente de novo."));
     }
   }
 
@@ -44,10 +44,10 @@ export function PerguntasIniciais({ canalId }: { canalId: string }) {
     setSalvando(true);
     try {
       await apiClient.put(ROTA, { canal: canalId, perguntas: perguntas.map((p) => p.trim()).filter(Boolean) });
-      toast.success(t("Perguntas salvas no Instagram."));
+      toast.success(t("Perguntas salvas."));
       setAberto(false);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("O Instagram não respondeu agora. Tente de novo."));
+      toast.error(e instanceof Error ? e.message : t("A rede não respondeu agora. Tente de novo."));
     } finally {
       setSalvando(false);
     }
@@ -63,7 +63,7 @@ export function PerguntasIniciais({ canalId }: { canalId: string }) {
           <DialogHeader>
             <DialogTitle>{t("Perguntas iniciais")}</DialogTitle>
             <DialogDescription>
-              {t("Aparecem como botões para quem abre o seu direct pela primeira vez. O toque chega como mensagem, e o chatbot ou a IA responde.")}
+              {t("Aparecem como botões para quem abre a conversa pela primeira vez. O toque chega como mensagem, e o chatbot ou a IA responde.")}
             </DialogDescription>
           </DialogHeader>
           {perguntas === null ? (

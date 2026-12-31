@@ -1,8 +1,8 @@
--- manifest: Instagram, TikTok e Telegram ligados direto na API oficial de cada rede; comentário em publicação começa fluxo do chatbot.
+-- manifest: Instagram, Messenger, TikTok e Telegram ligados direto na API oficial de cada rede; comentário em publicação começa fluxo do chatbot.
 --
--- 0612 — Instagram, TikTok e Telegram pela API oficial (31/12/2026)
+-- 0612 — Instagram, Messenger, TikTok e Telegram pela API oficial (31/12/2026)
 --
--- Até aqui o Instagram só entrava por um intermediário pago (`zernio_social`). As três
+-- Até aqui o Instagram só entrava por um intermediário pago (`zernio_social`). As quatro
 -- redes passam a ser providers próprios, com as MESMAS quatro colunas: a conta, o
 -- acesso cifrado, a renovação cifrada (TikTok) e o vencimento do acesso.
 --
@@ -24,7 +24,7 @@ do $$
 begin
   alter table public.channel_sessions drop constraint if exists channel_sessions_provider_check;
   alter table public.channel_sessions add constraint channel_sessions_provider_check
-    check (provider = any (array['waha'::text, 'meta_cloud'::text, 'zernio'::text, 'wacalls'::text, 'zernio_social'::text, 'datafy'::text, 'webchat'::text, 'instagram'::text, 'tiktok'::text, 'telegram'::text]));
+    check (provider = any (array['waha'::text, 'meta_cloud'::text, 'zernio'::text, 'wacalls'::text, 'zernio_social'::text, 'datafy'::text, 'webchat'::text, 'instagram'::text, 'facebook'::text, 'tiktok'::text, 'telegram'::text]));
   alter table public.channel_sessions drop constraint if exists channel_sessions_provider_ref_check;
   alter table public.channel_sessions add constraint channel_sessions_provider_ref_check check (
     (provider = 'waha'       and waha_session_name    is not null) or
@@ -33,7 +33,7 @@ begin
     (provider = 'wacalls'    and wacalls_session_id    is not null) or
     (provider = 'datafy'     and datafy_phone_number_id is not null) or
     (provider = 'webchat'    and webchat_key           is not null) or
-    (provider in ('instagram', 'tiktok', 'telegram') and rede_conta_id is not null)
+    (provider in ('instagram', 'facebook', 'tiktok', 'telegram') and rede_conta_id is not null)
   );
   alter table public.conversations drop constraint if exists conversations_channel_check;
   alter table public.conversations add constraint conversations_channel_check
@@ -41,11 +41,11 @@ begin
   alter table public.webhook_events_log drop constraint if exists webhook_events_log_provider_check;
   alter table public.webhook_events_log add constraint webhook_events_log_provider_check
     check (provider in ('waha', 'nuvemshop', 'generic', 'meta_cloud', 'zernio', 'datafy',
-                        'instagram', 'tiktok', 'telegram'));
+                        'instagram', 'facebook', 'tiktok', 'telegram'));
 end $$;
 
 comment on column public.channel_sessions.rede_conta_id is
-  'Conta nas redes ligadas direto na API oficial (providers instagram, tiktok e telegram): id da conta profissional, open_id ou id do robô. É o sessionRef e a chave do webhook. Migration 0612.';
+  'Conta nas redes ligadas direto na API oficial (providers instagram, facebook, tiktok e telegram): id da conta profissional, da Página, open_id ou id do robô. É o sessionRef e a chave do webhook. Migration 0612.';
 comment on column public.channel_sessions.rede_token_encrypted is
   'Acesso da conta, cifrado por fn_encrypt_oauth. Nunca volta para a tela nem para o log. Migration 0612.';
 

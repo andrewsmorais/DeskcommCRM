@@ -14,12 +14,13 @@ import { FalhaDaRede, pedir } from "./http";
 import {
   assinarEventosDoInstagram,
   enviarNoInstagram,
-  gravarPerguntasDoInstagram,
   linkDeAutorizacaoDoInstagram,
-  perguntasDoInstagram,
   trocarCodigoUnificado,
+  urlDaContaDoInstagram,
 } from "./instagram-api";
-import { lerInstagram, lerTelegram, lerTikTok, MIDIA_DO_TELEGRAM } from "./leitura";
+import { enviarNoMessenger, paginasAutorizadas, publicacoesDaPagina, urlDaPagina } from "./facebook-api";
+import { gravarPerguntas, lerPerguntas, linkDoLoginDaMeta, registrarWebhookNaMeta } from "./login-da-meta";
+import { lerFacebook, lerInstagram, lerTelegram, lerTikTok, MIDIA_DO_TELEGRAM } from "./leitura";
 
 const CONTA = "17841400000000001";
 const PESSOA = "9988776655";
@@ -198,9 +199,9 @@ describe("qual fluxo o acontecimento começa", () => {
   });
   it("a resposta pública troca {{usuario}} e sai uma só", () => {
     const f = { respostasPublicas: ["Oi {{usuario}}!", "Veja o direct"] };
-    expect(respostaPublica(f, "ana", () => 0)).toBe("Oi @ana!");
-    expect(respostaPublica(f, "ana", () => 0.99)).toBe("Veja o direct");
-    expect(respostaPublica({ respostasPublicas: [] }, "ana")).toBeNull();
+    expect(respostaPublica(f, "@ana", () => 0)).toBe("Oi @ana!");
+    expect(respostaPublica(f, "@ana", () => 0.99)).toBe("Veja o direct");
+    expect(respostaPublica({ respostasPublicas: [] }, "@ana")).toBeNull();
   });
 });
 
@@ -332,13 +333,14 @@ describe("Instagram pelo login unificado (app criado desde out/2026)", () => {
 
   it("perguntas iniciais: grava até 4, lê de volta nos dois formatos e apaga com lista vazia", async () => {
     comPagina("EApergunta");
-    await gravarPerguntasDoInstagram("EApergunta", CONTA, ["Preço?", "Horário?"]);
+    const url = urlDaContaDoInstagram("EApergunta", CONTA);
+    await gravarPerguntas("instagram", url, "EApergunta", ["Preço?", "Horário?"]);
     expect(JSON.parse(chamadas[0]!.corpo).ice_breakers[0].call_to_actions).toHaveLength(2);
-    await gravarPerguntasDoInstagram("EApergunta", CONTA, []);
+    await gravarPerguntas("instagram", url, "EApergunta", []);
     expect(chamadas[1]!.metodo).toBe("DELETE");
     for (const ice_breakers of [[{ question: "Preço?", payload: "x" }], [{ call_to_actions: [{ question: "Preço?" }], locale: "default" }]]) {
       vi.stubGlobal("fetch", async () => Response.json({ data: [{ ice_breakers }] }));
-      expect(await perguntasDoInstagram("EApergunta", CONTA)).toEqual(["Preço?"]);
+      expect(await lerPerguntas("instagram", url, "EApergunta")).toEqual(["Preço?"]);
     }
   });
 });
@@ -358,5 +360,77 @@ describe("TikTok: o que o exemplo de produção ensinou", () => {
     expect(lerTikTok(evento("im_referral_msg", { referral: { source: "short_link", short_link: { ref: "promo" } } }))[0])
       .toMatchObject({ gatilho: { tipo: "link", codigo: "promo" } });
     expect(lerTikTok(evento("im_referral_msg", { referral: { source: "ad", ad: { ad_id: "1" } } }))).toEqual([]);
+  });
+});
+
+describe("Messenger: a Página do Facebook", () => {
+  const PAGINA = "555";
+  const app = { id: "777", segredo: "s", linkDeAutorizacao: null, configuracaoId: "99" };
+  const pagina = (messaging: unknown[], changes: unknown[] = []) => ({
+    object: "page",
+    entry: [{ id: PAGINA, time: 1_767_150_000_000, messaging, changes }],
+  });
+  const fala = (extra: Record<string, unknown>) => ({
+    sender: { id: PESSOA }, recipient: { id: PAGINA }, timestamp: 1_767_150_000_000, ...extra,
+  });
+  const comentario = (v: Record<string, unknown>) => ({
+    field: "feed",
+    value: { item: "comment", verb: "add", comment_id: "p_c1", post_id: "555_1", message: "quero", from: { id: PESSOA, name: "Ana Lima" }, created_time: 1_767_150_000, ...v },
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("mensagem, eco, toque sem id e link com código", () => {
+    expect(lerFacebook(pagina([fala({ message: { mid: "m1", text: "oi" } })]))[0]).toMatchObject({
+      contaId: PAGINA, msg: { platform: "facebook", text: "oi", direction: "inbound", externalId: `facebook:${PAGINA}:m1` },
+    });
+    const eco = { sender: { id: PAGINA }, recipient: { id: PESSOA }, timestamp: 1, message: { mid: "m2", text: "olá", is_echo: true } };
+    expect(lerFacebook(pagina([eco]))[0]).toMatchObject({ msg: { direction: "outbound", conversationId: PESSOA } });
+    expect(lerFacebook(pagina([fala({ postback: { title: "Começar", payload: "comecar", referral: { ref: "promo" } } })]))[0])
+      .toMatchObject({ msg: { text: "Começar" }, gatilho: { tipo: "link", codigo: "promo" } });
+    // Recibo de leitura vem por marca d'água, sem dizer qual mensagem: não vira nada.
+    expect(lerFacebook(pagina([fala({ read: { watermark: 1 } })]))).toEqual([]);
+  });
+
+  it("só comentário NOVO de outra pessoa vira gatilho", () => {
+    expect(lerFacebook(pagina([], [comentario({})]))[0]).toMatchObject({
+      tipo: "comentario",
+      comentario: { id: "p_c1", publicacaoId: "555_1", autorId: PESSOA, autorNome: "Ana Lima", texto: "quero" },
+    });
+    for (const v of [{ verb: "edited" }, { verb: "remove" }, { item: "reaction" }, { from: { id: PAGINA } }])
+      expect(lerFacebook(pagina([], [comentario(v)]))).toEqual([]);
+    expect(lerInstagram(pagina([], [comentario({})]))).toEqual([]);
+  });
+
+  it("no Facebook não há @: a resposta pública leva o nome", () => {
+    expect(respostaPublica({ respostasPublicas: ["Te mandei, {{usuario}}!"] }, "Ana Lima", () => 0)).toBe("Te mandei, Ana Lima!");
+  });
+
+  it("autoriza pela configuração e traz as Páginas com o acesso de cada uma", async () => {
+    expect(new URL(linkDoLoginDaMeta(app, "https://x/volta", "e")).searchParams.get("config_id")).toBe("99");
+    vi.stubGlobal("fetch", async (u: string) =>
+      Response.json(
+        String(u).includes("access_token?")
+          ? { access_token: "EAsistema" }
+          : String(u).includes("assigned_pages")
+            ? { data: [{ id: PAGINA, name: "Loja", access_token: "EApagina" }, { id: "sem-acesso", name: "X" }] }
+            : {},
+      ),
+    );
+    expect(await paginasAutorizadas(app, "c", "https://x/volta")).toEqual([
+      { contaId: PAGINA, nome: "Loja", usuario: PAGINA, token: "EApagina" },
+    ]);
+  });
+
+  it("envia, cadastra o webhook e lista publicações nos endereços da Página", async () => {
+    const chamadas: { url: string; corpo: Record<string, unknown>; autorizacao: string | null }[] = [];
+    vi.stubGlobal("fetch", async (u: string, init?: RequestInit) => {
+      chamadas.push({ url: String(u), corpo: init?.body ? JSON.parse(String(init.body)) : {}, autorizacao: new Headers(init?.headers).get("Authorization") });
+      return Response.json({ message_id: "m", data: [{ id: "555_1", message: "Promo", full_picture: "https://x/y.jpg" }] });
+    });
+    await enviarNoMessenger("EApagina", PAGINA, { comment_id: "p_c1" }, { text: "oi" });
+    expect(chamadas[0]).toMatchObject({ url: `${urlDaPagina(PAGINA)}/messages`, corpo: { recipient: { comment_id: "p_c1" }, messaging_type: "RESPONSE" } });
+    await registrarWebhookNaMeta("facebook", app, { url: "https://x/w", verificacao: "v", eventos: ["messages", "feed"] });
+    expect(chamadas[1]).toMatchObject({ corpo: { object: "page", fields: "messages,feed" }, autorizacao: "Bearer 777|s" });
+    expect(await publicacoesDaPagina("EApagina", PAGINA)).toMatchObject([{ id: "555_1", legenda: "Promo" }]);
   });
 });

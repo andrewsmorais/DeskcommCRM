@@ -15,6 +15,7 @@ import type { SocialMessage } from "../social/parser";
 import { DADOS_DA_REDE, linkDoPerfil, type RedeDireta } from "./catalogo";
 import { acessoDaConta, type ContaLigada } from "./conta";
 import { fluxoDaRede, respostaPublica, type FluxoEscolhido } from "./gatilhos";
+import { nomeNoFacebook, responderComentarioDaPagina } from "./facebook-api";
 import { perfilDoInstagram, responderComentario } from "./instagram-api";
 import { idDoComentario, type Comentario, type EventoDaRede } from "./leitura";
 
@@ -109,14 +110,16 @@ async function comFicha(
     .maybeSingle();
   if (existente) return msg;
   let { username, displayName } = msg.identity;
-  if (rede === "instagram") {
+  if (rede === "instagram" || rede === "facebook") {
     try {
       const acesso = await acessoDaConta(admin, {
         organizationId: conta.organizationId,
         rede,
         contaId: conta.contaId,
       });
-      if (acesso) {
+      if (acesso && rede === "facebook") {
+        displayName = (await nomeNoFacebook(acesso.token, msg.participantId)) ?? displayName;
+      } else if (acesso) {
         const p = await perfilDoInstagram(acesso.token, msg.participantId);
         username = p.usuario ?? username;
         displayName = p.nome ?? displayName;
@@ -198,7 +201,7 @@ async function receberComentario(
         sentAt: c.em,
         attachments: [],
         referral: null,
-        identity: { phone: null, bsuid: null, anchor: null, username: c.autorUsuario, displayName: null },
+        identity: { phone: null, bsuid: null, anchor: null, username: c.autorUsuario, displayName: c.autorNome ?? null },
         extras: { comentario_id: c.id, publicacao_id: c.publicacaoId },
         semDespacho: true,
       }),
@@ -245,12 +248,13 @@ async function responderEmPublico(
   reservaId: string,
 ): Promise<void> {
   // Na live não existe responder embaixo.
-  const frase = c.aoVivo ? null : respostaPublica(fluxo, c.autorUsuario);
-  if (!frase || rede !== "instagram") return;
+  const quem = c.autorUsuario ? `@${c.autorUsuario}` : (c.autorNome ?? null);
+  const frase = c.aoVivo ? null : respostaPublica(fluxo, quem);
+  if (!frase || (rede !== "instagram" && rede !== "facebook")) return;
   try {
     const acesso = await acessoDaConta(admin, { organizationId: conta.organizationId, rede, contaId: conta.contaId });
     if (!acesso) return;
-    await responderComentario(acesso.token, c.id, frase);
+    await (rede === "facebook" ? responderComentarioDaPagina : responderComentario)(acesso.token, c.id, frase);
     await admin
       .from("rede_comentarios")
       .update({ respondido_em: new Date().toISOString() })

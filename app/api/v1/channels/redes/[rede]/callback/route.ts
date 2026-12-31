@@ -1,5 +1,5 @@
 /**
- * A volta da autorização do Instagram e do TikTok. Alcançável sem sessão (o cookie não
+ * A volta da autorização do Instagram, do Messenger e do TikTok. Alcançável sem sessão (o cookie não
  * viaja vindo de outro site): a identidade vem do `state` assinado, do cookie de vínculo
  * e da queima do nonce, nesta ordem, antes de trocar o código. Ver `lib/auth/public-paths.ts`.
  */
@@ -11,7 +11,7 @@ import { fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { chaveDeAssinatura, ROTULOS_DE_ASSINATURA } from "@/lib/auth/chave-de-assinatura";
 import { vinculoConfere } from "@/lib/auth/vinculo-oauth";
-import { conectarPorAutorizacao } from "@/lib/channels/diretas/conectar";
+import { conectarPorAutorizacao, ehRedePorAutorizacao } from "@/lib/channels/diretas/conectar";
 import { ErroDaRede } from "@/lib/channels/diretas/conta";
 import { COOKIE_DAS_REDES, voltarParaRedes, type DesfechoDaVolta } from "@/lib/channels/diretas/volta";
 import { supportCallbackWriteAllowed } from "@/lib/impersonate/support";
@@ -20,7 +20,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-const CONHECIDOS = ["permissao_incompleta", "conta_de_outra_empresa", "rede_nao_configurada", "nenhuma_conta"];
+const CONHECIDOS = ["permissao_incompleta", "conta_de_outra_empresa", "rede_nao_configurada", "nenhuma_conta", "nenhuma_pagina"];
 
 export async function GET(
   req: NextRequest,
@@ -28,7 +28,7 @@ export async function GET(
 ): Promise<Response> {
   const requestId = randomUUID();
   const { rede } = await ctx.params;
-  if (rede !== "instagram" && rede !== "tiktok")
+  if (!ehRedePorAutorizacao(rede))
     return fail("not_found", "Rede desconhecida.", 404, { requestId });
   const q = req.nextUrl.searchParams;
   if (q.get("error")) return voltarParaRedes(rede, "cancelada");

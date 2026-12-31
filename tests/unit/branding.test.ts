@@ -959,6 +959,11 @@ const HOSTS_DECLARADOS: Record<string, EntradaDeHost> = {
     motivo:
       "o link que abre o direct da conta com o código do fluxo (`InicioPelaRede.tsx`, 0612). O produto não chama o host: mostra o endereço para a empresa colar na bio. Só a Meta o resolve.",
   },
+  "m.me": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "o link que abre o Messenger da Página com o código do fluxo (`InicioPelaRede.tsx`, 0612). O produto não chama o host: mostra o endereço para a empresa divulgar. Só a Meta o resolve.",
+  },
   "t.me": {
     categoria: "FORNECEDOR",
     motivo:

@@ -12,14 +12,14 @@ import { appDaRede } from "./apps";
 import { assinaturaDaMeta, assinaturaDoTikTok } from "./assinatura";
 import { contaPeloId } from "./conta";
 import { receberEvento } from "./entrada";
-import { lerInstagram, lerTikTok, type EventoDaRede } from "./leitura";
+import { lerFacebook, lerInstagram, lerTikTok, type EventoDaRede } from "./leitura";
 import { lista, objeto } from "./http";
 
 /** Um evento tem poucos KB; o teto só existe para corpo malicioso. */
 const MAIOR_CORPO = 1024 * 1024;
 
 export async function receberWebhookDoApp(
-  rede: "instagram" | "tiktok",
+  rede: "instagram" | "facebook" | "tiktok",
   req: Request,
   requestId: string,
 ): Promise<Response> {
@@ -29,7 +29,7 @@ export async function receberWebhookDoApp(
   const app = await appDaRede(rede);
   const assinado =
     app !== null &&
-    (rede === "instagram"
+    (rede !== "tiktok"
       ? assinaturaDaMeta(corpo, req.headers.get("x-hub-signature-256"), app.segredo)
       : assinaturaDoTikTok(corpo, req.headers.get("tiktok-signature"), app.segredo));
   if (!assinado) {
@@ -42,7 +42,7 @@ export async function receberWebhookDoApp(
   } catch {
     return fail("invalid_request", "invalid_json", 400, { requestId });
   }
-  const eventos = rede === "instagram" ? lerInstagram(payload) : lerTikTok(payload);
+  const eventos = { instagram: lerInstagram, facebook: lerFacebook, tiktok: lerTikTok }[rede](payload);
   const porConta = new Map<string, EventoDaRede[]>();
   for (const e of eventos) porConta.set(e.contaId, [...(porConta.get(e.contaId) ?? []), e]);
 
@@ -58,8 +58,8 @@ export async function receberWebhookDoApp(
     }
     // Uma entrega pode trazer contas de empresas diferentes: cada arquivo leva só o seu.
     const soDela =
-      rede === "instagram"
-        ? { object: "instagram", entry: lista(objeto(payload).entry).filter((x) => String(objeto(x).id) === contaId) }
+      rede !== "tiktok"
+        ? { object: objeto(payload).object, entry: lista(objeto(payload).entry).filter((x) => String(objeto(x).id) === contaId) }
         : payload;
     const arquivo = await abrirArquivoDoWebhook(admin, {
       organizationId: conta.organizationId,

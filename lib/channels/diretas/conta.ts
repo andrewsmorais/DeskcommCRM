@@ -171,6 +171,7 @@ export async function guardarConta(admin: SupabaseClient, n: NovaConta): Promise
 /** O TikTok vale um dia e o Instagram, 60: renova com folga, nunca em cima da hora. */
 const FOLGA_MS: Record<RedeDireta, number> = {
   instagram: 15 * 24 * 60 * 60 * 1000,
+  facebook: 0,
   tiktok: 3 * 60 * 60 * 1000,
   telegram: 0,
 };

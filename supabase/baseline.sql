@@ -9265,7 +9265,7 @@ alter table public.channel_sessions
   add constraint channel_sessions_provider_check
   -- 'wacalls' (0233), 'zernio_social' (0368), 'datafy' (0387), 'webchat' (0518) e as
   -- redes diretas (0612) somados AQUI — UM bloco só por constraint.
-  check (provider = any (array['waha'::text, 'meta_cloud'::text, 'zernio'::text, 'wacalls'::text, 'zernio_social'::text, 'datafy'::text, 'webchat'::text, 'instagram'::text, 'tiktok'::text, 'telegram'::text]));
+  check (provider = any (array['waha'::text, 'meta_cloud'::text, 'zernio'::text, 'wacalls'::text, 'zernio_social'::text, 'datafy'::text, 'webchat'::text, 'instagram'::text, 'facebook'::text, 'tiktok'::text, 'telegram'::text]));
 
 alter table public.channel_sessions
   drop constraint if exists channel_sessions_provider_ref_check;
@@ -9282,7 +9282,7 @@ alter table public.channel_sessions
     -- chat no site (migration 0518): endereçado pela chave pública do balão.
     (provider = 'webchat'    and webchat_key           is not null) or
     -- redes ligadas direto na API oficial (migration 0612).
-    (provider in ('instagram', 'tiktok', 'telegram') and rede_conta_id is not null)
+    (provider in ('instagram', 'facebook', 'tiktok', 'telegram') and rede_conta_id is not null)
   );
 
 comment on column public.channel_sessions.zernio_account_id is
@@ -14396,7 +14396,7 @@ alter table public.webhook_events_log
 alter table public.webhook_events_log
   add constraint webhook_events_log_provider_check check (provider in (
     'waha', 'nuvemshop', 'generic', 'meta_cloud', 'zernio', 'datafy',
-    'instagram', 'tiktok', 'telegram'
+    'instagram', 'facebook', 'tiktok', 'telegram'
   ));
 
 -- ---- a marca da instalação sai do .env e vai para o banco (migration 0155) ----
@@ -55344,7 +55344,7 @@ update public.user_organizations
 -- Colunas e constraints estão nos blocos únicos de channel_sessions, conversations
 -- e webhook_events_log. Aqui, os índices e a tabela de comentários.
 comment on column public.channel_sessions.rede_conta_id is
-  'Conta nas redes ligadas direto na API oficial (providers instagram, tiktok e telegram): id da conta profissional, open_id ou id do robô. É o sessionRef e a chave do webhook. Migration 0612.';
+  'Conta nas redes ligadas direto na API oficial (providers instagram, facebook, tiktok e telegram): id da conta profissional, da Página, open_id ou id do robô. É o sessionRef e a chave do webhook. Migration 0612.';
 comment on column public.channel_sessions.rede_token_encrypted is
   'Acesso da conta, cifrado por fn_encrypt_oauth. Nunca volta para a tela nem para o log. Migration 0612.';
 

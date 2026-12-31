@@ -15,7 +15,7 @@ export const metadata = { title: "Redes sociais da plataforma" };
 export const dynamic = "force-dynamic";
 
 /**
- * O app do Instagram e o do TikTok são da INSTALAÇÃO: cadastrados uma vez aqui, todas as
+ * O app da Meta (Instagram e Messenger) e o do TikTok são da INSTALAÇÃO: cadastrados uma vez aqui, todas as
  * empresas conectam a conta delas com um clique, sem ver chave nenhuma. O Telegram não
  * tem app: cada empresa cria o próprio robô em Conexões.
  */
@@ -31,16 +31,18 @@ export default async function Page() {
       estado: await estadoParaTela(definicao.chave, definicao.natureza === "segredo"),
     })),
   );
-  const campos = (grupo: "instagram" | "tiktok") =>
+  const campos = (grupo: "instagram" | "facebook" | "tiktok") =>
     linhas
       .filter((l) => l.definicao.chave.toLowerCase().startsWith(grupo))
       .map((linha) => <CampoEditavel key={linha.definicao.chave} linha={linha} idioma={idioma} />);
 
-  let enderecos: Record<"instagramVolta" | "instagramAviso" | "tiktokVolta", string> | null = null;
+  let enderecos: Record<"instagramVolta" | "instagramAviso" | "facebookVolta" | "facebookAviso" | "tiktokVolta", string> | null = null;
   try {
     enderecos = {
       instagramVolta: enderecoDaVolta("instagram"),
       instagramAviso: enderecoDoWebhook("instagram"),
+      facebookVolta: enderecoDaVolta("facebook"),
+      facebookAviso: enderecoDoWebhook("facebook"),
       tiktokVolta: enderecoDaVolta("tiktok"),
     };
   } catch {
@@ -84,6 +86,31 @@ export default async function Page() {
           </div>
         )}
         {campos("instagram")}
+      </section>
+
+      <section className="flex flex-col gap-4 rounded-lg border border-border p-5">
+        <h2 className="text-lg font-semibold">Messenger</h2>
+        <p className="text-sm text-muted-foreground">
+          {t("Usa o mesmo app da Meta do Instagram. Falta só uma segunda configuração de login.")}
+        </p>
+        <ol className="list-decimal space-y-2 pl-5 text-sm">
+          <li>{t("No mesmo app, adicione o caso de uso “Interagir com clientes no Messenger”.")}</li>
+          <li>{t("Em Casos de uso › Personalizar › Permissões, adicione pages_messaging, pages_manage_metadata, pages_read_engagement, pages_read_user_content e pages_manage_engagement.")}</li>
+          <li>{t("Em “Login do Facebook para Empresas” › Configurações, crie uma configuração com token de acesso de usuário do sistema, sem data para vencer. Em ativos, marque Páginas. Em permissões, marque as cinco acima, business_management e pages_show_list.")}</li>
+          <li>{t("Ainda no Login do Facebook para Empresas, cole o endereço de volta em “URIs de redirecionamento do OAuth válidos”.")}</li>
+          <li>{t("Copie o ID dessa configuração e cole no campo abaixo.")}</li>
+        </ol>
+        {enderecos && (
+          <div className="flex flex-col gap-3">
+            <ParaCopiar rotulo={t("Endereço de volta (redirecionamento)")} valor={enderecos.facebookVolta} />
+            <p className="text-sm text-muted-foreground">
+              {t("O sistema cadastra o recebimento das mensagens sozinho. Os dois abaixo só servem se a Meta pedir.")}
+            </p>
+            <ParaCopiar rotulo={t("Endereço de aviso (webhook)")} valor={enderecos.facebookAviso} />
+            <ParaCopiar rotulo={t("Token de verificação")} valor={tokenDeVerificacao()} />
+          </div>
+        )}
+        {campos("facebook")}
       </section>
 
       <section className="flex flex-col gap-4 rounded-lg border border-border p-5">

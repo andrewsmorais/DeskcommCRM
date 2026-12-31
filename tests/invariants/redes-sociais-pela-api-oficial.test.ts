@@ -1,5 +1,5 @@
 /**
- * Instagram, TikTok e Telegram pela API oficial (migration 0612), contra o Postgres real:
+ * Instagram, Messenger, TikTok e Telegram pela API oficial (migration 0612), contra o Postgres real:
  * vocabulário, uma conta viva numa empresa só, os tokens fora do alcance do login, e o
  * comentário isolado por empresa e sem repetição.
  */
@@ -39,14 +39,14 @@ beforeAll(async () => {
     `insert into user_organizations (organization_id, user_id, role, accepted_at) values ($1, $2, 'admin', now()) on conflict do nothing`,
     [B, PESSOA_DA_B],
   );
-  for (const rede of ["instagram", "tiktok", "telegram"])
+  for (const rede of ["instagram", "facebook", "tiktok", "telegram"])
     canais[rede] = (await pool.query(criar, [A, rede, `conta-${rede}`])).rows[0].id;
 });
 afterAll(() => pool.end());
 
 describe("redes pela API oficial — banco", () => {
   it("sem a conta, o provider é recusado", async () => {
-    for (const rede of ["instagram", "tiktok", "telegram"])
+    for (const rede of ["instagram", "facebook", "tiktok", "telegram"])
       expect((await erro(criar, [A, rede, null])).constraint).toBe("channel_sessions_provider_ref_check");
   });
 
@@ -65,7 +65,7 @@ describe("redes pela API oficial — banco", () => {
       [A],
     );
     const conv = await pool.query(`select public.fn_upsert_wa_conversation($1, $2, $3) as id`, [A, c.rows[0].id, canais.tiktok]);
-    for (const canal of ["instagram", "tiktok", "telegram"]) {
+    for (const canal of ["instagram", "facebook", "tiktok", "telegram"]) {
       await pool.query(`update conversations set channel = $2 where id = $1`, [conv.rows[0].id, canal]);
       await pool.query(
         `insert into webhook_events_log (organization_id, channel_session_id, provider, http_method, raw_body, status)

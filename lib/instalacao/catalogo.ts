@@ -176,6 +176,15 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
     telaDona: "redes",
   },
   {
+    chave: "FACEBOOK_CONFIGURACAO_ID",
+    rotulo: "ID da configuração do Messenger",
+    explicacao: "O número da configuração criada em “Login do Facebook para Empresas”, no mesmo app do Instagram.",
+    grupo: "integracao",
+    natureza: "texto",
+    controle: "edita",
+    telaDona: "redes",
+  },
+  {
     chave: "TIKTOK_APP_ID",
     rotulo: "ID do app do TikTok",
     explicacao: "O número do app no portal TikTok API for Business.",

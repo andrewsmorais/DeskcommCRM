@@ -21,6 +21,7 @@ export type ChannelProvider =
   | "webchat"
   // Redes ligadas direto na API oficial de cada uma (migration 0612).
   | "instagram"
+  | "facebook"
   | "tiktok"
   | "telegram";
 

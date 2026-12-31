@@ -11,7 +11,7 @@ export class FalhaDaRede extends Error {
   }
   /** O acesso não vale mais (revogado, vencido, robô apagado): só reconectando. */
   get acessoPerdido(): boolean {
-    if (this.rede === "instagram") return this.codigo === 190;
+    if (this.rede === "instagram" || this.rede === "facebook") return this.codigo === 190;
     if (this.rede === "tiktok") return [40100, 40102, 40104, 40105].includes(Number(this.codigo));
     return this.http === 401 || this.http === 404;
   }

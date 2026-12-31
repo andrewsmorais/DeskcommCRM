@@ -14,6 +14,8 @@ export interface Comentario {
   publicacaoId: string | null;
   autorId: string;
   autorUsuario: string | null;
+  /** No Facebook não há @: vem o nome. */
+  autorNome?: string | null;
   texto: string;
   aoVivo: boolean;
   em: string;
@@ -95,7 +97,7 @@ export function lerInstagram(payload: unknown): EventoDaRede[] {
     if (!contaId) continue;
     // `standby` = conversa que outra ferramenta ligada à mesma conta pegou primeiro.
     for (const m of [...lista(entrada.messaging), ...lista(entrada.standby)])
-      saida.push(...lerDireto(contaId, objeto(m)));
+      saida.push(...lerDireto("instagram", contaId, objeto(m)));
     for (const c of lista(entrada.changes)) {
       const mudanca = objeto(c);
       const aoVivo = mudanca.field === "live_comments";
@@ -126,7 +128,8 @@ export function lerInstagram(payload: unknown): EventoDaRede[] {
   return saida;
 }
 
-function lerDireto(contaId: string, m: Record<string, unknown>): EventoDaRede[] {
+/** A conversa: o Instagram e o Messenger mandam o mesmo formato. */
+function lerDireto(rede: "instagram" | "facebook", contaId: string, m: Record<string, unknown>): EventoDaRede[] {
   const remetente = texto(objeto(m.sender).id);
   const destinatario = texto(objeto(m.recipient).id);
   if (!remetente || !destinatario) return [];
@@ -139,7 +142,7 @@ function lerDireto(contaId: string, m: Record<string, unknown>): EventoDaRede[] 
 
   const lida = texto(objeto(m.read).mid);
   if (lida) {
-    const msg = mensagem("instagram", contaId, { ...comum, saida: true, id: lida, texto: null });
+    const msg = mensagem(rede, contaId, { ...comum, saida: true, id: lida, texto: null });
     return [{ tipo: "mensagem", contaId, msg: { ...msg, kind: "status", status: "read", statusAt: em } }];
   }
   const editada = objeto(m.message_edit);
@@ -148,7 +151,7 @@ function lerDireto(contaId: string, m: Record<string, unknown>): EventoDaRede[] 
     return [{
       tipo: "edicao",
       contaId,
-      externalId: idDaMensagem("instagram", contaId, idEditada),
+      externalId: idDaMensagem(rede, contaId, idEditada),
       apagada: false,
       body: texto(editada.text),
     }];
@@ -157,7 +160,10 @@ function lerDireto(contaId: string, m: Record<string, unknown>): EventoDaRede[] 
   const postback = objeto(m.postback);
   const referencia = objeto(m.referral ?? postback.referral ?? objeto(m.message).referral);
   const codigo = texto(referencia.ref);
-  const mid = texto(objeto(m.message).mid) ?? texto(postback.mid);
+  const mid =
+    texto(objeto(m.message).mid) ??
+    texto(postback.mid) ??
+    (texto(postback.title) ? `toque:${pessoaId}:${String(m.timestamp ?? "0")}` : null);
   if (!mid) {
     if (!codigo || saida) return [];
     // Abriu a conversa pelo link e ainda não escreveu nada.
@@ -165,7 +171,7 @@ function lerDireto(contaId: string, m: Record<string, unknown>): EventoDaRede[] 
     return [{
       tipo: "mensagem",
       contaId,
-      msg: mensagem("instagram", contaId, { ...comum, id, texto: `Abriu a conversa pelo link "${codigo}"` }),
+      msg: mensagem(rede, contaId, { ...comum, id, texto: `Abriu a conversa pelo link "${codigo}"` }),
       gatilho: { tipo: "link", codigo },
     }];
   }
@@ -175,7 +181,7 @@ function lerDireto(contaId: string, m: Record<string, unknown>): EventoDaRede[] 
     return [{
       tipo: "edicao",
       contaId,
-      externalId: idDaMensagem("instagram", contaId, mid),
+      externalId: idDaMensagem(rede, contaId, mid),
       apagada: true,
       body: null,
     }];
@@ -183,7 +189,7 @@ function lerDireto(contaId: string, m: Record<string, unknown>): EventoDaRede[] 
     return [{
       tipo: "mensagem",
       contaId,
-      msg: mensagem("instagram", contaId, {
+      msg: mensagem(rede, contaId, {
         ...comum,
         id: mid,
         texto: "[Mensagem que o Instagram não entrega por aqui. Abra o aplicativo para ver.]",
@@ -220,7 +226,7 @@ function lerDireto(contaId: string, m: Record<string, unknown>): EventoDaRede[] 
   const evento: EventoDaRede = {
     tipo: "mensagem",
     contaId,
-    msg: mensagem("instagram", contaId, {
+    msg: mensagem(rede, contaId, {
       ...comum,
       id: mid,
       texto: corpo || null,
@@ -233,6 +239,46 @@ function lerDireto(contaId: string, m: Record<string, unknown>): EventoDaRede[] 
   else if (mencao) evento.gatilho = { tipo: "mencao_story" };
   else if (respondeuStory) evento.gatilho = { tipo: "resposta_story" };
   return [evento];
+}
+
+// ─── Messenger ──────────────────────────────────────────────────────────────
+
+export function lerFacebook(payload: unknown): EventoDaRede[] {
+  const raiz = objeto(payload);
+  if (raiz.object !== "page") return [];
+  const saida: EventoDaRede[] = [];
+  for (const bruto of lista(raiz.entry)) {
+    const entrada = objeto(bruto);
+    const contaId = texto(entrada.id);
+    if (!contaId) continue;
+    for (const m of [...lista(entrada.messaging), ...lista(entrada.standby)])
+      saida.push(...lerDireto("facebook", contaId, objeto(m)));
+    for (const c of lista(entrada.changes)) {
+      const v = objeto(objeto(c).value);
+      // `feed` traz tudo o que muda na Página: só interessa comentário NOVO.
+      if (objeto(c).field !== "feed" || v.item !== "comment" || v.verb !== "add") continue;
+      const autor = objeto(v.from);
+      const id = texto(v.comment_id);
+      const autorId = texto(autor.id);
+      // A resposta pública da própria Página volta por aqui: responder a ela seria um laço.
+      if (!id || !autorId || autorId === contaId) continue;
+      saida.push({
+        tipo: "comentario",
+        contaId,
+        comentario: {
+          id,
+          publicacaoId: texto(v.post_id),
+          autorId,
+          autorUsuario: null,
+          autorNome: texto(autor.name),
+          texto: texto(v.message) ?? "",
+          aoVivo: false,
+          em: instante(v.created_time) ?? instante(entrada.time) ?? new Date().toISOString(),
+        },
+      });
+    }
+  }
+  return saida;
 }
 
 // ─── Telegram ───────────────────────────────────────────────────────────────

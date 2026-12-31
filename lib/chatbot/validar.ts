@@ -75,7 +75,7 @@ export function problemasDoGrafo(grafo: Grafo): string[] {
       problemas.push('no "Iniciar pelas redes sociais", escreva o código do link.');
     if ((c.gatilho === "comentario" || c.gatilho === "ao_vivo") && mandaDuasSemEsperar(grafo, inicio.id))
       problemas.push(
-        'quem comenta no Instagram recebe uma mensagem só, até responder. Deixe uma mensagem no começo e faça dela uma pergunta ("Pedir para escolher" ou "Pedir para digitar").',
+        'quem comenta recebe uma mensagem só, até responder. Deixe uma mensagem no começo e faça dela uma pergunta ("Pedir para escolher" ou "Pedir para digitar").',
       );
   }
   for (const inicio of porAutomacao) {

@@ -1,4 +1,4 @@
-/** A ida: manda a pessoa para a tela de autorização do Instagram ou do TikTok. */
+/** A ida: manda a pessoa para a tela de autorização do Instagram, do Messenger ou do TikTok. */
 import { randomBytes, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 
@@ -8,7 +8,7 @@ import { opcoesDoVinculo } from "@/lib/auth/cookie-de-vinculo";
 import { requireRole } from "@/lib/auth/require-role";
 import { mfaEmDivida } from "@/lib/auth/server";
 import { assinarVinculo } from "@/lib/auth/vinculo-oauth";
-import { caminhoDaVolta, linkParaAutorizar } from "@/lib/channels/diretas/conectar";
+import { caminhoDaVolta, ehRedePorAutorizacao, linkParaAutorizar } from "@/lib/channels/diretas/conectar";
 import { ErroDaRede } from "@/lib/channels/diretas/conta";
 import { COOKIE_DAS_REDES, voltarParaRedes } from "@/lib/channels/diretas/volta";
 import { authenticatedSessionId, requireSupportWrite } from "@/lib/impersonate/support";
@@ -24,7 +24,7 @@ export async function GET(
   if (suporte) return suporte;
   const requestId = randomUUID();
   const { rede } = await ctx.params;
-  if (rede !== "instagram" && rede !== "tiktok")
+  if (!ehRedePorAutorizacao(rede))
     return fail("not_found", "Rede desconhecida.", 404, { requestId });
   const auth = await requireRole("admin", { requestId, resource: "channel_sessions" });
   if (!auth.ok) return auth.response;

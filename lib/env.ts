@@ -403,6 +403,7 @@ const schema = z.object({
   INSTAGRAM_APP_ID: z.string().optional().default(""),
   INSTAGRAM_APP_SECRET: z.string().optional().default(""),
   INSTAGRAM_CONFIGURACAO_ID: z.string().optional().default(""),
+  FACEBOOK_CONFIGURACAO_ID: z.string().optional().default(""),
   TIKTOK_APP_ID: z.string().optional().default(""),
   TIKTOK_APP_SECRET: z.string().optional().default(""),
   TIKTOK_LINK_DE_AUTORIZACAO: z.string().optional().default(""),

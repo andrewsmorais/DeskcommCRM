@@ -1143,11 +1143,14 @@ o banco externo da empresa (`crm_query_external_data`) não tem como ser preso a
 **Só se prova com conta real:** cartão recusado e 3ª cobrança do dia 31 no Asaas, aviso de carrinho da Hotmart,
 WhatsApp de verdade.
 
-## Instagram, TikTok e Telegram pela API oficial (31/12/2026, Opus 5.6)
+## Instagram, Messenger, TikTok e Telegram pela API oficial (31/12/2026, Opus 5.6)
 
 Pedido do dono: "fazer o que o ManyChat faz", com as conversas e os cards vindo dessas redes. **Entra na 2.10.0, depois da 2.9.0.**
 
-- **Três canais novos** (`instagram`, `tiktok`, `telegram`), em `lib/channels/diretas/`, migration 0612. Sem intermediário pago.
+- **Decisão do dono (31/12):** o código vai aberto, mas **não anunciar na página de vendas** antes de a Meta aprovar o app. Sem as
+  chaves em Admin › Redes sociais, cada rede aparece como "Em breve". O recurso é grátis para todos os planos (as redes não cobram por
+  mensagem; o que gasta é a IA).
+- **Quatro canais novos** (`instagram`, `facebook` = Messenger, `tiktok`, `telegram`), em `lib/channels/diretas/`, migration 0612. Sem intermediário pago.
   A gravação é a mesma do conector social (`ingestZernioInbound` com `socialMessage`).
 - **Chaves:** o app do Instagram e o do TikTok são da PLATAFORMA (Admin › Redes sociais, com o passo a passo); a empresa só
   clica em Conectar. No Telegram cada empresa cola o token do próprio robô. O token de verificação da Meta é derivado
@@ -1160,7 +1163,10 @@ Pedido do dono: "fazer o que o ManyChat faz", com as conversas e os cards vindo 
 - **Perguntas iniciais** (até 4 botões na abertura do direct): Conexões › Redes sociais, na conta do Instagram. Guardadas no Instagram.
 - **Projetos abertos consultados** (pedido do dono, todos com licença MIT): `jasonc00person/fewchat` e `ChatbotXIO/ChatbotX`. Foi por eles
   que se descobriu o login unificado, e o exemplo de produção do ChatbotX conferiu o formato do TikTok. Nenhum código copiado.
-- **Webhooks:** `/api/v1/webhooks/instagram` e `/api/v1/webhooks/tiktok` (por app: assinatura do app, empresa pela conta que
+- **Messenger** (`facebook-api.ts`): a Página do Facebook, com o MESMO app do Instagram e uma configuração própria
+  (`FACEBOOK_CONFIGURACAO_ID`). Mensagens, comentários (`feed`), resposta pública, link m.me com código e perguntas iniciais. O login
+  e o cadastro do webhook são compartilhados em `login-da-meta.ts`. O conector pago continua, recolhido na tela.
+- **Webhooks:** `/api/v1/webhooks/instagram`, `/api/v1/webhooks/facebook` e `/api/v1/webhooks/tiktok` (por app: assinatura do app, empresa pela conta que
   recebeu); Telegram entra por `/api/v1/webhooks/channel/<token>`.
 - **Chatbot:** passo "Iniciar pelas redes sociais" (comentário, live, resposta e menção em story, link com código) e a condição
   "Segue o perfil?". Escolha do fluxo em `gatilhos.ts`: o mais específico vence. Comentário só entra em Conversas se acionar fluxo.
@@ -1170,6 +1176,6 @@ Pedido do dono: "fazer o que o ManyChat faz", com as conversas e os cards vindo 
   `evidence/redes-sociais/passo-do-chatbot.png`.
 - **Funil:** o card mostra o ícone da rede, e o negócio nasce com a origem certa (antes, todo canal social virava "whatsapp").
 - **Relógio:** `cron/redes-renovar-acesso`, de hora em hora (Instagram de app antigo vale 60 dias, TikTok 1 dia).
-- **Não medido com conta real:** as três. O TikTok ainda depende de aprovação da empresa por eles.
-- **Fora desta entrega:** Facebook Messenger direto (segue pelo conector), SMS, "seguiu, recebe mensagem" (a Meta não abre o
+- **Não medido com conta real:** as quatro. O TikTok ainda depende de aprovação da empresa por eles.
+- **Fora desta entrega:** SMS, "seguiu, recebe mensagem" (a Meta não abre o
   aviso de novo seguidor) e comentário no TikTok que vira mensagem direta (o TikTok só libera para Tailândia, Indonésia e Vietnã).

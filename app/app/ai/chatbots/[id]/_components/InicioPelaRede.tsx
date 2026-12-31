@@ -11,7 +11,7 @@ import { apiClient } from "@/lib/api/client";
 import { lerConfig, type ConfigDe } from "@/lib/chatbot/passos";
 
 type Config = ConfigDe<"inicio_rede">;
-type Rede = "instagram" | "tiktok" | "telegram";
+type Rede = "instagram" | "facebook" | "tiktok" | "telegram";
 interface Conta {
   id: string;
   rede: Rede;
@@ -42,6 +42,7 @@ const GATILHOS = Object.keys(ROTULO_DO_GATILHO) as Config["gatilho"][];
 export function linkDaConversa(conta: Pick<Conta, "rede" | "usuario">, codigo: string): string | null {
   if (!conta.usuario || !codigo) return null;
   if (conta.rede === "instagram") return `https://ig.me/m/${conta.usuario}?ref=${codigo}`;
+  if (conta.rede === "facebook") return `https://m.me/${conta.usuario}?ref=${codigo}`;
   if (conta.rede === "telegram") return `https://t.me/${conta.usuario}?start=${codigo}`;
   return null;
 }
@@ -64,10 +65,11 @@ export function InicioPelaRede({
     queryFn: async () => (await apiClient.get<{ data: { contas: Conta[] } }>("/api/v1/channels/redes")).data,
   });
   const contas = (consulta.data?.contas ?? []).filter((x) =>
-    c.gatilho === "link" ? x.rede !== "tiktok" : x.rede === "instagram",
+    c.gatilho === "link"
+      ? x.rede !== "tiktok"
+      : x.rede === "instagram" || (c.gatilho === "comentario" && x.rede === "facebook"),
   );
-  const doInstagram = contas.filter((x) => x.rede === "instagram");
-  const contaDasPublicacoes = c.channel_session_id ?? (doInstagram.length === 1 ? doInstagram[0]!.id : null);
+  const contaDasPublicacoes = c.channel_session_id ?? (contas.length === 1 ? contas[0]!.id : null);
   const comPalavras = c.gatilho !== "link" && c.gatilho !== "mencao_story";
 
   return (
@@ -169,7 +171,7 @@ export function InicioPelaRede({
             }
           />
           <p className="text-xs text-muted-foreground">
-            {t("Uma por linha, até 5. Sai uma por vez, sorteada. {{usuario}} vira o @ de quem comentou.")}
+            {t("Uma por linha, até 5. Sai uma por vez, sorteada. {{usuario}} vira o @ de quem comentou (no Facebook, o nome).")}
           </p>
         </div>
       )}
@@ -200,7 +202,7 @@ export function InicioPelaRede({
       {(c.gatilho === "comentario" || c.gatilho === "ao_vivo") && (
         <p className="rounded-md border border-border p-3 text-xs">
           {t(
-            "Regra do Instagram: quem comentou recebe uma mensagem só, até responder. Comece com “Pedir para escolher” (por exemplo, com o botão “Quero o link”).",
+            "Regra da Meta: quem comentou recebe uma mensagem só, até responder. Comece com “Pedir para escolher” (por exemplo, com o botão “Quero o link”).",
           )}
         </p>
       )}
@@ -256,7 +258,7 @@ function Publicacoes({
               onChange={() => aoMudar(marcada ? marcadas.filter((x) => x !== p.id) : [...marcadas, p.id].slice(0, 50))}
             />
             {p.imagem ? (
-              // eslint-disable-next-line @next/next/no-img-element -- miniatura da CDN do Instagram, com endereço que vence
+              // eslint-disable-next-line @next/next/no-img-element -- miniatura da CDN da Meta, com endereço que vence
               <img src={p.imagem} alt="" className="aspect-square w-full object-cover" referrerPolicy="no-referrer" />
             ) : (
               <span className="flex aspect-square items-center p-2 pt-6 text-[11px] leading-tight">

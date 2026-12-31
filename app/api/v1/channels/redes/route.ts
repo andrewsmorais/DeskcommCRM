@@ -1,6 +1,6 @@
 /**
- * As contas de Instagram, TikTok e Telegram ligadas direto na API oficial de cada rede.
- * GET lista; POST conecta o robô do Telegram (as outras duas passam pela autorização).
+ * As contas de Instagram, Messenger, TikTok e Telegram ligadas direto na API oficial de cada rede.
+ * GET lista; POST conecta o robô do Telegram (as outras passam pela autorização).
  */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -27,7 +27,7 @@ export async function GET(): Promise<Response> {
   const auth = await requireRole("manager", { requestId, resource: "channel_sessions" });
   if (!auth.ok) return auth.response;
   const db = await createClient();
-  const [contas, instagram, tiktok] = await Promise.all([
+  const [contas, instagram, facebook, tiktok] = await Promise.all([
     db
       .from("channel_sessions")
       .select("id, provider, display_name, status, metadata")
@@ -36,13 +36,14 @@ export async function GET(): Promise<Response> {
       .is("archived_at", null)
       .order("created_at", { ascending: true }),
     appDaRede("instagram"),
+    appDaRede("facebook"),
     appDaRede("tiktok"),
   ]);
   if (contas.error)
     return fail("internal_error", "Não foi possível ler as conexões.", 500, { requestId, headers });
   return ok(
     {
-      disponiveis: { instagram: instagram !== null, tiktok: tiktok !== null, telegram: true },
+      disponiveis: { instagram: instagram !== null, facebook: facebook !== null, tiktok: tiktok !== null, telegram: true },
       contas: (contas.data ?? []).map((c) => ({
         id: c.id as string,
         rede: c.provider as string,

@@ -23,12 +23,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
-import { InstagramLogo, TelegramLogo, TiktokLogo } from "@/lib/ui/icons";
+import { InstagramLogo, MessengerLogo, TelegramLogo, TiktokLogo } from "@/lib/ui/icons";
 
 import { ChannelAiAccess } from "./ChannelAiAccess";
 import { PerguntasIniciais } from "./PerguntasIniciais";
 
-type Rede = "instagram" | "tiktok" | "telegram";
+type Rede = "instagram" | "facebook" | "tiktok" | "telegram";
 interface Conta {
   id: string;
   rede: Rede;
@@ -49,6 +49,12 @@ const REDES = [
     cor: "text-[#c13584] dark:text-[#f472b6]",
   },
   {
+    id: "facebook" as const,
+    nome: "Messenger",
+    Icone: MessengerLogo,
+    cor: "text-[#0866ff] dark:text-[#60a5fa]",
+  },
+  {
     id: "telegram" as const,
     nome: "Telegram",
     Icone: TelegramLogo,
@@ -64,6 +70,7 @@ const REDES = [
 
 const RESUMO: Record<Rede, string> = {
   instagram: "Direct, comentários e stories. Precisa ser conta profissional (comercial ou de criador).",
+  facebook: "Mensagens e comentários da Página da sua empresa no Facebook.",
   telegram: "Um robô com o nome da sua empresa recebe as conversas. É de graça.",
   tiktok: "Mensagens diretas. Precisa ser conta comercial ligada ao TikTok for Business.",
 };
@@ -73,14 +80,16 @@ const DESFECHOS: Record<string, string> = {
   falhou: "A conexão não foi concluída. Tente de novo; se continuar, fale com o suporte.",
   nao_verificavel: "A autorização demorou demais ou foi aberta em outro navegador. Clique em Conectar e tente de novo.",
   permissao_incompleta:
-    "Faltou permissão. Conecte de novo e deixe todas as opções marcadas na tela do Instagram.",
+    "Faltou permissão. Conecte de novo e deixe todas as opções marcadas na tela da Meta.",
   conta_de_outra_empresa: "Esta conta já está conectada em outra empresa. Desconecte lá antes.",
   nenhuma_conta:
     "A Meta não compartilhou nenhum Instagram. Conecte de novo e marque a sua conta na tela dela. A conta precisa ser comercial ou de criador.",
+  nenhuma_pagina:
+    "A Meta não compartilhou nenhuma Página. Conecte de novo e marque a Página da sua empresa na tela dela.",
   rede_nao_configurada: "Esta rede ainda não foi liberada nesta plataforma. Fale com o suporte.",
 };
 
-/** Instagram, Telegram e TikTok ligados direto na API oficial de cada rede. */
+/** Instagram, Messenger, Telegram e TikTok ligados direto na API oficial de cada rede. */
 export function RedesDiretasClient() {
   const t = useT();
   const params = useSearchParams();
@@ -155,7 +164,7 @@ export function RedesDiretasClient() {
         </p>
       )}
       {estado && (
-        <div className="grid gap-4 xl:grid-cols-3">
+        <div className="grid gap-4 lg:grid-cols-2">
           {REDES.map(({ id, nome, Icone, cor }) => {
             const contas = estado.contas.filter((c) => c.rede === id);
             const jaTem = contas.length > 0;
@@ -171,7 +180,7 @@ export function RedesDiretasClient() {
                   <div key={c.id} className="space-y-3 rounded-md border border-border p-3">
                     <div className="flex items-center justify-between gap-2">
                       <p className="min-w-0 truncate text-sm font-medium">
-                        {c.usuario ? `@${c.usuario}` : (c.nome ?? nome)}
+                        {c.usuario && id !== "facebook" ? `@${c.usuario}` : (c.nome ?? nome)}
                       </p>
                       <Badge variant={c.status === "WORKING" ? "secondary" : "outline"}>
                         {c.status === "WORKING" ? t("Conectada") : t("Reconectar")}
@@ -182,7 +191,7 @@ export function RedesDiretasClient() {
                       <Button asChild size="sm" variant="outline">
                         <Link href="/app/inbox">{t("Abrir conversas")}</Link>
                       </Button>
-                      {id === "instagram" && <PerguntasIniciais canalId={c.id} />}
+                      {(id === "instagram" || id === "facebook") && <PerguntasIniciais canalId={c.id} />}
                       <Button size="sm" variant="ghost" onClick={() => setDesligar(c)}>
                         {t("Desconectar")}
                       </Button>

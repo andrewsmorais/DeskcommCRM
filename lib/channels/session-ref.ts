@@ -17,7 +17,7 @@ export type ChannelSessionRef =
   | { provider: "zernio" | "zernio_social"; zernio_account_id: string }
   | { provider: "datafy"; datafy_phone_number_id: string }
   | { provider: "webchat"; webchat_key: string }
-  | { provider: "instagram" | "tiktok" | "telegram"; rede_conta_id: string };
+  | { provider: "instagram" | "facebook" | "tiktok" | "telegram"; rede_conta_id: string };
 
 /**
  * Colunas que um `select` do PostgREST precisa trazer para `resolveSessionRef`
@@ -49,6 +49,7 @@ export function resolveSessionRef(session: ChannelSessionRef): string {
       return session.webchat_key;
     // A conta na própria rede (migration 0612): conta profissional, open_id ou robô.
     case "instagram":
+    case "facebook":
     case "tiktok":
     case "telegram":
       return session.rede_conta_id;

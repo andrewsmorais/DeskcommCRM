@@ -12,14 +12,14 @@ export interface AppDaRede {
   segredo: string;
   /** Só TikTok: o link de autorização que o portal deles monta, com as permissões. */
   linkDeAutorizacao: string | null;
-  /** Só Instagram: a configuração do login unificado. `null` = app antigo (login do Instagram). */
+  /** Instagram e Messenger: a configuração do login. No Instagram, `null` = app antigo. */
   configuracaoId: string | null;
 }
 
 const limpo = (v: { valor: string | null }): string => (v.valor ?? "").trim();
 
 /** `null` = o dono da plataforma ainda não cadastrou o app desta rede. */
-export async function appDaRede(rede: "instagram" | "tiktok"): Promise<AppDaRede | null> {
+export async function appDaRede(rede: "instagram" | "facebook" | "tiktok"): Promise<AppDaRede | null> {
   if (rede === "instagram") {
     const [id, segredo, configuracao] = (
       await Promise.all([
@@ -30,6 +30,19 @@ export async function appDaRede(rede: "instagram" | "tiktok"): Promise<AppDaRede
     ).map(limpo);
     return id && segredo
       ? { id, segredo, linkDeAutorizacao: null, configuracaoId: configuracao || null }
+      : null;
+  }
+  if (rede === "facebook") {
+    // O mesmo app do Instagram; só a configuração do login é outra.
+    const [id, segredo, configuracao] = (
+      await Promise.all([
+        valorDaInstalacao("INSTAGRAM_APP_ID"),
+        valorDaInstalacao("INSTAGRAM_APP_SECRET"),
+        valorDaInstalacao("FACEBOOK_CONFIGURACAO_ID"),
+      ])
+    ).map(limpo);
+    return id && segredo && configuracao
+      ? { id, segredo, linkDeAutorizacao: null, configuracaoId: configuracao }
       : null;
   }
   const [id, segredo, link] = (

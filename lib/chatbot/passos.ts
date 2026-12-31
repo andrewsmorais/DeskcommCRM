@@ -1003,7 +1003,7 @@ export const PASSOS: readonly MetaDoPasso[] = [
     tipo: "inicio_rede",
     grupo: "inicio",
     nome: "Iniciar pelas redes sociais",
-    descricao: "Começa com um comentário, um story ou um link do Instagram ou do Telegram.",
+    descricao: "Começa com um comentário, um story ou um link do Instagram, do Messenger ou do Telegram.",
     icone: "AtSign",
     cor: "text-pink-500",
     temEntrada: false,

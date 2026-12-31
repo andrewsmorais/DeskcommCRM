@@ -51,6 +51,7 @@ const FONTE: Record<ProviderDeMensagem, FonteDeTemplates | null> = {
   webchat: null,
   // As redes não têm modelo aprovado: fora do prazo, só esperando a pessoa escrever.
   instagram: null,
+  facebook: null,
   tiktok: null,
   telegram: null,
 };

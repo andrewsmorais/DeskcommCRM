@@ -1,5 +1,5 @@
 /**
- * Para quem o Instagram deixa mandar AGORA.
+ * Para quem o Instagram e o Messenger deixam mandar AGORA (a regra da Meta é a mesma).
  *
  * Quem escreveu nas últimas 24 h recebe normalmente. Quem só COMENTOU pode receber UMA
  * mensagem, em até 7 dias, endereçada ao comentário; a segunda só depois que a pessoa
@@ -8,20 +8,21 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { PREFIXO_DO_COMENTARIO } from "./catalogo";
-import type { DestinoNoInstagram } from "./instagram-api";
+import { DADOS_DA_REDE, PREFIXO_DO_COMENTARIO } from "./catalogo";
+
+export type DestinoNaMeta = { id: string } | { comment_id: string };
 
 const DIA = 24 * 60 * 60 * 1000;
 
 export interface Destino {
-  destino: DestinoNoInstagram;
+  destino: DestinoNaMeta;
   /** Chamada quando o envio é recusado: a vez do comentário volta. */
   devolver: () => Promise<void>;
 }
 
-export async function destinoNoInstagram(
+export async function destinoNaMeta(
   admin: SupabaseClient,
-  a: { organizationId: string; sessionId: string; pessoaId: string },
+  a: { rede: "instagram" | "facebook"; organizationId: string; sessionId: string; pessoaId: string },
   agora = Date.now(),
 ): Promise<Destino> {
   const livre: Destino = { destino: { id: a.pessoaId }, devolver: async () => {} };
@@ -81,6 +82,6 @@ export async function destinoNoInstagram(
       };
   }
   throw new Error(
-    "O Instagram não deixa mandar agora: quem comentou recebe uma mensagem só, até responder, e a conversa fecha 24 horas depois da última mensagem da pessoa.",
+    `O ${DADOS_DA_REDE[a.rede].nome} não deixa mandar agora: quem comentou recebe uma mensagem só, até responder, e a conversa fecha 24 horas depois da última mensagem da pessoa.`,
   );
 }

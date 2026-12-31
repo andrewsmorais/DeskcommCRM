@@ -85,11 +85,12 @@ export async function fluxoDaRede(
 /** Uma das respostas, sorteada: a mesma frase em todo comentário parece robô para a Meta. */
 export function respostaPublica(
   fluxo: Pick<FluxoEscolhido, "respostasPublicas">,
-  usuario: string | null,
+  /** Já pronto para escrever: "@ana" no Instagram, "Ana" no Facebook. */
+  quem: string | null,
   sorteio: () => number = Math.random,
 ): string | null {
   const frases = fluxo.respostasPublicas.filter((r) => r.trim());
   if (frases.length === 0) return null;
   const f = frases[Math.min(frases.length - 1, Math.floor(sorteio() * frases.length))]!;
-  return f.replace(/\{\{\s*usuario\s*\}\}/gi, usuario ? `@${usuario}` : "").replace(/\s{2,}/g, " ").trim();
+  return f.replace(/\{\{\s*usuario\s*\}\}/gi, quem ?? "").replace(/\s{2,}/g, " ").trim();
 }

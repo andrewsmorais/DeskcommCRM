@@ -125,7 +125,7 @@ export function ConexoesShell({
         <RedesDiretasClient />
         <details className="rounded-md border border-border p-4">
           <summary className="cursor-pointer text-sm font-medium">
-            {t("Outras redes, por um conector pago (Facebook Messenger)")}
+            {t("Conector pago, para quem já usa")}
           </summary>
           <div className="mt-4">
             <RedesSociaisClient />

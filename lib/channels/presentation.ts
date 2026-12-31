@@ -23,6 +23,8 @@ export function channelBrand(
       return "unknown";
     case "webchat":
       return "site";
+    case "facebook":
+      return "messenger";
     case "instagram":
     case "tiktok":
     case "telegram":

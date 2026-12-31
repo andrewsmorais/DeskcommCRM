@@ -2,11 +2,11 @@
  * As redes ligadas DIRETO na API oficial de cada uma (migration 0612), sem
  * intermediário pago. PURO: a tela importa daqui.
  *
- * O app do Instagram e o do TikTok são da INSTALAÇÃO (o dono da plataforma cadastra
+ * O app da Meta (Instagram e Messenger) e o do TikTok são da INSTALAÇÃO (o dono da plataforma cadastra
  * uma vez em Admin › Redes sociais) e a empresa só autoriza a conta dela. No
  * Telegram não existe app: cada empresa cria o próprio robô no @BotFather.
  */
-export const REDES_DIRETAS = ["instagram", "tiktok", "telegram"] as const;
+export const REDES_DIRETAS = ["instagram", "facebook", "tiktok", "telegram"] as const;
 export type RedeDireta = (typeof REDES_DIRETAS)[number];
 
 export interface DadosDaRede {
@@ -20,6 +20,8 @@ export interface DadosDaRede {
 
 export const DADOS_DA_REDE: Record<RedeDireta, DadosDaRede> = {
   instagram: { id: "instagram", nome: "Instagram", limiteDoTexto: 1000, porAutorizacao: true },
+  // A rede é o Facebook; o nome que a pessoa conhece para a conversa é Messenger.
+  facebook: { id: "facebook", nome: "Messenger", limiteDoTexto: 2000, porAutorizacao: true },
   tiktok: { id: "tiktok", nome: "TikTok", limiteDoTexto: 6000, porAutorizacao: true },
   telegram: { id: "telegram", nome: "Telegram", limiteDoTexto: 4096, porAutorizacao: false },
 };
@@ -33,6 +35,7 @@ export function linkDoPerfil(rede: RedeDireta, usuario: string | null | undefine
   const u = (usuario ?? "").trim().replace(/^@/, "");
   if (!/^[A-Za-z0-9._]{1,64}$/.test(u)) return null;
   if (rede === "instagram") return `https://instagram.com/${u}`;
+  if (rede === "facebook") return `https://facebook.com/${u}`;
   if (rede === "tiktok") return `https://tiktok.com/@${u}`;
   return `https://t.me/${u}`;
 }
