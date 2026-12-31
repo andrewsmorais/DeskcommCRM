@@ -495,6 +495,20 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
           </View>
         ) : null}
 
+        {/* Comentários em publicações da empresa nas redes sociais (0612). */}
+        {(data.social_comments ?? []).length > 0 ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Comentários nas redes sociais</Text>
+            {data.social_comments.map((c) => (
+              <View key={c.id} style={styles.itemBlock}>
+                <Text style={styles.small}>
+                  Comentário em {fmtDate(c.created_at)} · código {c.comentario_id}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
         {/* Audit */}
         {data.audit_log_extract.length > 0 ? (
           <View style={styles.section}>

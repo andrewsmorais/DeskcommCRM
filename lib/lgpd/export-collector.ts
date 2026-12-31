@@ -302,6 +302,18 @@ export interface ClickRefRow {
   matched_at: string | null;
 }
 
+/**
+ * Comentário da pessoa numa publicação da empresa (`rede_comentarios`, 0612).
+ * A anonimização tira o autor e o id do comentário; aqui eles são entregues.
+ */
+export interface SocialCommentRow {
+  id: string;
+  autor_id: string;
+  comentario_id: string;
+  publicacao_id: string | null;
+  created_at: string;
+}
+
 export interface CaptureRow {
   id: string;
   source_name: string | null;
@@ -614,6 +626,7 @@ export interface ExportPayload {
   tasks: TaskRow[];
   webhook_captures: CaptureRow[];
   ad_clicks: ClickRefRow[];
+  social_comments: SocialCommentRow[];
   audit_log_extract: AuditRow[];
   meeting_deliveries: MeetingDeliveryRow[];
   appointment_notices: AppointmentNoticeRow[];
@@ -1673,6 +1686,26 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
     }
   }
 
+  // Comentários nas redes sociais: a anonimização tira deles o autor (0612).
+  let social_comments: SocialCommentRow[] = [];
+  if (contactId) {
+    const { data, error } = await admin
+      .from("rede_comentarios")
+      .select("id, autor_id, comentario_id, publicacao_id, created_at")
+      .eq("organization_id", organizationId)
+      .eq("contact_id", contactId)
+      .order("created_at", { ascending: false })
+      .limit(500);
+    if (error) {
+      logger.warn("[lgpd-export-worker] social comments load failed", {
+        request_id: requestId,
+        error: error.message,
+      });
+    } else if (data) {
+      social_comments = data;
+    }
+  }
+
   // Cliques do link rastreável: a anonimização tira deles IP e navegador (0569).
   let ad_clicks: ClickRefRow[] = [];
   if (contactId) {
@@ -2161,6 +2194,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
     tasks,
     webhook_captures,
     ad_clicks,
+    social_comments,
     audit_log_extract,
     reply_drafts,
     meeting_deliveries,
@@ -2220,6 +2254,7 @@ function emptyPayload(
     tasks: [],
     webhook_captures: [],
     ad_clicks: [],
+    social_comments: [],
     audit_log_extract: [],
     meeting_deliveries: [],
     appointment_notices: [],
