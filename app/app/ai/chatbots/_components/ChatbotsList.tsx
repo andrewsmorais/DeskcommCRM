@@ -6,13 +6,7 @@ import { Plus, GitBranch, Circle, Star, MoreHorizontal, Trash2 } from "lucide-re
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -35,6 +29,8 @@ import { MODELOS_POR_NEGOCIO, montarIdeia } from "@/lib/chatbot/ideias";
 import { randomId } from "@/lib/random-id";
 import { useT } from "@/hooks/i18n/useT";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+
+import { ComentouRecebe } from "./ComentouRecebe";
 
 type Flow = {
   id: string;
@@ -148,9 +144,7 @@ export function ChatbotsList({
         router.refresh();
         return;
       }
-      const corpo = (await res.json().catch(() => null)) as
-        | { error?: { message?: string } }
-        | null;
+      const corpo = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
       toast.error(corpo?.error?.message ?? t("Não foi possível excluir o chatbot."));
     } catch {
       toast.error(t("Não foi possível excluir o chatbot."));
@@ -160,106 +154,111 @@ export function ChatbotsList({
   }
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6 p-6">
       {/* Cabeçalho */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Chatbots</h1>
-          <p className="text-sm text-muted-foreground mt-1">
+          <p className="mt-1 text-sm text-muted-foreground">
             {t("Fluxos automáticos sem custo de IA — triagem, FAQ e desvios antes do agente.")}
           </p>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="w-4 h-4 mr-2" />
-              Novo chatbot
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Novo chatbot</DialogTitle>
-              <DialogDescription>
-                {t("Dê um nome para o fluxo. Você vai montar as perguntas e respostas no canvas.")}
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 py-2">
-              <div className="space-y-1.5">
-                <Label>{t("Começar de um modelo (opcional)")}</Label>
-                <div
-                  role="radiogroup"
-                  aria-label={t("Começar de um modelo (opcional)")}
-                  className="grid max-h-56 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2"
-                >
-                  {[{ id: null as string | null, nome: "Em branco" }, ...MODELOS_POR_NEGOCIO].map(
-                    (m) => (
-                      <button
-                        key={m.id ?? "branco"}
-                        type="button"
-                        role="radio"
-                        aria-checked={modeloId === m.id}
-                        onClick={() => escolherModelo(m.id)}
-                        className={`rounded-md border px-3 py-2 text-left text-sm transition-colors ${
-                          modeloId === m.id
-                            ? "border-primary bg-primary/5 font-medium"
-                            : "hover:border-primary/50"
-                        }`}
-                      >
-                        {t(m.nome)}
-                      </button>
-                    ),
+        <div className="flex flex-wrap gap-2">
+          <ComentouRecebe />
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button>
+                <Plus className="mr-2 h-4 w-4" />
+                Novo chatbot
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Novo chatbot</DialogTitle>
+                <DialogDescription>
+                  {t(
+                    "Dê um nome para o fluxo. Você vai montar as perguntas e respostas no canvas.",
+                  )}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-2">
+                <div className="space-y-1.5">
+                  <Label>{t("Começar de um modelo (opcional)")}</Label>
+                  <div
+                    role="radiogroup"
+                    aria-label={t("Começar de um modelo (opcional)")}
+                    className="grid max-h-56 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2"
+                  >
+                    {[{ id: null as string | null, nome: "Em branco" }, ...MODELOS_POR_NEGOCIO].map(
+                      (m) => (
+                        <button
+                          key={m.id ?? "branco"}
+                          type="button"
+                          role="radio"
+                          aria-checked={modeloId === m.id}
+                          onClick={() => escolherModelo(m.id)}
+                          className={`rounded-md border px-3 py-2 text-left text-sm transition-colors ${
+                            modeloId === m.id
+                              ? "border-primary bg-primary/5 font-medium"
+                              : "hover:border-primary/50"
+                          }`}
+                        >
+                          {t(m.nome)}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                  {modeloId && (
+                    <p className="text-xs text-muted-foreground">
+                      {t(MODELOS_POR_NEGOCIO.find((m) => m.id === modeloId)?.descricao ?? "")}
+                    </p>
                   )}
                 </div>
-                {modeloId && (
-                  <p className="text-xs text-muted-foreground">
-                    {t(MODELOS_POR_NEGOCIO.find((m) => m.id === modeloId)?.descricao ?? "")}
-                  </p>
-                )}
+                <div className="space-y-1.5">
+                  <Label htmlFor="nome">Nome</Label>
+                  <Input
+                    id="nome"
+                    placeholder="Ex: Triagem inicial, FAQ de suporte…"
+                    value={nome}
+                    onChange={(e) => setNome(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && criarFluxo()}
+                    autoFocus
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="descricao">{t("Descrição (opcional)")}</Label>
+                  <Textarea
+                    id="descricao"
+                    placeholder={t("Para que serve este chatbot?")}
+                    value={descricao}
+                    onChange={(e) => setDescricao(e.target.value)}
+                    rows={2}
+                  />
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="nome">Nome</Label>
-                <Input
-                  id="nome"
-                  placeholder="Ex: Triagem inicial, FAQ de suporte…"
-                  value={nome}
-                  onChange={(e) => setNome(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && criarFluxo()}
-                  autoFocus
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="descricao">{t("Descrição (opcional)")}</Label>
-                <Textarea
-                  id="descricao"
-                  placeholder={t("Para que serve este chatbot?")}
-                  value={descricao}
-                  onChange={(e) => setDescricao(e.target.value)}
-                  rows={2}
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setOpen(false)}>
-                Cancelar
-              </Button>
-              <Button onClick={criarFluxo} disabled={!nome.trim() || criando}>
-                {criando ? "Criando…" : "Criar e editar"}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setOpen(false)}>
+                  Cancelar
+                </Button>
+                <Button onClick={criarFluxo} disabled={!nome.trim() || criando}>
+                  {criando ? "Criando…" : "Criar e editar"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </div>
       </div>
 
       {/* Lista vazia */}
       {flows.length === 0 && (
-        <div className="flex flex-col items-center justify-center py-20 text-center gap-3">
-          <GitBranch aria-hidden="true" className="w-12 h-12 text-muted-foreground/40" />
+        <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
+          <GitBranch aria-hidden="true" className="h-12 w-12 text-muted-foreground/40" />
           <p className="text-lg font-medium text-muted-foreground">{t("Nenhum chatbot ainda")}</p>
-          <p className="text-sm text-muted-foreground max-w-xs">
+          <p className="max-w-xs text-sm text-muted-foreground">
             {t("Crie um fluxo visual de perguntas e respostas — sem custo de IA, sem tokens.")}
           </p>
           <Button className="mt-2" onClick={() => setOpen(true)}>
-            <Plus className="w-4 h-4 mr-2" />
+            <Plus className="mr-2 h-4 w-4" />
             Criar primeiro chatbot
           </Button>
         </div>
@@ -267,22 +266,22 @@ export function ChatbotsList({
 
       {/* Grid de cards */}
       {flows.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {flows.map((flow) => (
             <Card
               key={flow.id}
-              className="group cursor-pointer hover:border-primary/50 transition-colors"
+              className="group cursor-pointer transition-colors hover:border-primary/50"
               onClick={() => router.push(`/app/ai/chatbots/${flow.id}`)}
             >
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <GitBranch className="w-4 h-4 shrink-0 text-muted-foreground" />
-                    <CardTitle className="text-base truncate">{flow.name}</CardTitle>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <GitBranch className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <CardTitle className="truncate text-base">{flow.name}</CardTitle>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
                     <span
-                      className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLOR[flow.status]}`}
+                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_COLOR[flow.status]}`}
                     >
                       {STATUS_LABEL[flow.status]}
                     </span>
@@ -295,7 +294,7 @@ export function ChatbotsList({
                           aria-label={`${t("Ações do chatbot")} ${flow.name}`}
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <MoreHorizontal className="w-4 h-4" aria-hidden />
+                          <MoreHorizontal className="h-4 w-4" aria-hidden />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
@@ -303,7 +302,7 @@ export function ChatbotsList({
                           className="text-destructive focus:text-destructive"
                           onSelect={() => setParaExcluir(flow)}
                         >
-                          <Trash2 className="w-4 h-4 mr-2" aria-hidden />
+                          <Trash2 className="mr-2 h-4 w-4" aria-hidden />
                           {t("Excluir")}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
@@ -311,7 +310,7 @@ export function ChatbotsList({
                   </div>
                 </div>
                 {flow.description && (
-                  <CardDescription className="line-clamp-2 text-xs mt-1">
+                  <CardDescription className="mt-1 line-clamp-2 text-xs">
                     {flow.description}
                   </CardDescription>
                 )}
@@ -321,12 +320,12 @@ export function ChatbotsList({
                   <span className="flex items-center gap-1">
                     {flow.is_active ? (
                       <>
-                        <Circle className="w-2 h-2 fill-green-500 text-green-500" />
+                        <Circle className="h-2 w-2 fill-green-500 text-green-500" />
                         Ligado
                       </>
                     ) : (
                       <>
-                        <Circle className="w-2 h-2 fill-gray-400 text-gray-400" />
+                        <Circle className="h-2 w-2 fill-gray-400 text-gray-400" />
                         Desligado
                       </>
                     )}
@@ -365,7 +364,10 @@ export function ChatbotsList({
         </div>
       )}
 
-      <Dialog open={paraExcluir !== null} onOpenChange={(aberto) => !aberto && setParaExcluir(null)}>
+      <Dialog
+        open={paraExcluir !== null}
+        onOpenChange={(aberto) => !aberto && setParaExcluir(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
@@ -373,8 +375,12 @@ export function ChatbotsList({
             </DialogTitle>
             <DialogDescription>
               {paraExcluir?.is_active
-                ? t("Este chatbot está ligado. Desligue-o antes de excluir, para não interromper quem está conversando com ele agora.")
-                : t("O chatbot some da lista junto com o histórico de conversas e as estatísticas dele. Isso não pode ser desfeito.")}
+                ? t(
+                    "Este chatbot está ligado. Desligue-o antes de excluir, para não interromper quem está conversando com ele agora.",
+                  )
+                : t(
+                    "O chatbot some da lista junto com o histórico de conversas e as estatísticas dele. Isso não pode ser desfeito.",
+                  )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

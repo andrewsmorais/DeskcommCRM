@@ -6,13 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
+import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { lerConfig, type ConfigDe } from "@/lib/chatbot/passos";
 
 type Config = ConfigDe<"inicio_rede">;
 type Rede = "instagram" | "facebook" | "tiktok" | "telegram";
-interface Conta {
+export interface Conta {
   id: string;
   rede: Rede;
   nome: string | null;
@@ -59,6 +60,7 @@ export function InicioPelaRede({
   aplicar: (parcial: Record<string, unknown>) => void;
 }) {
   const t = useT();
+  const tag = useTagDeIdioma();
   const c = lerConfig("inicio_rede", dados);
   const consulta = useQuery({
     queryKey: ["redes-diretas"],
@@ -119,11 +121,22 @@ export function InicioPelaRede({
             id="rede-publicacoes"
             className={SELECT}
             value={c.publicacoes}
-            onChange={(e) => aplicar({ publicacoes: e.target.value })}
+            onChange={(e) =>
+              aplicar({
+                publicacoes: e.target.value,
+                proxima_desde: e.target.value === "proxima" ? new Date().toISOString() : null,
+              })
+            }
           >
             <option value="todas">{t("Em todas")}</option>
+            <option value="proxima">{t("Só na próxima que eu publicar")}</option>
             <option value="escolhidas">{t("Só nas que eu marcar")}</option>
           </select>
+          {c.publicacoes === "proxima" && c.proxima_desde && (
+            <p className="text-xs text-muted-foreground">
+              {t("Vale para a primeira publicação postada depois de")} {new Date(c.proxima_desde).toLocaleString(tag, { dateStyle: "short", timeStyle: "short" })}.
+            </p>
+          )}
           {c.publicacoes === "escolhidas" &&
             (contaDasPublicacoes ? (
               <Publicacoes
@@ -210,7 +223,7 @@ export function InicioPelaRede({
   );
 }
 
-function Publicacoes({
+export function Publicacoes({
   conta,
   marcadas,
   aoMudar,

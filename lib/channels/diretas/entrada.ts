@@ -15,8 +15,8 @@ import type { SocialMessage } from "../social/parser";
 import { DADOS_DA_REDE, linkDoPerfil, type RedeDireta } from "./catalogo";
 import { acessoDaConta, type ContaLigada } from "./conta";
 import { fluxoDaRede, respostaPublica, type FluxoEscolhido } from "./gatilhos";
-import { nomeNoFacebook, responderComentarioDaPagina } from "./facebook-api";
-import { perfilDoInstagram, responderComentario } from "./instagram-api";
+import { nomeNoFacebook, publicacoesDaPagina, responderComentarioDaPagina } from "./facebook-api";
+import { perfilDoInstagram, publicacoesDoInstagram, responderComentario } from "./instagram-api";
 import { idDoComentario, type Comentario, type EventoDaRede } from "./leitura";
 
 export async function receberEvento(
@@ -159,11 +159,12 @@ async function receberComentario(
   conta: ContaLigada,
   c: Comentario,
 ): Promise<string> {
-  const fluxo = await fluxoDaRede(admin, conta, {
-    tipo: c.aoVivo ? "ao_vivo" : "comentario",
-    texto: c.texto,
-    publicacaoId: c.publicacaoId ?? undefined,
-  });
+  const fluxo = await fluxoDaRede(
+    admin,
+    conta,
+    { tipo: c.aoVivo ? "ao_vivo" : "comentario", texto: c.texto, publicacaoId: c.publicacaoId ?? undefined },
+    (desde) => publicacoesDesde(admin, rede, conta, c.publicacaoId ?? "", desde),
+  );
   if (!fluxo) return "comentario_sem_fluxo";
 
   // A reserva vem ANTES de qualquer efeito: a Meta reentrega o que demora, e a mesma
@@ -236,6 +237,32 @@ async function receberComentario(
 
   await responderEmPublico(admin, rede, conta, fluxo, c, reservaId);
   return "comentario_iniciou_fluxo";
+}
+
+/**
+ * O que a conta publicou depois de uma data, com memória curta: um post que viraliza
+ * traria centenas de comentários perguntando a mesma coisa à Meta. Publicação que ainda não
+ * está na memória faz perguntar de novo.
+ */
+const vistas = new Map<string, { ate: number; posts: { id: string; em: string | null }[] }>();
+async function publicacoesDesde(
+  admin: SupabaseClient,
+  rede: RedeDireta,
+  conta: ContaLigada,
+  publicacaoId: string,
+  desde: string,
+): Promise<{ id: string; em: string | null }[]> {
+  if (rede !== "instagram" && rede !== "facebook") return [];
+  const chave = `${conta.sessionId}:${desde}`;
+  const guardada = vistas.get(chave);
+  if (guardada && guardada.ate > Date.now() && guardada.posts.some((p) => p.id === publicacaoId))
+    return guardada.posts;
+  const acesso = await acessoDaConta(admin, { organizationId: conta.organizationId, rede, contaId: conta.contaId });
+  if (!acesso) return [];
+  const posts = await (rede === "facebook" ? publicacoesDaPagina : publicacoesDoInstagram)(acesso.token, conta.contaId, desde);
+  if (vistas.size > 500) vistas.clear();
+  vistas.set(chave, { ate: Date.now() + 10 * 60_000, posts });
+  return posts;
 }
 
 /** A resposta embaixo do comentário. Falhar aqui não desfaz a mensagem no direto. */

@@ -287,7 +287,9 @@ export const configDoPasso = {
     gatilho: z
       .enum(["comentario", "ao_vivo", "resposta_story", "mencao_story", "link"])
       .default("comentario"),
-    publicacoes: z.enum(["todas", "escolhidas"]).default("todas"),
+    /** "proxima" = a primeira publicação postada depois de `proxima_desde`, e só ela. */
+    publicacoes: z.enum(["todas", "proxima", "escolhidas"]).default("todas"),
+    proxima_desde: z.string().datetime().nullable().default(null),
     publicacao_ids: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)).max(50).default([]),
     /** Vazio = qualquer comentário (ou qualquer resposta ao story). */
     palavras: z.array(z.string().trim().min(1).max(60)).max(20).default([]),

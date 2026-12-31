@@ -260,6 +260,10 @@ export async function responderComentario(token: string, comentarioId: string, m
   );
 }
 
+/** Sem data, as 30 últimas; com data, todas as postadas depois dela (até 100). */
+export const recorte = (desde?: string): string =>
+  desde ? `limit=100&since=${Math.floor(Date.parse(desde) / 1000)}` : "limit=30";
+
 export interface Publicacao {
   id: string;
   legenda: string;
@@ -267,10 +271,10 @@ export interface Publicacao {
   link: string | null;
   em: string | null;
 }
-export async function publicacoesDoInstagram(token: string, contaId: string): Promise<Publicacao[]> {
+export async function publicacoesDoInstagram(token: string, contaId: string, desde?: string): Promise<Publicacao[]> {
   const r = await pedir(
     "instagram",
-    `${urlDaContaDoInstagram(token, contaId)}/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp&limit=30`,
+    `${urlDaContaDoInstagram(token, contaId)}/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp&${recorte(desde)}`,
     comToken(token),
   );
   return lista(r.data).flatMap((bruto) => {

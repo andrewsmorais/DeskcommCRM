@@ -71,6 +71,8 @@ export function problemasDoGrafo(grafo: Grafo): string[] {
     const c = lerConfig("inicio_rede", inicio.data);
     if (c.gatilho === "comentario" && c.publicacoes === "escolhidas" && c.publicacao_ids.length === 0)
       problemas.push('no "Iniciar pelas redes sociais", marque ao menos uma publicação ou escolha "Todas".');
+    if (c.gatilho === "comentario" && c.publicacoes === "proxima" && !c.proxima_desde)
+      problemas.push('no "Iniciar pelas redes sociais", escolha de novo "Só na próxima que eu publicar".');
     if (c.gatilho === "link" && !c.codigo)
       problemas.push('no "Iniciar pelas redes sociais", escreva o código do link.');
     if ((c.gatilho === "comentario" || c.gatilho === "ao_vivo") && mandaDuasSemEsperar(grafo, inicio.id))

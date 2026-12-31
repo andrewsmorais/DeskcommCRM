@@ -187,3 +187,14 @@ describe("eco do que a conta mandou", () => {
     expect(tabelas.messages!.at(-1)).toMatchObject({ direction: "outbound", sent_via: "external_device" });
   });
 });
+
+describe("botão de link", () => {
+  it("vira botão de verdade no direct, também na mensagem única de quem comentou", async () => {
+    await receber(comentario("c-botao"));
+    await enviar("Aqui está!\n\nAbrir: https://loja.com/x");
+    expect(chamadas.at(-1)?.corpo).toMatchObject({
+      recipient: { comment_id: "c-botao" },
+      message: { attachment: { type: "template", payload: { template_type: "button", text: "Aqui está!", buttons: [{ type: "web_url", url: "https://loja.com/x", title: "Abrir" }] } } },
+    });
+  });
+});

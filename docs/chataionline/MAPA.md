@@ -1193,3 +1193,17 @@ Pedido do dono: "fazer o que o ManyChat faz", com as conversas e os cards vindo 
   4. A trava de vocabulário interno do agente barrava resposta que citasse "Instagram", "TikTok" ou "Telegram".
   5. A mídia recebida passa a ser baixada com IP público fixado, conferindo cada redirecionamento.
 - Rede social não ocupa a vaga de WhatsApp do plano (`fn_cota_do_plano_na_escrita`).
+
+## Seguir para liberar o link, no formulário rápido (31/12/2026, Opus 5.6)
+
+Pedido do dono: liberar o link só para quem segue a conta, no molde já validado pelo ManyChat. **Entra na 2.11.0.**
+
+- **Chatbots › "Comentou, recebe no direct"** (`ComentouRecebe.tsx`): responde quatro blocos e o fluxo nasce montado, DESLIGADO. Quem
+  monta é `lib/chatbot/comentou-recebe.ts` (puro). Ordem: abertura com botão → e-mail → seguir → link → lembrete.
+- **Seguir:** condição `segue_perfil` em laço, com um segundo texto para quem tocou sem ter seguido. Só Instagram. Se o Instagram não
+  informar, o link é liberado (perder o seguidor é melhor que prender o cliente).
+- **"Só na próxima que eu publicar":** `inicio_rede.publicacoes = "proxima"` + `proxima_desde`. Lista de publicações em memória por 10 min.
+- **Lembrete:** vai a quem não RESPONDEU (não medimos clique), uma vez, até 20 horas depois.
+- **Link vira botão** no Instagram, Messenger e Telegram (`separarBotao` em `lib/channels/diretas/catalogo.ts`).
+- **Não dá para fazer:** mensagem a quem apenas começou a seguir. É teste fechado da Meta, fora da API pública.
+- **Não medido com conta real.** Telas: `evidence/redes-sociais/comentou-recebe.png` e `evidence/redes-sociais/comentou-recebe-celular.png`.

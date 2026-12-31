@@ -40,6 +40,15 @@ export function linkDoPerfil(rede: RedeDireta, usuario: string | null | undefine
   return `https://t.me/${u}`;
 }
 
+/**
+ * O "botão de link" do chatbot chega como última linha do texto ("Rótulo: https://…",
+ * depois de uma linha em branco). Estas redes têm botão de verdade: separa os dois.
+ */
+export function separarBotao(texto: string): { texto: string; rotulo: string; url: string } | null {
+  const m = /^([\s\S]*\S)\n\n([^\n:]{1,20}): (https:\/\/\S+)$/.exec(texto.trim());
+  return m ? { texto: m[1]!, rotulo: m[2]!.trim(), url: m[3]! } : null;
+}
+
 /** O prefixo do `external_id` de um comentário (não é mensagem direta: não abre janela). */
 export const PREFIXO_DO_COMENTARIO = "comentario:";
 
