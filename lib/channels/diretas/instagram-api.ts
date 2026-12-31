@@ -14,15 +14,16 @@
  */
 import { graphVersion, VERSAO_DO_INSTAGRAM_UNIFICADO } from "@/lib/graph-version";
 
+import { graphBaseUrl } from "../meta/graph-base";
 import type { AppDaRede } from "./apps";
 import type { Acesso } from "./conta";
 import { FalhaDaRede, json, lista, objeto, pedir, texto } from "./http";
 
 const API = "https://graph.instagram.com";
-const API_UNIFICADA = `https://graph.facebook.com/${VERSAO_DO_INSTAGRAM_UNIFICADO}`;
+const apiUnificada = () => graphBaseUrl(VERSAO_DO_INSTAGRAM_UNIFICADO);
 
 export const unificado = (token: string): boolean => token.startsWith("EA");
-const base = (token: string) => (unificado(token) ? API_UNIFICADA : `${API}/${graphVersion()}`);
+const base = (token: string) => (unificado(token) ? apiUnificada() : `${API}/${graphVersion()}`);
 const daConta = (token: string, contaId: string) =>
   `${base(token)}/${unificado(token) ? encodeURIComponent(contaId) : "me"}`;
 const comToken = (token: string): RequestInit => ({ headers: { Authorization: `Bearer ${token}` } });
@@ -128,11 +129,11 @@ export async function trocarCodigoUnificado(
     redirect_uri: volta,
     code: codigo.replace(/#_=?_?$/, ""),
   });
-  const token = texto((await pedir("instagram", `${API_UNIFICADA}/oauth/access_token?${q}`)).access_token);
+  const token = texto((await pedir("instagram", `${apiUnificada()}/oauth/access_token?${q}`)).access_token);
   if (!token) throw new FalhaDaRede("instagram", "sem_token", "resposta sem acesso", 200);
   const r = await pedir(
     "instagram",
-    `${API_UNIFICADA}/me/assigned_instagram_accounts?fields=id,username&limit=100`,
+    `${apiUnificada()}/me/assigned_instagram_accounts?fields=id,username&limit=100`,
     comToken(token),
   );
   const contas = lista(r.data).flatMap((bruto) => {
@@ -150,7 +151,7 @@ export async function trocarCodigoUnificado(
 export async function registrarWebhookDoInstagram(app: AppDaRede, url: string, verificacao: string): Promise<void> {
   await pedir(
     "instagram",
-    `${API_UNIFICADA}/${encodeURIComponent(app.id)}/subscriptions`,
+    `${apiUnificada()}/${encodeURIComponent(app.id)}/subscriptions`,
     json(`${app.id}|${app.segredo}`, {
       object: "instagram",
       callback_url: url,
@@ -227,7 +228,7 @@ export async function paginaDaConta(token: string, contaId: string): Promise<Pag
   try {
     const r = await pedir(
       "instagram",
-      `${API_UNIFICADA}/me/assigned_pages?fields=id,access_token,instagram_business_account&limit=100`,
+      `${apiUnificada()}/me/assigned_pages?fields=id,access_token,instagram_business_account&limit=100`,
       comToken(token),
     );
     const achada = lista(r.data).map(objeto).find((p) => texto(objeto(p.instagram_business_account).id) === contaId);
@@ -268,7 +269,7 @@ export async function enviarNoInstagram(
     try {
       const r = await pedir(
         "instagram",
-        `${API_UNIFICADA}/${encodeURIComponent(pagina.id)}/messages`,
+        `${apiUnificada()}/${encodeURIComponent(pagina.id)}/messages`,
         json(pagina.token, corpo),
       );
       const id = texto(r.message_id);
