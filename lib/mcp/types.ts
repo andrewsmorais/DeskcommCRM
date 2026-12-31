@@ -33,6 +33,11 @@ export interface McpContext {
    * compromisso de QUEM está falando.
    */
   turnContactId?: string;
+  /**
+   * Preenchido só no turno que RESPONDE ao cliente final: as listagens devolvem
+   * apenas o que é deste contato. Ver `lib/mcp/turno-com-cliente.ts`.
+   */
+  soDoContato?: string;
   organizationId: string;
   role: Role;
   actor: Actor;

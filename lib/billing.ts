@@ -46,6 +46,8 @@ export interface OrganizationBilling {
   escala_com_proposta?: boolean;
   /** Extras cobrados à parte que o dono da plataforma ligou (migration 0562). */
   extras?: ExtraCobradoAParte[];
+  /** O valor do ciclo que a recorrência cobra, em centavos (pode ser combinado). */
+  contracted_amount_cents?: number | null;
   /** Recursos que o dono tirou do plano sob medida (0607). Vazio fora do Escala. */
   recursos_desligados?: RecursoDoPlano[];
 }
@@ -91,7 +93,7 @@ export async function getOrganizationBilling(orgId: string): Promise<BillingRead
     const { data: assinatura, error } = await supabase
       .from("subscriptions")
       .select(
-        "id, updated_at, organization_id, plan_id, plan_type, status, current_period_start, current_period_end, canceled_at, asaas_subscription_id, seats, billing_cycle, limites_personalizados, troca_plano, troca_tipo, troca_efetiva_em, troca_valor_cents, troca_link, troca_pedida_em, troca_pagamento_id, extras, recursos_desligados",
+        "id, updated_at, organization_id, plan_id, plan_type, status, current_period_start, current_period_end, canceled_at, asaas_subscription_id, seats, billing_cycle, limites_personalizados, troca_plano, troca_tipo, troca_efetiva_em, troca_valor_cents, troca_link, troca_pedida_em, troca_pagamento_id, extras, recursos_desligados, contracted_amount_cents",
       )
       .eq("organization_id", orgId)
       .order("created_at", { ascending: false, nullsFirst: false })
@@ -189,6 +191,7 @@ export async function getOrganizationBilling(orgId: string): Promise<BillingRead
           (escalaComProposta(assinatura.limites_personalizados) || desligados.length > 0),
         recursos_desligados: desligados,
         extras: extrasLidos(assinatura.extras),
+        contracted_amount_cents: assinatura.contracted_amount_cents ?? null,
       },
     };
   } catch {

@@ -8,32 +8,6 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
-## [2.9.0] — 2026-12-30
-
-### Adicionado
-
-- **Aviso por e-mail antes de vencer o plano de quem paga por Pix** Quem paga a assinatura por Pix recebe um aviso 7 dias antes do vencimento, outro 5 dias antes e um no dia, com o botão para pagar. Os avisos param quando o pagamento entra e não vão para quem paga no cartão. O e-mail do plano passa a dizer se foi Pix ou cartão, e o e-mail de confirmação do cadastro traz o endereço para voltar ao sistema.
-
-- **E-mails do cliente organizados, do cadastro ao pagamento** O link para confirmar o e-mail sai logo depois da compra na página de vendas, com o e-mail cadastrado, e um lembrete vai no dia seguinte a quem não confirmou. O e-mail do plano chega depois da confirmação. Há avisos novos: Pix gerado e não pago, WhatsApp ainda não conectado, teste grátis acabando, pagamento confirmado e pagamento que não entrou. Todos os e-mails têm um visual novo e o WhatsApp de suporte.
-
-- **Abrir a conta de um cliente já com o plano que você montou** Em Gerenciar organizações, "Cliente com plano sob medida" abre a conta de um cliente com nome, e-mail, CPF e telefone, com as quantidades, os recursos e os extras escolhidos por quem administra a plataforma, com ou sem cobrança mensal pelo Asaas. O acesso chega por e-mail e vale 7 dias; a senha é criada pelo próprio cliente. O plano sob medida de uma empresa que já existe também passa a escolher recursos, e ganhou um botão que preenche tudo no máximo, sem cobrança. Quem só abriu a conta pelo painel não ocupa mais uma vaga de usuário do cliente.
-
-- **Kirvano avisa as vendas, e a Nuvemshop conecta com um código** A Kirvano entra em Webhooks › Receber dados: Pix gerado, carrinho abandonado, compra aprovada, recusada e reembolso levam o negócio à etapa certa. A Nuvemshop agora se conecta sem cadastro de parceiro: o lojista cola o endereço da loja e o código que gera no painel dela, e os pedidos (a cada 5 minutos) e os carrinhos abandonados (a cada 15) entram sozinhos. O plano Começo da Nuvemshop não oferece esse código.
-
-### Alterado
-
-- **E-mails mostram o WhatsApp e o e-mail de suporte no fim** Boas-vindas, plano, confirmação de e-mail e convite terminam com o contato de suporte da instalação (Admin › Configuração). Sem contato preenchido, saem como antes.
-
-- **Relatórios completos, distribuição de leads, permissões e auditoria em todos os planos** Essencial e Impulso passam a ter relatórios completos e metas, distribuição automática, por número e por time, permissões avançadas com telefone oculto e logs e auditoria.
-
-- **Um só e-mail de boas-vindas já com o plano, e botão do WhatsApp nos e-mails** Quem escolhe um plano recebe um único e-mail com as boas-vindas e o que o plano traz, em vez de dois. O contato de ajuda nos e-mails passou a ser um quadro verde com o número e o botão que abre a conversa no WhatsApp.
-
-### Corrigido
-
-- **Auditoria das novidades: sete correções antes de publicar** Plano sob medida, Kirvano, Nuvemshop e avisos de Pix passaram por uma auditoria de segurança. Quem fica com um plano sem cobrança não recebe mais aviso de vencimento do Pix antigo. Ao desconectar a Nuvemshop, o código da loja é apagado, e há um limite de tentativas para conectar. Loja com milhares de pedidos alterados de uma vez não para mais de ser lida, e uma loja que não responde não segura as outras. Um site que trava no meio do envio não prende mais o servidor.
-
-- **Quem está em dia não perde o acesso no dia da renovação** O período pago terminava às 21h da véspera do vencimento, antes de a cobrança acontecer, e o CRM e a IA paravam até o pagamento cair. Agora o acesso vale até o fim do dia do vencimento. A data da próxima cobrança também passou a mostrar o dia certo, na tela e no e-mail, e chatbot com passo avançado deixa de rodar em plano que não o inclui por qualquer porta.
-
 ## [2.8.1] — 2026-12-24
 
 ### Corrigido
@@ -9807,8 +9781,7 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.9.0...HEAD
-[2.9.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.8.1...v2.9.0
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.8.1...HEAD
 [2.8.1]: https://github.com/melgarafael/DeskcommCRM/compare/v2.8.0...v2.8.1
 [2.8.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.6.0...v2.7.0

@@ -153,7 +153,11 @@ describe("porta 2 — /auth/confirm não transforma revogado em dono de tenant",
     const { aplicarConvite } = await import("@/lib/auth/aplicar-convite");
     vi.mocked(aplicarConvite).mockResolvedValue({ ok: true, membershipId: "m1", mudou: true });
 
-    expect(destino(await confirmar())).toBe("/app");
+    // Tela com sessão sai pela ponte (documento nosso), não por 302: ver
+    // `lib/auth/ponte-de-volta.ts`.
+    const res = await confirmar();
+    expect(res.headers.get("location")).toBeNull();
+    expect(await res.text()).toContain('window.location.replace("/app")');
   });
 });
 

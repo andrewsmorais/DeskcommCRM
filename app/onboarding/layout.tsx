@@ -13,6 +13,9 @@ import { env } from "@/lib/env";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { getOrganizationBilling } from "@/lib/billing";
+import { decidirAcessoPeloPlano } from "@/lib/billing/exigencia";
+import { signOut } from "@/app/actions/auth/signOut";
+import { Button } from "@/components/ui/button";
 import { FalhaNaLeituraDoPlano, ResumoDoPlano } from "@/components/app/EstadoDoPlano";
 
 export default async function OnboardingLayout({ children }: { children: React.ReactNode }) {
@@ -35,6 +38,11 @@ export default async function OnboardingLayout({ children }: { children: React.R
   // falham, vê o aviso de esperar.
   const quemConfigura = (ROLE_RANK[activeOrg.role as Role] ?? 0) >= ROLE_RANK.admin;
   const leituraDoPlano = await getOrganizationBilling(activeOrg.orgId);
+  // Sem plano ativo (Pix gerado e não pago), o assistente não fecha: o WhatsApp é
+  // recusado e o atendente fica em rascunho. Vai para a tela que tem a fatura; pago,
+  // ela devolve para cá (auditoria run-11, LOGIN-5).
+  if (!decidirAcessoPeloPlano(leituraDoPlano, { isento: user.is_platform_admin }).liberado)
+    redirect("/assinatura");
 
   // Os passos que ESTA instalação oferece, com o que já foi resolvido. O
   // indicador não decide mais nada sozinho — ele desenha o que recebe.
@@ -77,6 +85,11 @@ export default async function OnboardingLayout({ children }: { children: React.R
                   .map((o) => ({ id: o.organization_id, nome: o.organization_name }))}
               />
               {isDev ? <SkipToEnd /> : null}
+              <form action={signOut}>
+                <Button type="submit" variant="ghost" size="sm">
+                  {traduzir("Sair", user.idioma)}
+                </Button>
+              </form>
             </div>
           </div>
           <div className="mx-auto w-full max-w-3xl px-4 pb-2">

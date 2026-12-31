@@ -113,6 +113,29 @@ function paraOAgente(l: LinhaDaCobranca, reaproveitada = false): CobrancaParaOAg
   };
 }
 
+/**
+ * O piso da cobrança: o MAIOR valor entre os negócios abertos do contato, e não o do
+ * mais recente — o agente também abre negócio, e um segundo de R$ 5 virava a régua.
+ * Falha de leitura recusa: sem saber o piso, não se cobra.
+ */
+async function maiorValorAberto(
+  admin: SupabaseClient,
+  organizationId: string,
+  contactId: string,
+): Promise<number> {
+  const { data, error } = await admin
+    .from("crm_leads")
+    .select("value_cents")
+    .eq("organization_id", organizationId)
+    .eq("contact_id", contactId)
+    .eq("status", "open")
+    .order("value_cents", { ascending: false, nullsFirst: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new CobrancaRecusada("erro_interno");
+  return Number((data as { value_cents: number | string | null } | null)?.value_cents ?? 0);
+}
+
 /** O negócio aberto mais recente do contato (o que a cobrança acompanha). */
 async function negocioDoContato(
   admin: SupabaseClient,
@@ -252,11 +275,11 @@ export async function criarCobrancaParaConversa(
   if (!cred) throw new CobrancaRecusada("banco_com_problema", "chave indisponível");
 
   const negocio = await negocioDoContato(admin, p.organizationId, contactId);
+  const piso = await maiorValorAberto(admin, p.organizationId, contactId);
   // Cobrar MENOS que o valor do negócio não é decisão do agente (auditoria de
   // 15/12/2026): o cliente pode convencer o modelo a gerar um link barato, pagar,
   // e o negócio iria sozinho para "Pago". Desconto passa por uma pessoa.
-  if (negocio?.value_cents && negocio.value_cents > 0 && p.valorCents < negocio.value_cents)
-    throw new CobrancaRecusada("valor_abaixo_do_negocio", emReais(negocio.value_cents));
+  if (piso > 0 && p.valorCents < piso) throw new CobrancaRecusada("valor_abaixo_do_negocio", emReais(piso));
   const descricao = p.descricao.trim().slice(0, 200) || "Pagamento";
 
   const { data: criada, error: erroAoCriar } = await admin

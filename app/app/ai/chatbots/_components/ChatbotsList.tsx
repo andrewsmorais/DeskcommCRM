@@ -100,8 +100,8 @@ export function ChatbotsList({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: nome.trim(), description: descricao.trim() || undefined }),
       });
-      const json = await res.json();
-      if (res.ok && json.data) {
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.data) {
         const modelo = MODELOS_POR_NEGOCIO.find((m) => m.id === modeloId);
         if (modelo) {
           // O fluxo nasce desligado: salvar grava o desenho direto, sem publicar nada.
@@ -123,7 +123,14 @@ export function ChatbotsList({
         setDescricao("");
         setModeloId(null);
         router.push(`/app/ai/chatbots/${json.data.id}`);
+      } else {
+        // O texto de um erro 5xx é do banco, não de gente.
+        toast.error(
+          (res.status < 500 && json?.error?.message) || t("Não foi possível criar o chatbot."),
+        );
       }
+    } catch {
+      toast.error(t("Não foi possível criar o chatbot."));
     } finally {
       setCriando(false);
     }

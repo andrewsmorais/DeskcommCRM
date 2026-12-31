@@ -493,6 +493,8 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
           // `FORA_DO_OPERADOR` (a proposta nascia na primeira mensagem).
           mao,
           log,
+          // O Operador não conversa com o cliente: segue enxergando a operação toda.
+          { interno: true },
         );
       } catch (err) {
         // Mesma doutrina do turno do Conversador: capacidade que não montou não

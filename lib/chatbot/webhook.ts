@@ -53,6 +53,20 @@ export function urlComVariaveis(url: string, dados: Record<string, string>): str
   );
 }
 
+/**
+ * A resposta do contato mexeu no CAMINHO da URL? `encodeURIComponent` não escapa
+ * o ponto, e um trecho que vira "." ou ".." faz a URL subir de pasta:
+ * `/pedidos/{{n}}` com ".." chamaria `/`. Só o trecho com variável conta — o que
+ * quem montou o fluxo escreveu fica como está.
+ */
+export function mudaOCaminho(url: string, dados: Record<string, string>): boolean {
+  // Nome de variável não tem "/" nem "?" (`reVariavel`): dá para cortar antes de preencher.
+  const caminho = url.replace(/^https?:\/\/[^/?#]*/i, "").split(/[?#]/)[0]!;
+  return caminho
+    .split("/")
+    .some((trecho) => trecho.includes("{{") && /^\.{1,2}$/.test(urlComVariaveis(trecho, dados)));
+}
+
 export function corpoDoWebhook(envio: EnvioDoWebhook, agora: Date): Record<string, unknown> {
   return {
     evento: "chatbot.webhook",
@@ -110,6 +124,8 @@ export async function chamarWebhookDoChatbot(
     ...(envio.variaveisDaEmpresa ?? {}),
   };
   const url = urlComVariaveis(c.url, vars);
+  if (mudaOCaminho(c.url, vars))
+    return { ok: false, status: null, corpo: null, erro: "variavel_muda_o_caminho" };
   try {
     assertSafeOutboundUrl(url);
     if (!opts.pularChecagemDeRede) await assertDestinoResolvidoSeguro(new URL(url).hostname);

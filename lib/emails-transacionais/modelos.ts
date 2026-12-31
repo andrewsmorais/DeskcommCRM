@@ -786,6 +786,8 @@ export function montarTrocaAgendada(
 export function montarTrocaAguardandoPagamento(
   ctx: ContextoDaTrocaPedida & {
     valorCents: number;
+    /** O dia em que a cobrança vence (perto da renovação, menos de 2 dias). */
+    vencimento?: Date | null;
     /** O link de pagamento do Asaas (já validado como https por quem chama). */
     link: string | null;
   },
@@ -807,8 +809,11 @@ export function montarTrocaAguardandoPagamento(
       },
       {
         tipo: "p",
-        texto:
-          "Assim que o pagamento for confirmado, o plano novo libera sozinho, sem você precisar fazer nada. A cobrança vence em 2 dias; se não for paga, você continua no plano de hoje.",
+        texto: `Assim que o pagamento for confirmado, o plano novo libera sozinho, sem você precisar fazer nada. ${
+          ctx.vencimento
+            ? `A cobrança vence em ${formatarVencimento(ctx.vencimento)}; se`
+            : "Se"
+        } não for paga, você continua no plano de hoje.`,
       },
       ...(ganhos.length > 0
         ? ([
@@ -1098,7 +1103,12 @@ export function montarTesteAcabando(ctx: ContextoDoPlano): EmailMontado {
 }
 
 /** O recibo de cada renovação e da primeira cobrança depois do teste. */
-export function montarPagamentoRecebido(ctx: ContextoDoPlano): EmailMontado {
+export function montarPagamentoRecebido(
+  ctx: ContextoDoPlano & {
+    /** Descida agendada paga adiantada: o pagamento já é do plano que vem. */
+    valeAPartirDe?: Date | null;
+  },
+): EmailMontado {
   const nomeDoPlano = PLANOS_COMERCIAIS[ctx.plano].nome;
   return renderizar(ctx.marca, {
     assunto: `Pagamento confirmado: plano ${nomeDoPlano}`,
@@ -1108,7 +1118,9 @@ export function montarPagamentoRecebido(ctx: ContextoDoPlano): EmailMontado {
       { tipo: "p", texto: saudacao(ctx.nome) },
       {
         tipo: "p",
-        texto: `Seu pagamento foi confirmado e o plano ${nomeDoPlano} continua ativo. Você não precisa fazer nada.`,
+        texto: ctx.valeAPartirDe
+          ? `Seu pagamento foi confirmado. Ele já é do plano ${nomeDoPlano}, que passa a valer em ${formatarVencimento(ctx.valeAPartirDe)}. Até lá, nada muda, e você não precisa fazer nada.`
+          : `Seu pagamento foi confirmado e o plano ${nomeDoPlano} continua ativo. Você não precisa fazer nada.`,
       },
       {
         tipo: "resumo",
@@ -1149,7 +1161,9 @@ export function montarPagamentoAtrasado(
           ? `O Pix do plano ${nomeDoPlano} venceu sem pagamento, então o seu acesso ainda não foi liberado. Se ainda quiser começar, é só pagar pelo botão abaixo.`
           : pix
             ? `O Pix da renovação do seu plano ${nomeDoPlano} venceu e o pagamento não chegou. Pague pelo botão abaixo para o seu atendimento não ficar parado.`
-            : `Tentamos cobrar o plano ${nomeDoPlano} no seu cartão e não deu certo. Pode ser limite, cartão vencido ou uma recusa do banco. Pague pelo botão abaixo para o seu atendimento não ficar parado.`,
+            : ctx.resumo.forma === "CREDIT_CARD"
+              ? `Tentamos cobrar o plano ${nomeDoPlano} no seu cartão e não deu certo. Pode ser limite, cartão vencido ou uma recusa do banco. Pague pelo botão abaixo para o seu atendimento não ficar parado.`
+              : `A fatura do seu plano ${nomeDoPlano} venceu e o pagamento não chegou. Pague pelo botão abaixo para o seu atendimento não ficar parado.`,
       },
       {
         tipo: "resumo",

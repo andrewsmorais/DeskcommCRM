@@ -90,6 +90,12 @@ export interface GateContext {
    */
   optedOut: boolean;
   /**
+   * Alguém assumiu, pausou a IA ou respondeu à mão enquanto o turno pensava? O turno
+   * confere isto ao abrir, mas leva até um minuto e meio: sem reler aqui, a resposta
+   * saía por cima da pessoa (auditoria run-11, AG-3). Ausente = não medido.
+   */
+  pessoaAssumiu?: boolean;
+  /**
    * Canal desta tentativa. Nenhum gate pergunta QUEM é o provider (invariante 1
    * de `docs/doctrine/restricao-de-canal.md`) — só o entrega a `capabilitiesOf`
    * para perguntar o que o canal permite.
@@ -302,6 +308,9 @@ export interface Gate {
   evaluate(ctx: GateContext): GateVerdict;
 }
 
+/** Veto de quem perdeu a vez: a conversa foi silenciada DEPOIS de o turno começar. */
+export const PESSOA_ASSUMIU = 'pessoa_assumiu';
+
 /** Gate 1 — STOP/opt-out/força-humano: veto IRREVOGÁVEL (regra dura nº 2), 1ª linha. */
 const stopGate: Gate = {
   name: 'stop',
@@ -314,7 +323,15 @@ const stopGate: Gate = {
             'o lead optou por sair do atendimento (bloqueio/opt-out irrevogável) — não é ' +
             'possível enviar nada a ele; encerre o turno sem tentar de novo.',
         }
-      : { pass: true },
+      : ctx.pessoaAssumiu === true
+        ? {
+            pass: false,
+            code: PESSOA_ASSUMIU,
+            reason:
+              'uma pessoa da equipe assumiu esta conversa enquanto você escrevia — quem responde ' +
+              'agora é ela. Não envie mais nada e encerre o turno.',
+          }
+        : { pass: true },
 };
 
 /**
@@ -1224,14 +1241,13 @@ export async function runBeforeSend(args: RunBeforeSendArgs): Promise<BeforeSend
     const bodyDoModelo =
       estilo !== null ? aplicarAjustesDeEstilo(args.body, estilo.ajustes) : args.body;
 
-    const optedOut =
-      args.optedOutThisTurn ||
-      (await readStopFlags(
-        client,
-        args.tenantId,
-        args.leadId,
-        meetingPolicy?.humanCommand === true || replyPolicy !== null,
-      ));
+    const travas = await readStopFlags(
+      client,
+      args.tenantId,
+      args.leadId,
+      meetingPolicy?.humanCommand === true || replyPolicy !== null,
+    );
+    const optedOut = args.optedOutThisTurn || travas.optedOut;
     const pacingCfg = await loadChannelKnobs(
       client,
       args.tenantId,
@@ -1284,6 +1300,8 @@ export async function runBeforeSend(args: RunBeforeSendArgs): Promise<BeforeSend
       now: args.now,
       body: bodyDoModelo,
       optedOut,
+      // A entrega do link da reunião é transacional e tem a própria régua, acima.
+      pessoaAssumiu: args.meetingDelivery === undefined && travas.pessoaAssumiu,
       provider,
       messagingWindow: { lastInboundAt, ...(args.isTemplate === true ? { isTemplate: true } : {}) },
       pacing: {
@@ -1441,16 +1459,22 @@ async function readStopFlags(
   organizationId: string,
   contactId: string,
   humanMeetingCommand = false,
-): Promise<boolean> {
-  const { rows } = await db.query<{ stopped: boolean }>(
+): Promise<{ optedOut: boolean; pessoaAssumiu: boolean }> {
+  const { rows } = await db.query<{ stopped: boolean; pessoa_assumiu?: boolean }>(
     humanMeetingCommand
       // Pessoal (0540) não recebe nem pelo encontro; "sempre humano" (0540)
-      // barra a IA como `force_human`, e nenhuma devolução a desfaz.
+      // barra a IA como `force_human`, e nenhuma devolução a desfaz. Quem mandou
+      // enviar foi uma pessoa: o silêncio da IA não vale contra ela.
       ? 'select (is_blocked or is_personal) as stopped from contacts where organization_id = $1 and id = $2'
-      : 'select (is_blocked or force_human or is_personal or ai_opt_out) as stopped from contacts where organization_id = $1 and id = $2',
+      // O silêncio é o mesmo que `isLeadInHandoff` lê na abertura do turno.
+      : `select (c.is_blocked or c.force_human or c.is_personal or c.ai_opt_out) as stopped,
+                exists (select 1 from conversations v
+                         where v.organization_id = $1 and v.contact_id = c.id
+                           and v.bot_silenced_until > now()) as pessoa_assumiu
+           from contacts c where c.organization_id = $1 and c.id = $2`,
     [organizationId, contactId],
   );
-  return rows[0]?.stopped === true;
+  return { optedOut: rows[0]?.stopped === true, pessoaAssumiu: rows[0]?.pessoa_assumiu === true };
 }
 
 /**

@@ -165,6 +165,23 @@ describe("POST /api/v1/admin/tenants/[id]/plano — plano sob medida", () => {
     expect(asaas.criadas).toHaveLength(0);
   });
 
+  it("proposta nova não herda o pagamento nem a data do plano anterior (run-11, PG-2)", async () => {
+    estado.assinatura = {
+      id: "s1",
+      plan_type: "escala",
+      status: "active",
+      asaas_subscription_id: null,
+      asaas_payment_id: "pay_antigo",
+      updated_at: "2026-12-01T00:00:00Z",
+    };
+    expect(
+      (await pedir({ ate: daqui(30), valor_mensal_cents: 19990, limites: ABAIXO })).status,
+    ).toBe(200);
+    // Com o id antigo, o cron mandava "Recebemos o seu pagamento" sem ninguém pagar.
+    expect(estado.upserts[0]).toMatchObject({ asaas_payment_id: null });
+    expect(estado.upserts[0]!.expires_at).toBe(estado.upserts[0]!.current_period_end);
+  });
+
   it("recusa zero em qualquer número", async () => {
     const res = await pedir({ ate: daqui(30), valor_mensal_cents: 19990, limites: { ...ABAIXO, whatsapp: 0 } });
     expect(res.status).toBe(422);

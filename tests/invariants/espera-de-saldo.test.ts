@@ -143,7 +143,7 @@ describe("a resposta espera a recarga sem gastar tentativa", () => {
 });
 
 describe("o aviso na Central", () => {
-  it("um só por organização, em espanhol, apontando a credencial — e fecha quando o saldo volta", async () => {
+  it("um só por organização, em espanhol, sem falar de provedor — e fecha quando o saldo volta", async () => {
     await avisarFaltaDeSaldo(pool, ORG, SEM_SALDO);
     await avisarFaltaDeSaldo(pool, ORG, SEM_SALDO);
     const { rows } = await pool.query(
@@ -154,9 +154,9 @@ describe("o aviso na Central", () => {
       {
         kind: "other",
         severity: "critical",
-        title: "La IA se quedó sin saldo en el proveedor",
-        ref_kind: "ai_provider_credential",
-        ref_id: CREDENCIAL,
+        title: "La IA está inestable",
+        ref_kind: null,
+        ref_id: null,
         status: "open",
       },
     ]);

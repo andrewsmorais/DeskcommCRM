@@ -92,6 +92,21 @@ export type MotivoDaRecusa =
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * O vencimento da cobrança da diferença: dois dias, como uma fatura comum — mas
+ * NUNCA depois da véspera da renovação. Paga depois da renovação, a diferença
+ * (calculada sobre os dias que faltavam) compraria um período INTEIRO do plano
+ * maior pelo preço do menor (auditoria de 19/11). `null` = não há tempo: a
+ * subida espera a renovação.
+ */
+export function vencimentoDaDiferenca(agora: Date, fimDoPeriodo: string | null): string | null {
+  const fim = fimDoPeriodo ? Date.parse(fimDoPeriodo) : NaN;
+  if (!Number.isFinite(fim)) return null;
+  const vespera = fim - DIA_MS;
+  if (vespera <= agora.getTime()) return null;
+  return new Date(Math.min(agora.getTime() + 2 * DIA_MS, vespera)).toISOString().slice(0, 10);
+}
+
 export function decidirTroca(p: PedidoDeTroca): DecisaoDeTroca {
   const atual = planoComercial(p.planoAtual);
   if (!atual) return { ok: false, motivo: "plano_invalido" };

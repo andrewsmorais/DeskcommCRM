@@ -9,6 +9,8 @@ import { decidirConviteDoSignup } from "@/lib/auth/convite-no-signup";
 import { modoDeCadastro } from "@/lib/auth/politica-de-cadastro";
 import { aplicarConvite } from "@/lib/auth/aplicar-convite";
 import { audit } from "@/lib/audit";
+import { respostaDePonte } from "@/lib/auth/ponte-de-volta";
+import { marcaDaSaida } from "@/lib/branding/saida";
 import { env } from "@/lib/env";
 import { origemDeRetorno } from "@/lib/auth/origem-de-retorno";
 
@@ -72,6 +74,12 @@ export async function GET(request: NextRequest) {
   // Produção usa a URL pública; dev preserva o host local que recebeu a sessão.
   const origin = origemDeRetorno(`${url.protocol}//${request.headers.get("host") ?? url.host}`, env.NEXT_PUBLIC_APP_URL, process.env.NODE_ENV === "development");
   const redirectTo = (path: string) => NextResponse.redirect(new URL(path, origin));
+  // Tela que EXIGE sessão sai pela ponte, não por 302: o clique vem do webmail (outro
+  // site) e o cookie de sessão é `Strict`, então o salto direto caía no login com a
+  // sessão já criada — a #1646, que só a volta do Google tinha fechado. As telas
+  // públicas (`/login`, `/login/reset`, aceite de convite) seguem por 302.
+  const paraTelaAutenticada = async (path: string) =>
+    respostaDePonte(path, (await marcaDaSaida(null)).nome, "Entrando no sistema…");
 
   if (!(tokenHash && type) && !code) {
     return redirectTo("/login?error=link_invalido");
@@ -200,7 +208,7 @@ export async function GET(request: NextRequest) {
       payload: decisao.payload,
       requestId,
     });
-    if (aceite.ok) return redirectTo("/app");
+    if (aceite.ok) return await paraTelaAutenticada("/app");
 
     // Convite revogado, ou banco fora: a tela de aceite continua existindo e
     // sabe explicar cada caso. Degradar para ela preserva exatamente o
@@ -230,7 +238,7 @@ export async function GET(request: NextRequest) {
   // enviado em `/get-started`, que é onde já chega quem ficou sem empresa por
   // qualquer outro caminho — uma porta só, e a trava mora na action dela
   // (`recoverOrganization`), não nesta rota.
-  if (modo === "com_aprovacao") return redirectTo("/get-started");
+  if (modo === "com_aprovacao") return await paraTelaAutenticada("/get-started");
 
   try {
     await ensureTenantForUser(usuario);
@@ -244,7 +252,7 @@ export async function GET(request: NextRequest) {
     // A sessão JÁ está firmada (o `verifyOtp`/`exchangeCodeForSession` acima
     // passou). Mandar para `/login` deixava a pessoa logada e sem organização,
     // sem nenhum caminho de volta — ver `app/actions/auth/recoverOrganization.ts`.
-    return redirectTo("/get-started");
+    return await paraTelaAutenticada("/get-started");
   }
 
   void audit({
@@ -254,5 +262,5 @@ export async function GET(request: NextRequest) {
     requestId,
   });
 
-  return redirectTo("/onboarding/welcome");
+  return await paraTelaAutenticada("/onboarding/welcome");
 }

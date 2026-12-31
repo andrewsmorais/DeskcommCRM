@@ -36,6 +36,7 @@ vi.mock('@/lib/ai/elegibilidade/consulta-pg', () => ({ decidirElegibilidadeDaCon
 vi.mock('@/lib/agent-engine/agent/turno-ja-respondido', () => ({
   ultimaInboundJaRespondida: vi.fn(async () => false),
   anotarUltimaInboundVista: vi.fn(async () => {}),
+  pessoaJaRespondeu: vi.fn(async () => false),
 }));
 vi.mock('@/lib/agent-engine/pacing/store', () => ({ loadChannelKnobs: vi.fn(async () => ({ knobs: {} })) }));
 vi.mock('@/lib/agent-engine/pacing/engine', () => ({ janelaDeEnvioAberta: () => true, proximaAberturaDaJanela: vi.fn() }));

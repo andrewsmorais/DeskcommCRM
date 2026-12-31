@@ -91,3 +91,39 @@ export async function ultimaInboundJaRespondida(
   );
   return rows[0]?.respondida === true;
 }
+
+/**
+ * Resposta que chega junto da mensagem é a saudação ou o aviso de ausência do próprio
+ * WhatsApp, não uma pessoa: ninguém lê, digita e envia em menos que isto.
+ */
+const SEGUNDOS_DA_RESPOSTA_AUTOMATICA = 15;
+
+/**
+ * `true` quando uma PESSOA (pelo CRM ou pelo celular) respondeu depois da última
+ * mensagem do cliente.
+ *
+ * O turno que esperou a loja abrir roda horas depois. O silêncio que a resposta manual
+ * abre dura no máximo uma hora, então de manhã a IA respondia de novo a pergunta que o
+ * dono já tinha respondido à noite (auditoria run-11, AG-4). Só conta mensagem de gente:
+ * a do chatbot ou da automação costuma vir ANTES da vez da IA, e calaria o turno certo.
+ */
+export async function pessoaJaRespondeu(
+  db: Queryable,
+  alvo: Pick<AlvoDoTurno, 'organizationId' | 'conversationId'>,
+): Promise<boolean> {
+  const { rows } = await db.query<{ respondida: boolean }>(
+    `with ultima as (
+       select max(coalesce(sent_at, created_at)) as em from messages
+        where organization_id = $1 and conversation_id = $2 and direction = 'inbound'
+     )
+     select exists (
+       select 1 from messages o cross join ultima u
+        where o.organization_id = $1 and o.conversation_id = $2 and o.direction = 'outbound'
+          and o.sent_via in ('user', 'external_device')
+          and o.status <> 'failed'
+          and coalesce(o.sent_at, o.created_at) >= u.em + make_interval(secs => $3)
+     ) as respondida`,
+    [alvo.organizationId, alvo.conversationId, SEGUNDOS_DA_RESPOSTA_AUTOMATICA],
+  );
+  return rows[0]?.respondida === true;
+}

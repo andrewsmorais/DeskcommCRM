@@ -32,6 +32,7 @@ vi.mock("@/lib/auth/aplicar-convite", () => ({ aplicarConvite: vi.fn() }));
 vi.mock("@/lib/auth/convite-no-signup", () => ({ decidirConviteDoSignup: vi.fn() }));
 vi.mock("@/lib/auth/provision", () => ({ ensureTenantForUser: vi.fn(async () => undefined) }));
 vi.mock("@/lib/auth/politica-de-cadastro", () => ({ modoDeCadastro: vi.fn(async () => "aberto") }));
+vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: vi.fn(async () => ({ nome: "ChatAI" })) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "http://localhost:3000" } }));
 
@@ -65,9 +66,19 @@ function requisicao(qs: string) {
   return new NextRequest(`http://localhost:3000/auth/confirm?${qs}`);
 }
 
-/** O destino do redirect, sem o host — é o que o teste realmente afirma. */
+/** O destino do redirect 302, sem o host — só para tela PÚBLICA. */
 function destino(res: Response): string {
   return new URL(res.headers.get("location") ?? "").pathname + new URL(res.headers.get("location") ?? "").search;
+}
+
+/**
+ * O destino da PONTE. Tela com sessão não pode sair por 302: o clique vem do
+ * webmail, o cookie `Strict` não viaja, e a pessoa caía no login com a sessão criada.
+ */
+async function destinoDaPonte(res: Response): Promise<string> {
+  expect(res.headers.get("location")).toBeNull();
+  expect(res.status).toBe(200);
+  return /location\.replace\("([^"]+)"\)/.exec(await res.text())?.[1] ?? "";
 }
 
 describe("GET /auth/confirm", () => {
@@ -97,7 +108,7 @@ describe("GET /auth/confirm", () => {
     expect(vi.mocked(aplicarConvite)).toHaveBeenCalledWith(
       expect.objectContaining({ userId: USUARIO.id, payload: PAYLOAD }),
     );
-    expect(destino(res)).toBe("/app");
+    expect(await destinoDaPonte(res)).toBe("/app");
     // Quem foi convidado NÃO ganha organização própria.
     expect(vi.mocked(ensureTenantForUser)).not.toHaveBeenCalled();
   });
@@ -116,8 +127,7 @@ describe("GET /auth/confirm", () => {
     const { GET } = await import("./route");
     const res = await GET(requisicao("type=signup&token_hash=ja-usado"));
 
-    expect(destino(res)).toBe("/app");
-    expect(destino(res)).not.toContain("/login");
+    expect(await destinoDaPonte(res)).toBe("/app");
   });
 
   it("link inválido E sem sessão: continua sendo recusa", async () => {
@@ -169,7 +179,7 @@ describe("GET /auth/confirm", () => {
 
     expect(vi.mocked(ensureTenantForUser)).toHaveBeenCalledWith(USUARIO);
     expect(vi.mocked(aplicarConvite)).not.toHaveBeenCalled();
-    expect(destino(res)).toBe("/onboarding/welcome");
+    expect(await destinoDaPonte(res)).toBe("/onboarding/welcome");
   });
 
   it("sem convite em instalação com_aprovacao: e-mail confirmado, mas a empresa espera o pedido", async () => {
@@ -183,7 +193,7 @@ describe("GET /auth/confirm", () => {
     const res = await GET(requisicao("type=signup&token_hash=abc"));
 
     expect(vi.mocked(ensureTenantForUser)).not.toHaveBeenCalled();
-    expect(destino(res)).toBe("/get-started");
+    expect(await destinoDaPonte(res)).toBe("/get-started");
   });
 
   it("convite válido em instalação com_aprovacao: entra direto, o convite já é a aprovação", async () => {
@@ -198,7 +208,7 @@ describe("GET /auth/confirm", () => {
     const { GET } = await import("./route");
     const res = await GET(requisicao("type=signup&token_hash=abc"));
 
-    expect(destino(res)).toBe("/app");
+    expect(await destinoDaPonte(res)).toBe("/app");
     expect(vi.mocked(ensureTenantForUser)).not.toHaveBeenCalled();
   });
 });

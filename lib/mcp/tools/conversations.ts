@@ -62,6 +62,22 @@ export const crmListConversations: McpToolDefinition<typeof listInputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
+    // Falando com um cliente, "as conversas" são as dele — nunca a caixa da empresa.
+    if (ctx.soDoContato) {
+      let query = ctx.supabase
+        .from("conversations")
+        .select(
+          "id, contact_id, channel, status, tags, last_message_preview, last_message_at, is_group",
+        )
+        .eq("organization_id", ctx.organizationId)
+        .eq("contact_id", ctx.soDoContato);
+      if (input.status) query = query.eq("status", input.status);
+      const { data, error } = await query
+        .order("last_message_at", { ascending: false, nullsFirst: false })
+        .limit(input.limit);
+      if (error) throw new Error(error.message);
+      return { conversations: data ?? [], cursor: null, has_more: false };
+    }
     const result = await listConversationsHandler(
       ctx.supabase,
       {

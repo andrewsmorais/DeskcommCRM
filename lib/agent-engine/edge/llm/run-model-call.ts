@@ -16,6 +16,7 @@ import { guardServiceTools } from "@/lib/atendimento/fronteira-server";
  * cacheWriteTokens}. Validado no ai@7 via scripts/smoke-llm.sh (modelo real) —
  * upgrade de major re-valida esses paths pelo mesmo gate (regra dura 16).
  */
+import { marcarSeForPassageira } from './falha-passageira';
 import { generateText, stepCountIs, type ModelMessage, type StopCondition, type ToolSet } from 'ai';
 import type pg from 'pg';
 import { z } from 'zod';
@@ -833,6 +834,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
       origem_da_escolha: decisao.origem,
       ...normalizarErro(err),
     });
+    marcarSeForPassageira(err);
     throw err;
   }
   const latencyMs = Date.now() - startedAt;

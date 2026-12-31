@@ -114,6 +114,25 @@ describe("criarCobrancaParaConversa e o valor do negócio", () => {
     expect(patch).not.toHaveProperty("value_cents");
   });
 
+  it("o piso é o MAIOR negócio aberto, não o mais recente (auditoria run-11, AG-6)", async () => {
+    // O agente também abre negócio: um segundo de R$ 5 não pode virar a régua do de R$ 197,90.
+    const recente = { id: "lead-2", pipeline_id: "pipe-1", stage_id: "etapa-1", status: "open", value_cents: 500 };
+    const { admin, inserts } = bancoFalso({ value_cents: 19_790 });
+    const original = (admin as unknown as { from: (t: string) => Record<string, unknown> }).from;
+    (admin as unknown as { from: unknown }).from = (tabela: string) => {
+      const b = original(tabela);
+      if (tabela !== "crm_leads") return b;
+      b.order = (coluna: string) => {
+        if (coluna === "updated_at") b.maybeSingle = async () => ({ data: recente, error: null });
+        return b;
+      };
+      return b;
+    };
+    const erro = await criarCobrancaParaConversa(admin, pedido(500)).catch((e: unknown) => e);
+    expect((erro as CobrancaRecusada).codigo).toBe("valor_abaixo_do_negocio");
+    expect(inserts).toHaveLength(0);
+  });
+
   it("negócio sem valor recebe o valor cobrado", async () => {
     const { admin } = bancoFalso({ value_cents: null });
     await criarCobrancaParaConversa(admin, pedido(9_900));

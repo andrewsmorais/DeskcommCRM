@@ -19,9 +19,15 @@ import { traduzir } from "@/lib/i18n/dicionario";
 export function JaEstaPronto({
   retrato,
   idioma,
+  iaDaPlataforma,
 }: {
   retrato: RetratoDaInstalacao;
   idioma: Idioma;
+  /**
+   * Cliente da plataforma: a IA já vem incluída, e nem provedor nem chave aparecem
+   * para ele (DECISOES-DO-DONO). `pronta` = a instalação tem a chave. Ausente = o dono.
+   */
+  iaDaPlataforma?: { pronta: boolean };
 }) {
   const t = (texto: string) => traduzir(texto, idioma);
   const itens: { pronto: boolean; texto: string }[] = [
@@ -29,7 +35,14 @@ export function JaEstaPronto({
       pronto: true,
       texto: t("Servidor no ar e banco de dados instalado"),
     },
-    {
+    iaDaPlataforma
+      ? {
+          pronto: iaDaPlataforma.pronta,
+          texto: iaDaPlataforma.pronta
+            ? t("Inteligência artificial já incluída")
+            : t("A inteligência artificial ainda está sendo preparada"),
+        }
+      : {
       // Três estados, não dois: cadastrada-e-confirmada, cadastrada-e-sendo-
       // conferida, e nenhuma. A do meio existe porque a validação roda em
       // segundo plano — e dizer "falta a chave" a quem acabou de colá-la é a

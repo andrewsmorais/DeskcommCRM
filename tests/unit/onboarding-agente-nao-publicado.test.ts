@@ -15,7 +15,7 @@
  * segundo clique não teria como duplicar nada e o teste passaria por vacuidade.
  * `listSelectableChannels` é a de verdade — é o throw dela que está sob teste.
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 interface Consulta {
   table: string;
@@ -39,6 +39,7 @@ interface Resposta {
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
 
+const quem = vi.hoisted(() => ({ ehDono: true }));
 const redirects: string[] = [];
 let responder: (c: Consulta) => Resposta;
 let responderRpc: (nome: string, args: Record<string, unknown>) => Resposta;
@@ -57,7 +58,13 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/auth/server", () => ({
   mfaEmDivida: vi.fn(async () => false),
-  loadAuthUser: vi.fn(async () => ({ id: USER, email: "dono@qa.local", full_name: "Dono" })),
+  // O dono da instalação, que escolhe a IA. O CLIENTE da plataforma é o último describe.
+  loadAuthUser: vi.fn(async () => ({
+    id: USER,
+    email: "dono@qa.local",
+    full_name: "Dono",
+    is_platform_admin: quem.ehDono,
+  })),
   resolveActiveOrg: vi.fn(async () => ({ orgId: ORG, name: "QA", role: "admin" })),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => clienteFalso() }));
@@ -971,5 +978,72 @@ describe("onboarding: qual chave o funcionário usa", () => {
     await clicar();
     expect(estado.agentes).toHaveLength(1);
     expect(estado.agentes[0]!.kind).toBe("mcp_agent");
+  });
+});
+
+/**
+ * O CLIENTE DA PLATAFORMA (auditoria run-11, LOGIN-2).
+ *
+ * Empresa nova nasce com `settings.llm.provider = "anthropic"` por gatilho, e a
+ * instalação que só tem a chave da OpenAI deixava todo comprador com o atendente em
+ * rascunho, pedindo uma chave que ele não vê nem cadastra.
+ */
+describe("onboarding: o cliente usa a IA da plataforma", () => {
+  const COMO_NASCE = {
+    settings: { llm: { provider: "anthropic", default_model: "claude-sonnet-4-6" } },
+    modelosPorProvedor: { anthropic: "claude-sonnet-9", openai: "gpt-5.4-nano" },
+  };
+  const soComAChaveDaOpenai = () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    vi.stubEnv("OPENROUTER_API_KEY", "");
+  };
+  beforeEach(() => {
+    quem.ehDono = false;
+    vi.stubEnv("PLATAFORMA_IA_PROVEDOR", "openai");
+    vi.stubEnv("PLATAFORMA_IA_MODELO", "gpt-5.4-nano");
+  });
+  afterEach(() => {
+    quem.ehDono = true;
+    vi.unstubAllEnvs();
+  });
+
+  it("só com a chave da OpenAI: o atendente sai PUBLICADO e o assistente segue", async () => {
+    const estado = montarBanco(COMO_NASCE);
+    soComAChaveDaOpenai();
+
+    expect(await clicar()).toBe("redirecionou");
+    expect(estado.versoes[0]).toMatchObject({
+      provider: "openai",
+      model: "gpt-5.4-nano",
+      credential_id: null,
+      status: "published",
+    });
+  });
+
+  it("com as duas chaves na instalação, vale a da plataforma — não a que o gatilho semeou", async () => {
+    const estado = montarBanco(COMO_NASCE);
+    await clicar();
+    expect(estado.versoes[0]).toMatchObject({ provider: "openai", model: "gpt-5.4-nano" });
+  });
+
+  it("modelo da plataforma fora do catálogo: usa o padrão do mesmo provedor", async () => {
+    vi.stubEnv("PLATAFORMA_IA_MODELO", "modelo-que-nao-existe");
+    const estado = montarBanco(COMO_NASCE);
+    await clicar();
+    expect(estado.versoes[0]).toMatchObject({ provider: "openai", model: "gpt-5.4-nano" });
+  });
+
+  it("o dono sem chave do provedor da empresa também cai na da plataforma", async () => {
+    quem.ehDono = true;
+    const estado = montarBanco(COMO_NASCE);
+    soComAChaveDaOpenai();
+    expect(await clicar()).toBe("redirecionou");
+    expect(estado.versoes[0]).toMatchObject({ provider: "openai", status: "published" });
+  });
+
+  it("controle: credencial própria e conferida da empresa continua valendo", async () => {
+    const estado = montarBanco({ ...COMO_NASCE, credencial: { id: "cred-9" } });
+    await clicar();
+    expect(estado.versoes[0]).toMatchObject({ provider: "anthropic", credential_id: "cred-9" });
   });
 });

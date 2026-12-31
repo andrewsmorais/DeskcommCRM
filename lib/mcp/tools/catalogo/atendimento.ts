@@ -19,7 +19,7 @@ export const TOOLS_ATENDIMENTO = declararTools([
     category: "read",
     rotulo: "Procurar cliente",
     explicacao:
-      "Encontra um cliente pelo nome, telefone ou e-mail, para o agente saber com quem está falando antes de responder.",
+      "Encontra um cliente pelo nome, telefone ou e-mail. Só quem organiza o sistema usa: conversando com um cliente, o agente não procura os outros.",
     oQueToca: "Cadastro de clientes",
     risco: "seguro",
     pacotes: ["atender", "vender"],

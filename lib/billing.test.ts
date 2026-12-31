@@ -100,6 +100,7 @@ describe("plano persistido da organização", () => {
         recursos_desligados: [],
         escala_com_proposta: false,
         extras: [],
+        contracted_amount_cents: null,
       },
     });
     expect(assinaturaQuery.eq).toHaveBeenCalledWith("organization_id", ORG);

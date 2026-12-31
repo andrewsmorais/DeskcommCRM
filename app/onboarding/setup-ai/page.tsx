@@ -75,7 +75,11 @@ export default async function SetupAiPage() {
         />
       ) : null}
 
-      <SetupAiForm capacidades={capacidades} conferencias={conferencias} />
+      <SetupAiForm
+        capacidades={capacidades}
+        conferencias={conferencias}
+        iaDaPlataforma={!podeEditarConfigTecnica(user)}
+      />
     </div>
   );
 }

@@ -23,8 +23,9 @@ type Linha = {
   is_active: boolean;
   rascunho?: unknown;
 };
-const estado: { atual: Linha | null; updates: Record<string, unknown>[] } = {
+const estado: { atual: Linha | null; outros: unknown[]; updates: Record<string, unknown>[] } = {
   atual: null,
+  outros: [],
   updates: [],
 };
 
@@ -38,7 +39,7 @@ function construtor() {
       estado.updates.push(payload);
       return { data: { ...estado.atual, ...payload }, error: null };
     }
-    if (neq) return { data: [], error: null };
+    if (neq) return { data: estado.outros, error: null };
     return { data: estado.atual, error: null };
   };
   Object.assign(b, {
@@ -140,6 +141,7 @@ const comAvancado = {
 };
 
 beforeEach(() => {
+  estado.outros = [];
   estado.updates = [];
 });
 
@@ -178,6 +180,34 @@ describe("PATCH /api/v1/chatbot-flows/[id] — salvar ligado e ligar rascunho", 
     expect(versoes).toEqual([
       expect.objectContaining({ flow_id: FLUXO, numero: 1, grafo: valido }),
     ]);
+  });
+
+  it("ligar devolve o que a tela precisa contar: o chatbot do mesmo número que desligou e os avisos do desenho", async () => {
+    const lembrete = {
+      nodes: [
+        ...valido.nodes,
+        {
+          id: "q",
+          type: "pedir_escolher",
+          position: { x: 0, y: 200 },
+          data: { pergunta: "Qual?", opcoes: ["A"], prazo_minutos: 5 },
+        },
+      ],
+      edges: [
+        ...valido.edges,
+        { id: "e2", source: "m", target: "q", sourceHandle: "proximo" },
+        { id: "e3", source: "q", target: "m", sourceHandle: "sem_resposta" },
+        { id: "e4", source: "q", target: "m", sourceHandle: "opcao-0" },
+        { id: "e5", source: "q", target: "m", sourceHandle: "invalida" },
+      ],
+    };
+    estado.atual = { id: FLUXO, grafo: lembrete, revisao: 1, is_active: false };
+    estado.outros = [{ id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", name: "Menu antigo", grafo: valido }];
+    const r = await PATCH(pedido({ is_active: true }), ctx);
+    expect(r.status).toBe(200);
+    const { meta } = await r.json();
+    expect(meta.desligados).toEqual(["Menu antigo"]);
+    expect(meta.avisos).toEqual([expect.stringContaining("no máximo 3 vezes")]);
   });
 
   it("duas abas: revisão diferente da gravada é recusada (409), sem gravar", async () => {

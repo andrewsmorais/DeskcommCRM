@@ -36,6 +36,7 @@ import {
   cicloValido,
   decidirTroca,
   precoDoCiclo,
+  vencimentoDaDiferenca,
   type PrecosDoPlano,
 } from "@/lib/billing/troca-de-plano";
 import { excessosParaOPlano, frasesDoExcesso, lerUsoDoPlano } from "@/lib/billing/uso-do-plano";
@@ -172,21 +173,17 @@ async function precosDoCatalogo(
   return slugs.every((s) => mapa.has(s)) ? mapa : null;
 }
 
-const DIA_MS = 24 * 60 * 60 * 1000;
-
 /**
- * O vencimento da cobrança da diferença: dois dias, como uma fatura comum — mas
- * NUNCA depois da véspera da renovação. Paga depois da renovação, a diferença
- * (calculada sobre os dias que faltavam) compraria um período INTEIRO do plano
- * maior pelo preço do menor (auditoria de 19/11). `null` = não há tempo: a
- * subida espera a renovação.
+ * O que a recorrência cobra HOJE por ciclo: o preço contratado, que pode ser um
+ * combinado com o dono. O da tabela só entra quando a assinatura não o traz.
  */
-function vencimentoDaDiferenca(agora: Date, fimDoPeriodo: string | null): string | null {
-  const fim = fimDoPeriodo ? Date.parse(fimDoPeriodo) : NaN;
-  if (!Number.isFinite(fim)) return null;
-  const vespera = fim - DIA_MS;
-  if (vespera <= agora.getTime()) return null;
-  return new Date(Math.min(agora.getTime() + 2 * DIA_MS, vespera)).toISOString().slice(0, 10);
+function valorContratado(b: OrganizationBilling, precoDaTabela: number): number {
+  const v = b.contracted_amount_cents;
+  // Descida já vencida e ainda não consolidada: o contratado é o do plano antigo.
+  const doPlanoEmVigor = !b.plan_type || b.plan_type === b.plan_slug;
+  return doPlanoEmVigor && typeof v === "number" && Number.isInteger(v) && v > 0
+    ? v
+    : precoDaTabela;
 }
 
 /**
@@ -314,14 +311,18 @@ export async function POST(req: Request) {
     }
     const subId = b.asaas_subscription_id;
     const precoAtualDoCiclo = cicloValido(b.billing_cycle)
-      ? precoDoCiclo(precos.get(atual)!, b.billing_cycle)
+      ? valorContratado(b, precoDoCiclo(precos.get(atual)!, b.billing_cycle))
       : decisao.novoValorDoCicloCents;
     // Um downgrade que já venceu e a renovação ainda não consolidou: o plano em
     // vigor (`atual`) entra na assinatura junto com a troca nova, senão o
     // plano antigo voltaria a valer assim que a troca antiga fosse sobrescrita.
     const consolidar =
       b.plan_type && b.plan_type !== atual
-        ? { plan_type: atual, plan_id: precos.get(atual)!.id }
+        ? {
+            plan_type: atual,
+            plan_id: precos.get(atual)!.id,
+            contracted_amount_cents: precoAtualDoCiclo,
+          }
         : {};
     let trava: Trava | null = null;
     const gravar = (campos: Record<string, unknown>) =>
@@ -618,7 +619,7 @@ export async function DELETE() {
       try {
         await atualizarValorDaAssinatura(
           b.asaas_subscription_id,
-          precoDoCiclo(precos.get(atual)!, b.billing_cycle),
+          valorContratado(b, precoDoCiclo(precos.get(atual)!, b.billing_cycle)),
         );
       } catch (e) {
         await soltarATrava();

@@ -1,5 +1,17 @@
 /**
- * PROVEDOR SEM SALDO — a resposta ESPERA a recarga, em vez de morrer.
+ * PROVEDOR SEM SALDO OU FORA DO AR — a resposta ESPERA, em vez de morrer.
+ *
+ * ## Fora do ar (auditoria run-11, AG-5)
+ *
+ * O texto abaixo nasceu da falta de saldo, e a queda do provedor caía no mesmo buraco:
+ * 5 tentativas em dois minutos e meio, tarefa morta, cliente sem resposta. Agora erro
+ * 5xx, 429 e rede (marcados por quem chamou a IA, `edge/llm/falha-passageira.ts`)
+ * esperam do mesmo jeito, só que começando de perto: quase toda queda dura segundos.
+ *
+ * ## Quem lê o aviso
+ *
+ * A empresa lê que a IA está instável e o que fazer agora; provedor, saldo e erro vão
+ * só ao dono da plataforma (`db/aviso-ao-dono.ts`), que é quem recarrega.
  *
  * ## O que acontecia
  *
@@ -42,20 +54,64 @@ import type pg from 'pg';
 import { traduzir } from '@/lib/i18n/dicionario';
 import { normalizarIdioma } from '@/lib/i18n/idiomas';
 
+import { avisarDonoDaPlataforma, encerrarAvisoAoDono } from '../db/aviso-ao-dono';
 import { insertInboxItem } from '../db/repository';
+import { foiFalhaPassageiraDoProvedor } from '../edge/llm/falha-passageira';
+import { redigirMensagemDoProvedor } from '../edge/llm/run-model-call';
 import { rescheduleJob, type JobRow, type Queryable } from './queue';
 
-/** Teto da espera, contado da criação do job. */
+/** Teto da espera, contado do início da espera. */
 export const JANELA_DA_ESPERA_MS = 6 * 60 * 60_000;
+
+/** No payload do job: quando ESTA espera começou. */
+const CHAVE_DO_INICIO = 'espera_do_provedor_desde';
+
+type JobEsperando = Pick<JobRow, 'created_at'> & { payload?: Record<string, unknown> };
+
+/**
+ * Desde quando a resposta espera o provedor. Não é a criação do job: um turno adiado
+ * para a abertura da loja já nasce "velho", e perderia a espera inteira.
+ */
+function esperandoHa(job: JobEsperando, agora: number): number {
+  const marcado = job.payload?.[CHAVE_DO_INICIO];
+  return agora - new Date(typeof marcado === 'string' ? marcado : job.created_at).getTime();
+}
+
+/** Marca o início da espera na primeira falha do provedor. Muda também o `job` em mãos. */
+export async function marcarInicioDaEspera(
+  db: Queryable,
+  job: Pick<JobRow, 'id' | 'last_error' | 'payload'>,
+  err: unknown,
+  agora: number = Date.now(),
+): Promise<void> {
+  if (provedorSemSaldo(err) === null && !foiFalhaPassageiraDoProvedor(err)) return;
+  if (esperouPorSaldo(job) && typeof job.payload[CHAVE_DO_INICIO] === 'string') return;
+  const inicio = new Date(agora).toISOString();
+  job.payload = { ...job.payload, [CHAVE_DO_INICIO]: inicio };
+  await db.query('update job_queue set payload = payload || $2::jsonb where id = $1', [
+    job.id,
+    JSON.stringify({ [CHAVE_DO_INICIO]: inicio }),
+  ]);
+}
 
 /** Marca no `last_error` do job que está esperando saldo (é o que o distingue na volta). */
 export const PREFIXO_DA_ESPERA = 'aguardando saldo do provedor de IA: ';
 
-/** Título do aviso na Central, em português — a chave do dicionário. */
-export const TITULO_DO_AVISO = 'A IA está sem saldo no provedor';
+/** A mesma marca, para quem espera o provedor voltar ao ar. */
+export const PREFIXO_DA_ESPERA_POR_QUEDA = 'aguardando o provedor de IA voltar: ';
+
+/** Queda mais curta que isto se resolve sozinha: não vira aviso. */
+export const QUEDA_QUE_VIRA_AVISO_MS = 3 * 60_000;
+
+/** Título do aviso da EMPRESA, em português — a chave do dicionário. Sem provedor. */
+export const TITULO_DO_AVISO = 'A IA está com uma instabilidade';
 
 const CORPO_DO_AVISO =
-  'As respostas aos clientes estão esperando. Recarregue o saldo na conta do provedor: elas saem sozinhas quando o saldo voltar, durante até 6 horas. Depois disso, a conversa que não foi respondida aparece aqui na Central.';
+  'As respostas automáticas aos clientes estão demorando. Já fomos avisados: elas saem sozinhas quando tudo voltar. Se alguém precisar de resposta agora, responda você pela conversa.';
+
+/** Títulos do aviso do DONO. O corpo leva o provedor e o erro. */
+export const TITULO_DO_DONO_SEM_SALDO = 'A conta do provedor de IA está sem saldo';
+export const TITULO_DO_DONO_FORA_DO_AR = 'O provedor de IA está falhando';
 
 /**
  * As frases com que cada provedor diz "sem crédito". São frases e não o status
@@ -89,12 +145,23 @@ export function provedorSemSaldo(err: unknown): 'anthropic' | 'openai' | null {
 
 /** O job deve esperar a recarga? Só se o erro é falta de saldo e o teto não venceu. */
 export function deveEsperarSaldo(
-  job: Pick<JobRow, 'created_at'>,
+  job: JobEsperando,
   err: unknown,
   agora: number = Date.now(),
 ): boolean {
   if (provedorSemSaldo(err) === null) return false;
-  return agora - new Date(job.created_at).getTime() < JANELA_DA_ESPERA_MS;
+  return esperandoHa(job, agora) < JANELA_DA_ESPERA_MS;
+}
+
+/** Saldo ou queda: o job espera em vez de gastar as tentativas curtas da fila? */
+export function deveEsperarProvedor(
+  job: JobEsperando,
+  err: unknown,
+  agora: number = Date.now(),
+): boolean {
+  if (deveEsperarSaldo(job, err, agora)) return true;
+  if (provedorSemSaldo(err) !== null || !foiFalhaPassageiraDoProvedor(err)) return false;
+  return esperandoHa(job, agora) < JANELA_DA_ESPERA_MS;
 }
 
 /**
@@ -102,20 +169,28 @@ export function deveEsperarSaldo(
  * recarrega logo é respondido logo), 10 min depois (sem encher `llm_calls` de
  * recusas durante horas).
  */
-export function intervaloDaEspera(job: Pick<JobRow, 'created_at'>, agora: number = Date.now()): number {
-  const esperando = agora - new Date(job.created_at).getTime();
+export function intervaloDaEspera(
+  job: JobEsperando,
+  agora: number = Date.now(),
+  err?: unknown,
+): number {
+  const esperando = esperandoHa(job, agora);
+  // Queda costuma durar segundos: nos primeiros minutos, tenta de perto.
+  if (err !== undefined && provedorSemSaldo(err) === null && esperando < QUEDA_QUE_VIRA_AVISO_MS)
+    return 20_000;
   return esperando < 30 * 60_000 ? 2 * 60_000 : 10 * 60_000;
 }
 
-/** Este job voltou de uma espera de saldo? */
+/** Este job voltou de uma espera do provedor (saldo ou queda)? */
 export function esperouPorSaldo(job: Pick<JobRow, 'last_error'>): boolean {
-  return job.last_error?.startsWith(PREFIXO_DA_ESPERA) ?? false;
+  const motivo = job.last_error ?? '';
+  return motivo.startsWith(PREFIXO_DA_ESPERA) || motivo.startsWith(PREFIXO_DA_ESPERA_POR_QUEDA);
 }
 
 /** Devolve o job à fila sem gastar tentativa, marcado como "esperando saldo". */
 export async function adiarAteORecarregar(
   db: Queryable,
-  job: Pick<JobRow, 'id' | 'created_at'>,
+  job: Pick<JobRow, 'id'> & JobEsperando,
   workerId: string,
   err: unknown,
   acquiredAt?: string,
@@ -123,8 +198,8 @@ export async function adiarAteORecarregar(
 ): Promise<JobRow | null> {
   const motivo = (mensagens(err)[0] ?? '').split('\n', 1)[0] ?? '';
   return rescheduleJob(db, job.id, workerId, {
-    delayMs: intervaloDaEspera(job, agora),
-    reason: PREFIXO_DA_ESPERA + motivo,
+    delayMs: intervaloDaEspera(job, agora, err),
+    reason: (provedorSemSaldo(err) !== null ? PREFIXO_DA_ESPERA : PREFIXO_DA_ESPERA_POR_QUEDA) + motivo,
     acquiredAt,
   });
 }
@@ -161,26 +236,24 @@ async function idiomaDaOrganizacao(db: Queryable, orgId: string) {
 }
 
 /**
- * Abre o aviso na Central — um por organização enquanto estiver aberto. Aponta
- * para a credencial da organização daquele provedor quando ela existe; com a
- * chave da instalação (sem linha em `ai_provider_credentials`) o aviso fica sem
- * destino e o corpo diz o que fazer.
+ * Um aviso por empresa, neutro, e um só para o dono da plataforma, com a causa. A queda
+ * curta não avisa ninguém: `job` diz há quanto tempo a resposta espera.
  */
 export async function avisarFaltaDeSaldo(
   db: Pick<pg.Pool, 'query'>,
   orgId: string,
   err: unknown,
+  job?: JobEsperando,
+  agora: number = Date.now(),
 ): Promise<void> {
-  const provedor = provedorSemSaldo(err);
+  const semSaldo = provedorSemSaldo(err);
+  if (
+    semSaldo === null &&
+    job !== undefined &&
+    esperandoHa(job, agora) < QUEDA_QUE_VIRA_AVISO_MS
+  )
+    return;
   const idioma = await idiomaDaOrganizacao(db, orgId);
-  const { rows } = await db.query<{ id: string }>(
-    `select id from ai_provider_credentials
-      where organization_id = $1 and provider = $2 and is_active
-      order by updated_at desc
-      limit 1`,
-    [orgId, provedor],
-  );
-  const credencial = rows[0]?.id;
   await insertInboxItem(
     db,
     orgId,
@@ -188,10 +261,28 @@ export async function avisarFaltaDeSaldo(
       kind: 'other',
       severity: 'critical',
       title: traduzir(TITULO_DO_AVISO, idioma),
-      body: `${traduzir(CORPO_DO_AVISO, idioma)}${provedor ? `\n${traduzir('Provedor', idioma)}: ${provedor}` : ''}`,
-      ...(credencial ? { refKind: 'ai_provider_credential', refId: credencial } : {}),
+      body: traduzir(CORPO_DO_AVISO, idioma),
     },
     'kind_e_titulo',
+  );
+  await avisarDonoDaPlataforma(
+    db,
+    semSaldo !== null
+      ? {
+          titulo: TITULO_DO_DONO_SEM_SALDO,
+          corpo:
+            `As respostas da IA estão paradas. Recarregue o saldo na conta do provedor (${semSaldo}): ` +
+            'elas saem sozinhas quando ele voltar, durante até 6 horas.',
+          organizationId: orgId,
+          refKind: 'ai_provider_credential',
+        }
+      : {
+          titulo: TITULO_DO_DONO_FORA_DO_AR,
+          corpo:
+            'As respostas estão esperando o provedor voltar, durante até 6 horas. ' +
+            `Erro: ${redigirMensagemDoProvedor(mensagens(err)[0] ?? '').slice(0, 300)}`,
+          organizationId: orgId,
+        },
   );
 }
 
@@ -207,5 +298,6 @@ export async function encerrarAvisoDeFaltaDeSaldo(db: Queryable, orgId: string):
       where organization_id = $1 and kind = 'other' and status = 'open' and title = $2`,
     [orgId, traduzir(TITULO_DO_AVISO, idioma)],
   );
+  await encerrarAvisoAoDono(db, [TITULO_DO_DONO_SEM_SALDO, TITULO_DO_DONO_FORA_DO_AR]);
   return rowCount ?? 0;
 }

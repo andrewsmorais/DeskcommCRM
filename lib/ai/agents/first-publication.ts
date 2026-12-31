@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { capacidadesPadraoDoOnboarding } from "./capacidades-padrao";
 import { escolherModeloDoProvedor } from "./escolher-modelo";
 import { chaveDePlataforma } from "@/lib/ai/runtime/agent";
+import { configTecnicaDaPlataforma } from "@/lib/ai/agents/config-tecnica";
 import { publishAgentVersion } from "./publish";
 interface AgenteDoOnboarding {
   id: string;
@@ -88,6 +89,8 @@ export async function publishFirstVersion(
   systemPrompt: string,
   userId: string,
   selection?: { channelId: string; provider: string; model: string; credentialId: string | null },
+  /** Quem publica não escolhe a IA (cliente da plataforma): vale a da instalação. */
+  opts: { iaDaPlataforma?: boolean } = {},
 ): Promise<PublishOutcome> {
   // Já publicado numa passagem anterior: republicar colidiria com
   // `ai_agent_versions_unique_number` sem ganhar nada.
@@ -123,11 +126,9 @@ export async function publishFirstVersion(
     .maybeSingle();
   if (orgErr) return { published: false, reason: "failed", message: orgErr.message };
 
-  // Só LEITURA daqui para baixo: depois da decisão da #1007, a escolha do
-  // onboarding é gravada na EMPRESA (no passo da chave, `chaveDaIa.ts`) e a
-  // publicação não move mais o provedor — o que ela escolhe é por onde publica,
-  // e por isso `const` (o `let` era de quando este passo adotava outra chave).
-  const provider = selection?.provider ?? provedorDaInstalacao(org?.settings);
+  // A escolha do onboarding é gravada na EMPRESA (no passo da chave,
+  // `chaveDaIa.ts`, #1007). O único desvio é o da IA da plataforma, logo abaixo.
+  let provider = selection?.provider ?? provedorDaInstalacao(org?.settings);
 
   /*
    * ⚠️ QUAL CHAVE ESTA VERSÃO USA — e por que o provedor NÃO muda mais aqui.
@@ -199,6 +200,21 @@ export async function publishFirstVersion(
   }
 
 
+  // A IA DA PLATAFORMA (auditoria run-11, LOGIN-2). Toda empresa nasce com
+  // `settings.llm.provider = 'anthropic'` por gatilho, sem ninguém ter escolhido, e
+  // a instalação que só tem a chave de outro provedor deixava TODO cliente novo com
+  // o atendente em rascunho, pedindo uma chave que ele não vê nem cadastra. Sem
+  // credencial própria, a escolha é da plataforma — a mesma régua de
+  // `travarConfigTecnica` e do turno (`run-model-call.ts`). Para o dono, que escolhe,
+  // ela só entra quando o provedor da empresa não tem chave nenhuma.
+  const plataforma = configTecnicaDaPlataforma();
+  const usaIaDaPlataforma =
+    !selection &&
+    !credentialId &&
+    Boolean(chaveDePlataforma(plataforma.provider)) &&
+    (opts.iaDaPlataforma === true || !chaveDePlataforma(provider));
+  if (usaIaDaPlataforma) provider = plataforma.provider;
+
   // O modelo daquele provedor. Não existe fallback literal: um id de outro
   // provedor (ou inventado) produz o pior desfecho do produto — o agente
   // responde texto plausível e nunca cria o lead nem move o card.
@@ -222,7 +238,13 @@ export async function publishFirstVersion(
   if (!escolha.escolhido) {
     return { published: false, reason: "no_model", provider, motivo: escolha.motivo };
   }
-  const modelId = selection?.model ?? escolha.modelId;
+  // O modelo da plataforma só vale se está no catálogo: `fn_publish_ai_agent_version`
+  // recusa o que não está, e aí a escolha automática do mesmo provedor assume.
+  const daPlataforma =
+    usaIaDaPlataforma && (modelos ?? []).some((m) => m.model_id === plataforma.model)
+      ? plataforma.model
+      : null;
+  const modelId = selection?.model ?? daPlataforma ?? escolha.modelId;
   if (selection && !(modelos ?? []).some((m) => m.model_id === modelId && m.supports_tools))
     return { published: false, reason: "failed", message: "model_not_found" };
 

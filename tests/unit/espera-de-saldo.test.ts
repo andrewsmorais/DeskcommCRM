@@ -20,13 +20,16 @@ import {
   PREFIXO_DA_ESPERA,
   adiarAteORecarregar,
   avisarFaltaDeSaldo,
+  deveEsperarProvedor,
   deveEsperarSaldo,
+  marcarInicioDaEspera,
   encerrarAvisoDeFaltaDeSaldo,
   esperouPorSaldo,
   intervaloDaEspera,
   jaNaoHaOQueResponder,
   provedorSemSaldo,
 } from "@/lib/agent-engine/queue/espera-de-saldo";
+import { marcarSeForPassageira } from "@/lib/agent-engine/edge/llm/falha-passageira";
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
 
 const ANTHROPIC =
@@ -104,6 +107,44 @@ function bancoFalso(respostas: Array<[RegExp, Record<string, unknown>[]]> = []) 
   return { db: db as typeof db & Pick<pg.Pool, "query">, consultas };
 }
 
+describe("provedor fora do ar (auditoria run-11, AG-5)", () => {
+  const passageiro = (e: Error & { statusCode?: number; lastError?: unknown }) => {
+    marcarSeForPassageira(e);
+    return e;
+  };
+  const doProvedor = (statusCode: number) => passageiro(Object.assign(new Error("falhou"), { statusCode }));
+
+  it("5xx, 429 e rede esperam; erro de pedido e chave recusada seguem o caminho curto", () => {
+    expect(deveEsperarProvedor(criadoHa(0), doProvedor(503), AGORA)).toBe(true);
+    expect(deveEsperarProvedor(criadoHa(0), doProvedor(429), AGORA)).toBe(true);
+    expect(deveEsperarProvedor(criadoHa(0), passageiro(new Error("fetch failed")), AGORA)).toBe(true);
+    // O SDK embrulha a última falha depois das tentativas dele.
+    const embrulhado = Object.assign(new Error("Failed after 3 attempts"), { lastError: doProvedor(500) });
+    expect(deveEsperarProvedor(criadoHa(0), passageiro(embrulhado), AGORA)).toBe(true);
+    expect(deveEsperarProvedor(criadoHa(0), doProvedor(400), AGORA)).toBe(false);
+    expect(deveEsperarProvedor(criadoHa(0), doProvedor(401), AGORA)).toBe(false);
+  });
+
+  it("a mesma frase vinda do banco ou do WhatsApp, sem a marca, não espera horas", () => {
+    expect(deveEsperarProvedor(criadoHa(0), new Error("fetch failed"), AGORA)).toBe(false);
+  });
+
+  it("tenta de perto no começo e para de esperar no teto", () => {
+    expect(intervaloDaEspera(criadoHa(0), AGORA, doProvedor(503))).toBe(20_000);
+    expect(intervaloDaEspera(criadoHa(10 * 60_000), AGORA, doProvedor(503))).toBe(120_000);
+    expect(deveEsperarProvedor(criadoHa(JANELA_DA_ESPERA_MS), doProvedor(503), AGORA)).toBe(false);
+  });
+
+  it("turno adiado a noite toda conta a espera da primeira falha, não da criação", async () => {
+    const { db } = bancoFalso();
+    const job = { id: "j", last_error: null, payload: {}, ...criadoHa(12 * 60 * 60_000) } as unknown as JobRow;
+    const erro = doProvedor(503);
+    await marcarInicioDaEspera(db, job, erro, AGORA);
+    expect(deveEsperarProvedor(job, erro, AGORA)).toBe(true);
+    expect(deveEsperarProvedor(job, erro, AGORA + JANELA_DA_ESPERA_MS)).toBe(false);
+  });
+});
+
 describe("o que vai para o banco", () => {
   const job = { id: "job-1", created_at: new Date(AGORA) } as Pick<JobRow, "id" | "created_at">;
 
@@ -124,44 +165,34 @@ describe("o que vai para o banco", () => {
     expect(consultas[0]?.params).toEqual(["conv-1", "org-1"]);
   });
 
-  it("o aviso nasce no idioma da organização, aponta a credencial e não se repete", async () => {
-    const { db, consultas } = bancoFalso([
-      [/from organizations/, [{ locale: "es" }]],
-      [/from ai_provider_credentials/, [{ id: "cred-1" }]],
-    ]);
+  const DONO: [RegExp, Record<string, unknown>[]] = [/from platform_admins/, [{ organization_id: "org-dono", email: null }]];
+  const avisos = (consultas: { sql: string; params: unknown[] }[]) =>
+    consultas.filter((c) => /insert into agent_inbox_items/.test(c.sql)).map((c) => c.params);
+
+  it("a empresa lê um aviso neutro, no idioma dela, e um só; a causa vai ao dono da plataforma", async () => {
+    const { db, consultas } = bancoFalso([[/select locale/, [{ locale: "es" }]], DONO]);
     await avisarFaltaDeSaldo(db, "org-1", new Error(ANTHROPIC));
-    expect(consultas[1]?.params).toEqual(["org-1", "anthropic"]);
-    const insert = consultas[2]!;
-    expect(insert.sql).toMatch(/where not exists/);
-    expect(insert.params.slice(0, 7)).toEqual([
-      "org-1",
-      "other",
-      "critical",
-      "La IA se quedó sin saldo en el proveedor",
-      expect.stringContaining("Recarga el saldo en la cuenta del proveedor"),
-      "ai_provider_credential",
-      "cred-1",
-    ]);
-    expect(insert.params[4]).toMatch(/Proveedor: anthropic$/);
-    // dedupe por kind + título: um aviso aberto por organização
-    expect(insert.params.slice(7)).toEqual([false, true]);
+    const [empresa, dono] = avisos(consultas);
+    expect(empresa!.slice(0, 4)).toEqual(["org-1", "other", "critical", "La IA está inestable"]);
+    expect(String(empresa![4])).not.toMatch(/anthropic|openai|proveedor|saldo/i);
+    expect(empresa!.slice(7)).toEqual([false, true]); // um aberto por título
+    expect(dono!.slice(0, 4)).toEqual(["org-dono", "other", "critical", "A conta do provedor de IA está sem saldo"]);
+    expect(String(dono![4])).toMatch(/anthropic/);
   });
 
-  it("com a chave da instalação (sem credencial da organização) o aviso nasce sem destino", async () => {
-    const { db, consultas } = bancoFalso([[/from organizations/, [{ locale: null }]]]);
-    await avisarFaltaDeSaldo(db, "org-1", new Error(ANTHROPIC));
-    expect(consultas[2]?.params.slice(3, 7)).toEqual([
-      "A IA está sem saldo no provedor",
-      expect.stringContaining("Provedor: anthropic"),
-      null,
-      null,
-    ]);
+  it("queda curta não avisa ninguém; a que passa de 3 minutos avisa os dois", async () => {
+    const queda = new Error("The server had an error processing your request");
+    const { db, consultas } = bancoFalso([DONO]);
+    await avisarFaltaDeSaldo(db, "org-1", queda, { created_at: new Date(AGORA - 60_000) }, AGORA);
+    expect(consultas).toHaveLength(0);
+    await avisarFaltaDeSaldo(db, "org-1", queda, { created_at: new Date(AGORA - 4 * 60_000) }, AGORA);
+    expect(avisos(consultas).map((p) => p[0])).toEqual(["org-1", "org-dono"]);
   });
 
   it("encerrar fecha o aviso aberto da organização pelo título no idioma dela", async () => {
     const { db, consultas } = bancoFalso([[/from organizations/, [{ locale: "es" }]]]);
     await encerrarAvisoDeFaltaDeSaldo(db, "org-1");
     expect(consultas[1]?.sql).toMatch(/set status = 'resolved', resolved_at = now\(\)/);
-    expect(consultas[1]?.params).toEqual(["org-1", "La IA se quedó sin saldo en el proveedor"]);
+    expect(consultas[1]?.params).toEqual(["org-1", "La IA está inestable"]);
   });
 });

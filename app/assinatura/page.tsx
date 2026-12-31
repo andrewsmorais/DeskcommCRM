@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { signOut } from "@/app/actions/auth/signOut";
+import { OutrasOrganizacoes } from "@/app/onboarding/_components/OutrasOrganizacoes";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
@@ -118,6 +120,19 @@ export default async function AssinaturaPage() {
             </p>
           )}
 
+          {/* Esta tela fica fora de /app, sem o seletor do topo: quem participa de
+              outra empresa precisa de uma porta até ela. */}
+          {user.support ? null : (
+            <OutrasOrganizacoes
+              outras={user.organizations
+                .filter(
+                  (o) =>
+                    o.organization_id !== activeOrg.orgId && o.organization_status !== "suspended",
+                )
+                .map((o) => ({ id: o.organization_id, nome: o.organization_name }))}
+            />
+          )}
+
           <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border pt-4 text-sm">
             {administra ? (
               <Link
@@ -127,12 +142,14 @@ export default async function AssinaturaPage() {
                 {t("Baixar meus dados")}
               </Link>
             ) : null}
-            <Link
-              href="/login"
-              className="text-muted-foreground underline underline-offset-4 hover:text-foreground"
-            >
-              {t("Sair")}
-            </Link>
+            <form action={signOut}>
+              <button
+                type="submit"
+                className="text-muted-foreground underline underline-offset-4 hover:text-foreground"
+              >
+                {t("Sair")}
+              </button>
+            </form>
           </div>
         </Card>
       </main>

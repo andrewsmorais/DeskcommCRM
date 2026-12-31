@@ -84,6 +84,7 @@ import { createOperatorTurnHandler } from "@/lib/agent-engine/agent/operator-tur
 import { completeTurnForEnrollment, createPgAdminClient } from "@/lib/followup/turn-bridge";
 import { seedPlatformPlaybook } from "@/lib/agent-engine/agent/playbook-seed";
 import { runCronLoop } from "@/lib/agent-engine/cron/scheduler";
+import { avisarDonoDaPlataforma } from "@/lib/agent-engine/db/aviso-ao-dono";
 import { createPool } from "@/lib/agent-engine/db/pool";
 import {
   carregarComportamentoPorPool,
@@ -97,7 +98,10 @@ import { runVoiceCallsBridgeLoop } from "@/lib/wacalls/events-bridge";
 import { runSessionWatchdogLoop } from "@/lib/agent-engine/edge/crm/session-reconciler";
 import { runHealthLoop } from "@/lib/agent-engine/health/circuit";
 import { runFlywheelLoop } from "@/lib/agent-engine/flywheel/live";
-import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/run-model-call";
+import {
+  llmEdgeConfigFromEnv,
+  redigirMensagemDoProvedor,
+} from "@/lib/agent-engine/edge/llm/run-model-call";
 import { loadEnv, type Env } from "@/lib/agent-engine/env";
 import { urlDoSupabaseNoServidor } from "@/lib/supabase/url-do-servidor";
 import { createLogger, type Logger } from "@/lib/agent-engine/obs/logger";
@@ -111,10 +115,11 @@ import { rodarLoopDaFila } from "@/lib/agent-engine/queue/loop";
 import {
   adiarAteORecarregar,
   avisarFaltaDeSaldo,
-  deveEsperarSaldo,
+  deveEsperarProvedor,
   encerrarAvisoDeFaltaDeSaldo,
   esperouPorSaldo,
   jaNaoHaOQueResponder,
+  marcarInicioDaEspera,
 } from "@/lib/agent-engine/queue/espera-de-saldo";
 import {
   cancelJob,
@@ -521,14 +526,19 @@ export async function startWorker(
       // Conta do provedor sem crédito: a resposta espera a recarga, sem gastar
       // tentativa, até o teto de `espera-de-saldo.ts` — e a Central diz a causa.
       // Passado o teto, segue o caminho comum abaixo (`failJob` → `job_dead`).
-      if (deveEsperarSaldo(job, err)) {
-        log.warn("provedor de IA sem saldo — resposta esperando a recarga", {
+      try {
+        await marcarInicioDaEspera(pool, job, err);
+      } catch (marcaErr) {
+        log.error("início da espera do provedor não foi marcado", { job_id: job.id, error: errMsg(marcaErr) });
+      }
+      if (deveEsperarProvedor(job, err)) {
+        log.warn("provedor de IA sem saldo ou fora do ar — resposta esperando", {
           job_id: job.id,
           kind: job.kind,
           error: errMsg(err),
         });
         try {
-          await avisarFaltaDeSaldo(pool, job.organization_id, err);
+          await avisarFaltaDeSaldo(pool, job.organization_id, err, job);
         } catch (avisoErr) {
           log.error("aviso de falta de saldo não entrou na Central", { job_id: job.id, error: errMsg(avisoErr) });
         }
@@ -572,7 +582,15 @@ export async function startWorker(
         if (terminal) {
           await cancelJob(pool, job.id, workerId, errMsg(err), claimOfJob(job)?.acquired_at);
         } else {
-          await failJob(pool, job.id, workerId, err, claimOfJob(job)?.acquired_at);
+          const depois = await failJob(pool, job.id, workerId, err, claimOfJob(job)?.acquired_at);
+          // A empresa lê um aviso neutro (`failJob`); o erro cru vai a quem pode agir.
+          if (depois?.status === "dead") {
+            await avisarDonoDaPlataforma(pool, {
+              titulo: "Tarefas da IA estão falhando",
+              corpo: `Uma tarefa (${job.kind}) parou de tentar.\nMotivo: ${redigirMensagemDoProvedor(errMsg(err))}`,
+              organizationId: job.organization_id,
+            });
+          }
         }
       } catch (failErr) {
         log.error("disposição do job indisponível — lease expira via reaper", {

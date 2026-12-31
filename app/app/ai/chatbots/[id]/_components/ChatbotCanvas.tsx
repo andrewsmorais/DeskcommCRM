@@ -51,6 +51,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { IDEIAS_DE_BOT, montarIdeia, passosDaIdeia, type Ideia } from "@/lib/chatbot/ideias";
+import { semASaida } from "@/lib/chatbot/ligacoes";
 import { organizarBlocos } from "@/lib/chatbot/organizar";
 import {
   colarPassos,
@@ -191,6 +192,18 @@ function semLigacoesOrfas(nodes: Node<NodeData>[], edges: Edge[]): Edge[] {
   });
 }
 
+/** Os avisos de quem ligou ou publicou (`meta` da rota): não impedem, mas a pessoa precisa saber. */
+function mostrarAvisos(corpo: unknown, t: (s: string) => string) {
+  const meta = (corpo as { meta?: { avisos?: string[]; desligados?: string[] } } | null)?.meta;
+  if (meta?.desligados?.length)
+    toast.warning(
+      `${t("Cada número tem um chatbot de entrada. Desliguei o que atendia o mesmo número:")} ${meta.desligados.join(", ")}.`,
+      { duration: 12_000 },
+    );
+  for (const aviso of (meta?.avisos ?? []).slice(0, 3))
+    toast.warning(`${t("Confira")}: ${aviso}`, { duration: 12_000 });
+}
+
 export function ChatbotCanvas(props: {
   flow: Flow;
   opcoes: OpcoesDoPainel;
@@ -255,6 +268,11 @@ function Editor({
   const [ajudaDe, setAjudaDe] = useState<string | null>(null);
   const { screenToFlowPosition, fitView } = useReactFlow();
   const quadro = useRef<HTMLDivElement>(null);
+  /** O que está na tela AGORA, para o salvar saber se mudou enquanto ele enviava. */
+  const naTela = useRef({ nodes, edges, nome });
+  useEffect(() => {
+    naTela.current = { nodes, edges, nome };
+  }, [nodes, edges, nome]);
 
   /** Guarda a foto atual antes de uma mudança, para o desfazer. */
   const lembrar = useCallback(() => {
@@ -287,6 +305,9 @@ function Editor({
 
   const salvar = useCallback(async (opcoes: { automatico?: boolean } = {}) => {
     setSalvando(true);
+    const retrato = (f: { nodes: Node<NodeData>[]; edges: Edge[]; nome: string }) =>
+      JSON.stringify([f.nome, paraGrafo(f.nodes, f.edges)]);
+    const enviado = retrato({ nodes, edges, nome });
     try {
       const res = await fetch(`/api/v1/chatbot-flows/${flow.id}`, {
         method: "PATCH",
@@ -309,18 +330,22 @@ function Editor({
       setRascunhoPendente(ficouNoRascunho);
       // O servidor cifra o segredo do WebHook: a tela troca o texto digitado
       // pela versão salva, para o segredo não ficar aberto na memória da página.
+      const mudouEnquantoSalvava = retrato(naTela.current) !== enviado;
       const salvos = ((ficouNoRascunho ? corpo?.data?.rascunho?.nodes : corpo?.data?.grafo?.nodes) ??
         []) as { id: string; data: NodeData }[];
       if (salvos.length > 0) {
         setNodes((atuais) =>
           atuais.map((n) =>
-            n.type === "webhook"
+            // Passo mexido durante o envio fica como a pessoa deixou.
+            n.type === "webhook" && n.data === nodes.find((x) => x.id === n.id)?.data
               ? { ...n, data: salvos.find((x) => x.id === n.id)?.data ?? n.data }
               : n,
           ),
         );
       }
-      setSujo(false);
+      // O que foi editado durante o envio não está no que foi salvo: continua
+      // "não salvo", e o salvar automático pega na próxima volta.
+      if (!mudouEnquantoSalvava) setSujo(false);
       if (opcoes.automatico) setSalvoAuto(true);
       else
         toast.success(
@@ -355,6 +380,7 @@ function Editor({
       if (typeof corpo?.data?.revisao === "number") revisaoRef.current = corpo.data.revisao;
       setRascunhoPendente(false);
       toast.success(t("Publicado: os clientes já recebem a versão nova."));
+      mostrarAvisos(corpo, t);
     } finally {
       setPublicando(false);
     }
@@ -378,6 +404,7 @@ function Editor({
     if (typeof corpo?.data?.revisao === "number") revisaoRef.current = corpo.data.revisao;
     setLigado(valor);
     toast.success(valor ? t("Fluxo ligado: ele já responde no WhatsApp.") : t("Fluxo desligado."));
+    if (valor) mostrarAvisos(corpo, t);
   }
 
 
@@ -445,15 +472,20 @@ function Editor({
   );
 
   const mudarDados = useCallback(
-    (id: string, dados: NodeData) => {
+    /** `removido`: o item que saiu da lista do passo — as ligações dos de baixo sobem com eles. */
+    (id: string, dados: NodeData, removido?: number) => {
       lembrar();
+      if (removido !== undefined) {
+        const tipo = nodes.find((n) => n.id === id)?.type ?? "";
+        setEdges((ligacoes) => semASaida(ligacoes, { id, tipo }, removido));
+      }
       setNodes((atuais) => {
         const novos = atuais.map((n) => (n.id === id ? { ...n, data: dados } : n));
         setEdges((ligacoes) => semLigacoesOrfas(novos, ligacoes));
         return novos;
       });
     },
-    [lembrar, setNodes, setEdges],
+    [lembrar, nodes, setNodes, setEdges],
   );
 
   const apagar = useCallback(
@@ -1189,7 +1221,7 @@ function Editor({
               tipo={noSelecionado.type ?? ""}
               dados={noSelecionado.data}
               opcoes={opcoes}
-              onChange={(d) => mudarDados(noSelecionado.id, d)}
+              onChange={(d, removido) => mudarDados(noSelecionado.id, d, removido)}
               onClose={() => setSelecionado(null)}
               onDelete={() => apagar(noSelecionado.id)}
             />

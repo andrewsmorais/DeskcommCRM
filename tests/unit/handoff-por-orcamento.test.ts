@@ -422,7 +422,7 @@ describe("a fila trata veto de negócio como veto, não como incidente", () => {
   const fonteWorker = readFileSync(WORKER, "utf8").replace(/\s+/gu, " ");
   const ROTEAMENTO =
     "if (terminal) { await cancelJob(pool, job.id, workerId, errMsg(err), claimOfJob(job)?.acquired_at); } " +
-    "else { await failJob(pool, job.id, workerId, err, claimOfJob(job)?.acquired_at); }";
+    "else { const depois = await failJob(pool, job.id, workerId, err, claimOfJob(job)?.acquired_at);";
 
   it("erro terminal vai para cancelJob; o resto continua em failJob", () => {
     expect(fonteWorker.length, "guarda de vacuidade: arquivo do worker vazio").toBeGreaterThan(1000);

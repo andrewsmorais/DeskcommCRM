@@ -133,3 +133,20 @@ describe("loadAuthUser — falha de permissão não vira 'sem organização'", (
     ]);
   });
 });
+
+describe("loadAuthUser — duas empresas e nenhum cookie (auditoria run-11, LOGIN-3)", () => {
+  it("a primeira da lista, que é a que abre, é a que dá para usar", async () => {
+    const empresa = (id: string, status: string) => ({
+      organization_id: id,
+      role: "admin",
+      organizations: { display_name: id, locale: null, timezone: null, status },
+      interface_da_empresa: null,
+    });
+    consultas.memberships = {
+      data: [empresa("antiga", "suspended"), empresa("em-uso", "active")],
+      error: null,
+    };
+    const u = await loadAuthUser();
+    expect(u?.organizations.map((o) => o.organization_id)).toEqual(["em-uso", "antiga"]);
+  });
+});

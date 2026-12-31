@@ -164,7 +164,8 @@ describe("fiação — a espera humana é paga UMA vez por turno", () => {
     expect(i).toBeGreaterThan(-1);
     // 2600: a saída configurável da prospecção (`enviarComSaidaConfiguravel`) envolve
     // o envio e empurra `sendInBubbles` para baixo — o mesmo alargamento do original.
-    const janela = FONTE_INBOUND.slice(i, i + 2600);
+    // 3200: `enviar` passou a conferir, entre bolhas, se uma pessoa assumiu (run-11, AG-3).
+    const janela = FONTE_INBOUND.slice(i, i + 3200);
     // Os dois convivem: o jitter é throttle anti-ban entre mensagens físicas, o
     // atraso humano é a pausa do turno. Perder o primeiro é afrouxar o anti-ban.
     expect(janela).toMatch(/jitter\s*[:=]\s*\(\)\s*=>\s*1200 \+ Math\.floor\(Math\.random\(\) \* 800\)/);

@@ -250,7 +250,11 @@ export async function ativarPlanoSobMedida(pedido: {
     seats: body.limites.usuarios,
     current_period_start: agora,
     current_period_end: fim.toISOString(),
+    expires_at: fim.toISOString(),
     canceled_at: null,
+    // O pagamento de um plano anterior não é desta proposta: com o id sobrando,
+    // o cliente recebia "pagamento confirmado" sem ter pago nada.
+    asaas_payment_id: null,
     // Sem Asaas, desliga a linha da recorrência antiga (um aviso dela não
     // reescreve mais a linha). Com Asaas, liga à recorrência NOVA: é pelo id
     // dela que o aviso de pagamento estende o período a cada mês.
