@@ -1210,7 +1210,7 @@ Pedido do dono: liberar o link só para quem segue a conta, no molde já validad
 
 ## Auditoria antes do app da Meta, e agente de suporte forte (31/12/2026)
 
-**Entra na próxima versão depois da 2.11.0.**
+**Entra na 2.12.0.**
 
 - **Redes sociais, segunda revisão** (código da 2.10.0 e 2.11.0, conferido com a documentação da Meta de out/nov de 2026). Isolamento entre
   empresas, assinatura, volta da autorização e segredos: sem achado. Corrigido, com teste:
@@ -1224,4 +1224,6 @@ Pedido do dono: liberar o link só para quem segue a conta, no molde já validad
   Lê um retrato da conta (`lib/ajuda/situacao.ts`): conexões, agentes, chatbots, lojas, banco e falhas de envio, só para gerente e
   administrador; nunca conversa, contato, prompt ou chave. Dois guias novos: "O que automatizar em cada tipo de empresa" e "Quando algo não
   funciona". O cache do manual vale uma hora.
+- **Agenda no último dia do mês:** o painel de marcação abria num mês sem dia livre (achado pelo e2e em 31/12, 16h53). Abre no seguinte
+  (`horariosProntos` em `PainelDeMarcacao.tsx`).
 - **Manual em site:** repositório `andrewsmorais/CRM-Manual-`. As telas e os guias saem deste código (`scripts/exportar-manual.ts`).

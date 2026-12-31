@@ -279,7 +279,10 @@ export async function escolherDiaDesenhado(page: Page, dias: readonly string[]):
 
   let candidatos = await disponiveis();
   if (candidatos.length === 0) {
-    await page.getByTestId("mes-seguinte").click();
+    // No fim do último dia do mês o painel já abre sozinho no mês seguinte: avançar de novo
+    // passaria do alvo.
+    const mesNaTela = await page.getByTestId("mes-do-painel").getAttribute("data-mes");
+    if (!dias.some((d) => d.startsWith(mesNaTela ?? "?"))) await page.getByTestId("mes-seguinte").click();
     // ⚠️ ESPERA PELOS DIAS DA SEMANA DESENHADA, não por "algum dia disponível".
     //
     // O mês visível mora em DOIS estados: o `mes` do painel, que o clique troca
