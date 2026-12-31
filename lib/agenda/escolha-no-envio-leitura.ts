@@ -23,7 +23,7 @@ import { ESCOLHA_PADRAO, lerEscolhaNoEnvio, type EscolhaNoEnvio } from "./escolh
  */
 
 /** A configuração publicada do agente pinado no enrollment (Supabase). */
-async function followupPublicadoSupabase(
+export async function followupPublicadoSupabase(
   admin: SupabaseClient,
   organizationId: string,
   enrollmentId: string,

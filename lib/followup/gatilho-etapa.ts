@@ -49,6 +49,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { entradaNaEtapaConfere, lerEtapaDoNegocio, type EtapaDoNegocio } from "@/lib/leads/etapa-confere";
+import { etapaDoEvento, eventoDaVenda } from "@/lib/webhooks/plataformas-de-venda";
 import { flowGraphSchema } from "./graph-schema";
 import { triggerConfigSchema } from "./api-schemas";
 import {
@@ -61,6 +62,18 @@ import {
 /** O evento que este produtor consome. Constante porque o handler e os testes
  *  precisam do MESMO literal — duas cópias divergiriam no primeiro ajuste. */
 export const EVENTO_DE_ETAPA = "lead.stage_changed";
+
+/**
+ * O negócio que NASCE na etapa não emite `lead.stage_changed`: emite só este.
+ * Aviso de loja cria o negócio já em "Carrinho abandonado" ou "Aguardando
+ * pagamento", então sem ele a recuperação de venda nunca começava (run-11, F1).
+ *
+ * ⚠️ VALE SÓ PARA AVISO DE VENDA (`nasceuDeAvisoDeVenda`). Planilha importada,
+ * card criado pela equipe, formulário e conversa nova seguem sem armar o fluxo
+ * da etapa: 400 linhas de planilha em "Aguardando pagamento" virariam 400
+ * cobranças que ninguém pediu.
+ */
+export const EVENTO_DE_NASCIMENTO = "lead.created";
 
 /** Um pointer ativo armado por etapa, já com a etapa que ele espera. */
 export interface PointerDeEtapa {
@@ -85,6 +98,11 @@ export interface GatilhoEtapaDb {
    * declara mede só a regra de pointers, como antes.
    */
   carregaEtapaDoNegocio?(orgId: string, leadId: string): Promise<EtapaDoNegocio | null>;
+  /**
+   * Este negócio nasceu de um aviso de loja/plataforma de venda, NA etapa que o
+   * evento da venda escolheu, e ainda está nela? Sem o método = não.
+   */
+  nasceuDeAvisoDeVenda?(orgId: string, leadId: string, etapaId: string): Promise<boolean>;
   /** id do nó `trigger` do grafo pinado; `null` se a version sumiu (defensivo). */
   carregaNoDeGatilho(orgId: string, versionId: string): Promise<NoDeGatilho | null>;
   /** `inserted:false` = 23505 (contato já vivo em algum fluxo) → skip silencioso. */
@@ -156,7 +174,8 @@ function vazio(): GatilhoEtapaSummary {
 }
 
 /**
- * Aplica UMA linha de `lead.stage_changed`. Chamado pelo adapter do dispatcher
+ * Aplica UMA linha de `lead.stage_changed` (ou de `lead.created`, quando o
+ * negócio nasceu na etapa por aviso de venda). Chamado pelo adapter do dispatcher
  * (`gatilho-etapa.handler.ts`) e diretamente pelos testes contra Postgres real.
  */
 export async function aplicaGatilhoDeEtapa(
@@ -164,9 +183,10 @@ export async function aplicaGatilhoDeEtapa(
   row: EventRow,
 ): Promise<GatilhoEtapaSummary> {
   const summary = vazio();
-  if (row.event_type !== EVENTO_DE_ETAPA) return summary;
+  const nasceuAqui = row.event_type === EVENTO_DE_NASCIMENTO && row.entity_kind === "crm_lead";
+  if (row.event_type !== EVENTO_DE_ETAPA && !nasceuAqui) return summary;
 
-  const etapaDestino = textoOuNulo(row.payload.to_stage_id);
+  const etapaDestino = textoOuNulo(nasceuAqui ? row.payload.stage_id : row.payload.to_stage_id);
   const negocioId = textoOuNulo(row.entity_id);
   // Sem etapa de destino ou sem negócio o evento não descreve o fato que este
   // gatilho espera. `matched:false` faz o dispatcher registrar 'skipped' — o
@@ -183,11 +203,18 @@ export async function aplicaGatilhoDeEtapa(
   // custo puro.
   if (armados.length === 0) return summary;
 
+  if (nasceuAqui) {
+    if (!(await deps.db.nasceuDeAvisoDeVenda?.(row.organization_id, negocioId, etapaDestino))) {
+      summary.fora_da_etapa = armados.length;
+      return summary;
+    }
+  }
+
   // O aviso é PISTA; o negócio gravado é a VERDADE. Um aviso que nenhum momento
   // sustenta (o negócio está noutra etapa e não se mexeu desde que ele nasceu)
   // não arma follow-up para o cliente. Depois do corte de pointers, como a
   // leitura do contato: quem não configurou nada não paga a ida ao banco.
-  if (deps.db.carregaEtapaDoNegocio) {
+  if (!nasceuAqui && deps.db.carregaEtapaDoNegocio) {
     const negocio = await deps.db.carregaEtapaDoNegocio(row.organization_id, negocioId);
     if (!negocio || !entradaNaEtapaConfere(negocio, etapaDestino, row.created_at)) {
       summary.fora_da_etapa = armados.length;
@@ -310,6 +337,34 @@ export function createSupabaseGatilhoEtapaDb(admin: SupabaseClient): GatilhoEtap
 
     async carregaEtapaDoNegocio(orgId, leadId) {
       return lerEtapaDoNegocio(admin, orgId, leadId);
+    },
+
+    async nasceuDeAvisoDeVenda(orgId, leadId, etapaId) {
+      const { data: lead, error } = await admin
+        .from("crm_leads")
+        .select("source, stage_id, custom_fields")
+        .eq("id", leadId)
+        .eq("organization_id", orgId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      const l = lead as {
+        source: string | null;
+        stage_id: string | null;
+        custom_fields: Record<string, unknown> | null;
+      } | null;
+      const evento = eventoDaVenda(l?.custom_fields?.evento_da_venda);
+      // Já saiu da etapa em que nasceu: quem responde é o `lead.stage_changed`.
+      if (!l || l.source !== "webhook" || l.stage_id !== etapaId || !evento) return false;
+      const { data: etapa, error: etapaErr } = await admin
+        .from("crm_stages")
+        .select("id, name, is_won")
+        .eq("id", etapaId)
+        .eq("organization_id", orgId)
+        .maybeSingle();
+      if (etapaErr) throw new Error(etapaErr.message);
+      const e = etapa as { id: string; name: string; is_won: boolean } | null;
+      // Só a etapa que o EVENTO escolheu, e não a etapa padrão da fonte.
+      return e !== null && etapaDoEvento(evento, [e]) === etapaId;
     },
 
     async carregaNoDeGatilho(orgId, versionId) {

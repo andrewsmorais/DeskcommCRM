@@ -58,6 +58,8 @@ function watchdogCfg(): WatchdogConfig {
     redriveMinAgeMs: 0,
     redriveBatchSize: 10,
     redriveSpacingMs: 1,
+    // A proteção do número vale aqui; a hora em que a suíte roda não pode decidir o caso.
+    agora: () => new Date(`${new Date().toISOString().slice(0, 10)}T15:00:00Z`),
   };
 }
 

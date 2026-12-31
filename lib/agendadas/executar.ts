@@ -14,6 +14,9 @@
  *     horário) não faz nada. Linha achada em `processando` é envio interrompido
  *     no meio: vira `falhou` SEM reenviar — envio em dobro é pior que não-envio
  *     (mesma régua do recover-stuck-messages).
+ *   - **"enviada" só quando saiu.** Com o número desconectado a mensagem fica na
+ *     fila e a linha continua `processando`: o vigia da fila manda quando ele
+ *     voltar, ou desiste no prazo, e `concluirAgendadasDaFila` grava qual foi.
  *   - **quem agendou ainda responde por ela.** Membro removido, rebaixado a leitor
  *     ou contato bloqueado/anonimizado: não sai, e a conversa ganha nota dizendo
  *     por quê — falha calada seria a mensagem que o cliente esperava e nunca veio.
@@ -35,7 +38,8 @@ type Log = {
   warn: (m: string, f?: Record<string, unknown>) => void;
 };
 
-export type DesfechoDaAgendada = "enviada" | "falhou" | "descartado";
+/** `na_fila`: o número está desconectado; quem conclui é `concluirAgendadasDaFila`. */
+export type DesfechoDaAgendada = "enviada" | "falhou" | "descartado" | "na_fila";
 
 type Linha = {
   id: string;
@@ -96,6 +100,13 @@ export async function executarMensagemAgendada(
           set status = 'falhou', updated_at = now(),
               erro = 'O envio foi interrompido e não pôde ser confirmado. Nada foi reenviado para não duplicar.'
         where organization_id = $1 and id = $2 and status = 'processando'
+          -- Na fila, esperando o número voltar, não é envio interrompido.
+          and not exists (
+            select 1 from messages m
+             where m.organization_id = mensagens_agendadas.organization_id
+               and m.conversation_id = mensagens_agendadas.conversation_id
+               and m.metadata->>'agendada_id' = mensagens_agendadas.id::text
+               and m.status = 'queued')
         returning id, conversation_id, contact_id, tipo, texto, chatbot_flow_id, criado_por`,
       [organizationId, agendadaId],
     );
@@ -181,10 +192,19 @@ export async function executarMensagemAgendada(
           conversation_id: linha.conversation_id,
           type: "text",
           body: corpo,
+          // O fio até a agendada: é por ele que o vigia da fila sabe que esta
+          // mensagem de pessoa também é dele, e que o desfecho volta para cá.
+          metadata: { agendada_id: linha.id },
         } as Parameters<typeof sendMessageHandler>[2],
       );
       if (enviada.status === "failed")
         return falhar(enviada.error_message ?? "O WhatsApp recusou a mensagem.");
+      // Número desconectado: NÃO saiu. Fica "Enviando" até o vigia da fila
+      // mandar (o número voltou) ou desistir (passou do prazo).
+      if (enviada.status === "queued") {
+        log.info("agendada: na fila, o número está desconectado", { agendada_id: linha.id });
+        return "na_fila";
+      }
     } else if (linha.tipo === "nota") {
       await pool.query(
         `insert into conversation_notes (organization_id, conversation_id, body, created_by_user_id, created_by_name)
@@ -250,6 +270,49 @@ export async function executarMensagemAgendada(
     metadata: { conversation_id: linha.conversation_id, tipo: linha.tipo },
   });
   return "enviada";
+}
+
+/**
+ * As agendadas que ficaram na fila recebem o desfecho da MENSAGEM delas, venha
+ * de onde vier: o vigia mandou, o vigia desistiu, ou alguém tocou em "Tentar de
+ * novo" na conversa. Chamada pelo vigia a cada rodada.
+ *
+ * O minuto de folga deixa fora o envio normal, que marca a própria linha.
+ */
+export async function concluirAgendadasDaFila(pool: pg.Pool): Promise<number> {
+  const { rows } = await pool.query<Linha & { organization_id: string; status: string; erro: string | null }>(
+    `update mensagens_agendadas a
+        set status = case when m.status = 'failed' then 'falhou' else 'enviada' end,
+            erro = case when m.status = 'failed'
+                        then left(coalesce(m.error_message, 'O WhatsApp recusou a mensagem.'), 500) end,
+            enviado_em = case when m.status = 'failed' then null else now() end,
+            updated_at = now()
+       from messages m
+      where a.status = 'processando' and a.tipo = 'mensagem'
+        and m.organization_id = a.organization_id
+        and m.conversation_id = a.conversation_id
+        and m.metadata->>'agendada_id' = a.id::text
+        and m.direction = 'outbound'
+        and m.status in ('failed', 'sent', 'delivered', 'read')
+        and a.updated_at < now() - interval '1 minute'
+      returning a.id, a.organization_id, a.conversation_id, a.contact_id, a.tipo, a.texto,
+                a.chatbot_flow_id, a.criado_por, a.status, a.erro`,
+  );
+  for (const linha of rows) {
+    const falhou = linha.status === "falhou";
+    if (falhou) await notaDeFalha(pool, linha.organization_id, linha, linha.erro ?? "");
+    void audit({
+      action: falhou ? "scheduled_message.failed" : "scheduled_message.sent",
+      actorUserId: falhou ? null : linha.criado_por,
+      organizationId: linha.organization_id,
+      resourceType: "mensagem_agendada",
+      resourceId: linha.id,
+      requestId: `agendada:${linha.id}`,
+      bypassedRls: true,
+      metadata: { conversation_id: linha.conversation_id, tipo: linha.tipo, pela_fila: true },
+    });
+  }
+  return rows.length;
 }
 
 const NOME_DO_TIPO: Record<TipoDeAgendada, string> = {

@@ -23,9 +23,20 @@ vi.mock("@/lib/followup/turn-bridge", () => ({
   completeTurnForEnrollment: (...a: unknown[]) => completeTurnForEnrollment(...a),
 }));
 vi.mock("@/lib/followup/engine", () => ({ createSupabaseAdminClient: () => ({}) }));
+const janela = vi.fn(async (..._a: unknown[]): Promise<string | null> => null);
+const segurar = vi.fn(async (..._a: unknown[]) => ({ channelSessionId: "sess-1" }));
+const registrar = vi.fn(async (..._a: unknown[]) => {});
+vi.mock("@/lib/automation/janela-do-canal", () => ({ adiarAteAJanelaAbrir: (...a: unknown[]) => janela(...a) }));
+vi.mock("@/lib/messaging/ritmo-do-envio-por-token", () => ({
+  depsDoRitmo: async () => ({}),
+  segurarEnvioPorToken: (...a: unknown[]) => segurar(...a),
+  registrarEnvioPorToken: (...a: unknown[]) => registrar(...a),
+}));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
-import { enviarTextoFixoPendente } from "./enviar-texto-fixo";
+import { ApiError } from "@/lib/api/types";
+
+import { enviarTextoFixoPendente, MOTIVO_JANELA_24H, MOTIVO_NAO_ELEGIVEL } from "./enviar-texto-fixo";
 
 const boundary = { organization_id: "org-1", contact_id: "contact-1", conversation_id: "conv-1", service_revision: 1, demanda_id: null, demanda_revision: null };
 const JOB = {
@@ -36,6 +47,8 @@ const JOB = {
 };
 
 const statusUpdates: string[] = [];
+const jobsNovos: Record<string, unknown>[] = [];
+const conversa = { last_inbound_at: null as string | null, channel_session_id: "sess-1", channel_sessions: { provider: "waha" } };
 const filtrosRunAfter: { op: string; col: string; v: string }[] = [];
 
 /** Admin stub: job_queue (select pending / claim / status) + followup_enrollments. */
@@ -51,7 +64,10 @@ function admin() {
       lt: (col: string, v: string) => (filtrosRunAfter.push({ op: "lt", col, v }), chain),
       in: () => chain,
       single: () => Promise.resolve({data:table==="send_ledger"?{id:"ledger-1"}:{settings:{}},error:null}),
-      insert: () => chain,
+      insert: (v: Record<string, unknown>) => {
+        if (table === "job_queue") jobsNovos.push(v);
+        return chain;
+      },
       order: () => chain,
       limit: () => chain,
       update: (p: Record<string, unknown>) => {
@@ -63,6 +79,7 @@ function admin() {
         if (table === "job_queue" && chain._upd) return Promise.resolve({ data: { id: JOB.id, locked_by:chain._upd.locked_by, locked_at:chain._upd.locked_at }, error: null });
         if (table === "followup_enrollments")
           return Promise.resolve({ data: { current_node_id: "node-1",status:"active",revision:1 }, error: null });
+        if (table === "conversations") return Promise.resolve({ data: conversa, error: null });
         return Promise.resolve({ data: null, error: null });
       },
       then: (r: (v: unknown) => unknown) => {
@@ -85,6 +102,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   statusUpdates.length = 0;
   filtrosRunAfter.length = 0;
+  jobsNovos.length = 0;
+  conversa.channel_sessions.provider = "waha";
 });
 
 describe("enviarTextoFixoPendente · gate de elegibilidade", () => {
@@ -132,4 +151,53 @@ it("filtro de vencimento cobre o milissegundo corrente inteiro (run_after em µs
   const run = filtrosRunAfter.filter((f) => f.col === "run_after");
   expect(run.length).toBeGreaterThanOrEqual(2); // seleção e reivindicação
   for (const f of run) expect(f).toEqual({ op: "lt", col: "run_after", v: "2026-09-26T10:04:46.559Z" });
+});
+
+describe("a “Proteção de envio” vale também neste atalho (auditoria run-11, F2)", () => {
+  const ABRE = "2027-01-05T10:00:00.000Z";
+  const desfecho = () => completeTurnForEnrollment.mock.calls[0]?.[4];
+  beforeEach(() => decidir.mockResolvedValue({ permite: true }));
+
+  it("fora do horário do número: não envia, guarda para a abertura e avisa a inscrição", async () => {
+    janela.mockResolvedValueOnce(ABRE);
+    expect(await enviarTextoFixoPendente(admin())).toBe(0);
+    expect(sendMessageHandler).not.toHaveBeenCalled();
+    expect(jobsNovos).toEqual([
+      expect.objectContaining({
+        kind: "followup_turn",
+        organization_id: "org-1",
+        run_after: ABRE,
+        payload: expect.objectContaining({ fixed_body: "Oi, tudo bem?", reschedule_of: "job-1" }),
+      }),
+    ]);
+    expect(desfecho()).toMatchObject({ kind: "deferred", until: new Date(ABRE) });
+    expect(statusUpdates).toContain("done");
+  });
+
+  it("teto diário do número: guarda para quando ele puder enviar", async () => {
+    segurar.mockRejectedValueOnce(new ApiError(429, "rate_limited", { libera_em: "2027-01-06T03:00:00.000Z" }, "r", "teto"));
+    janela.mockResolvedValueOnce(null).mockResolvedValueOnce("2027-01-06T10:00:00.000Z");
+    expect(await enviarTextoFixoPendente(admin())).toBe(0);
+    expect(jobsNovos[0]).toMatchObject({ run_after: "2027-01-06T10:00:00.000Z" });
+    expect(desfecho()).toMatchObject({ kind: "deferred", reason: "daily_cap" });
+  });
+
+  it("dentro do horário: envia e conta no ritmo do número", async () => {
+    expect(await enviarTextoFixoPendente(admin())).toBe(1);
+    expect(segurar).toHaveBeenCalledOnce();
+    expect(registrar).toHaveBeenCalledOnce();
+    expect(jobsNovos).toEqual([]);
+  });
+
+  it("uma pessoa assumiu: conclui o turno como pulado, senão o fluxo morreria “parou de tentar”", async () => {
+    decidir.mockResolvedValue({ permite: false, motivo: "conversa_de_humano" });
+    await enviarTextoFixoPendente(admin());
+    expect(desfecho()).toEqual({ kind: "skipped", reason: MOTIVO_NAO_ELEGIVEL });
+  });
+
+  it("canal oficial com a janela de 24 h fechada: pula com motivo, não “envia”", async () => {
+    conversa.channel_sessions.provider = "meta_cloud";
+    expect(await enviarTextoFixoPendente(admin())).toBe(0);
+    expect(desfecho()).toEqual({ kind: "skipped", reason: MOTIVO_JANELA_24H });
+  });
 });

@@ -62,6 +62,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
   TAMANHO_DO_LOTE,
+  lerOrganizacoesEmLotes,
   TETO_POR_ORGANIZACAO,
   diaLocal,
   eHoraDaVarredura,
@@ -118,10 +119,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   const orgsComRegra = [...new Set(todasAsRegras.map((r) => r.organization_id as string))];
-  const { data: organizacoes } = await admin
-    .from("organizations")
-    .select("id, timezone")
-    .in("id", orgsComRegra.slice(0, TAMANHO_DO_LOTE));
+  const organizacoes = await lerOrganizacoesEmLotes(admin, orgsComRegra, "lead-date-field-due");
 
   let emitidos = 0;
   let examinados = 0;
@@ -130,7 +128,7 @@ async function handle(req: NextRequest): Promise<Response> {
     pulados[motivo] = (pulados[motivo] ?? 0) + quantos;
   };
 
-  for (const organizacao of organizacoes ?? []) {
+  for (const organizacao of organizacoes) {
     const org = organizacao.id as string;
     const fuso = fusoDaOrganizacao(organizacao.timezone as string | null);
 
@@ -305,7 +303,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   return ok(
     {
-      organizacoes: (organizacoes ?? []).length,
+      organizacoes: organizacoes.length,
       regras: todasAsRegras.length,
       examinados,
       emitidos,

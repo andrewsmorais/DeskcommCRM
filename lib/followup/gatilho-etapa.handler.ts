@@ -9,6 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseFollowupGateDb } from "@/lib/followup/agent-followup-gate";
 import {
   EVENTO_DE_ETAPA,
+  EVENTO_DE_NASCIMENTO,
   aplicaGatilhoDeEtapa,
   createSupabaseGatilhoEtapaDb,
 } from "@/lib/followup/gatilho-etapa";
@@ -17,7 +18,7 @@ export const FOLLOWUP_GATILHO_ETAPA_HANDLER_KEY = "followup-gatilho-etapa.v1";
 
 export const followupGatilhoEtapaHandler: EventHandler = {
   key: FOLLOWUP_GATILHO_ETAPA_HANDLER_KEY,
-  events: [EVENTO_DE_ETAPA],
+  events: [EVENTO_DE_ETAPA, EVENTO_DE_NASCIMENTO],
   async handle(row): Promise<HandlerResult> {
     try {
       const admin = createAdminClient();

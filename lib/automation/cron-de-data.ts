@@ -16,7 +16,10 @@
  * (`lib/auth/cron-auth.ts`), que já é a fonte do resto dos crons — o segredo
  * duplicado neste arquivo concordaria com ele só até a primeira mudança.
  */
+import type { SupabaseClient } from "@supabase/supabase-js";
+
 import { partesNoFuso } from "@/lib/agenda/fuso";
+import { logger } from "@/lib/logger";
 
 /** Fuso de quem não declarou o seu — o mesmo padrão do resto do produto. */
 export const FUSO_PADRAO = "America/Sao_Paulo";
@@ -35,6 +38,32 @@ export const TETO_POR_ORGANIZACAO = 200;
 
 /** O PostgREST monta a lista do `in` dentro da URL, e URL tem fim. */
 export const TAMANHO_DO_LOTE = 100;
+
+/**
+ * TODAS as organizações, em lotes. O lote é o tamanho da URL, não o fim da
+ * varredura: as rotas liam só o primeiro, e da 101ª empresa com regra em diante
+ * nada rodava (auditoria run-11, F6). Leitura que falha vira log e segue — um
+ * lote ruim não cala os outros.
+ */
+export async function lerOrganizacoesEmLotes(
+  admin: SupabaseClient,
+  ids: string[],
+  rota: string,
+): Promise<Array<{ id: string; timezone: string | null }>> {
+  const todas: Array<{ id: string; timezone: string | null }> = [];
+  for (let i = 0; i < ids.length; i += TAMANHO_DO_LOTE) {
+    const { data, error } = await admin
+      .from("organizations")
+      .select("id, timezone")
+      .in("id", ids.slice(i, i + TAMANHO_DO_LOTE));
+    if (error) {
+      logger.error(`[${rota}] leitura das organizações falhou`, { error: error.message });
+      continue;
+    }
+    todas.push(...((data ?? []) as Array<{ id: string; timezone: string | null }>));
+  }
+  return todas;
+}
 
 /** O relógio de parede da organização neste instante. */
 export function relogioDaOrganizacao(agora: Date, fuso: string): ReturnType<typeof partesNoFuso> {

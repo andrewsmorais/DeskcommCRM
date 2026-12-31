@@ -7,7 +7,7 @@ import type { audit } from "@/lib/audit";
 import type { Message } from "@/lib/types/messaging";
 
 type Linha = Message & { updated_at: string };
-interface Chamada { table: string; op: "select" | "update"; payload?: Record<string, unknown>; eqs: Array<[string, unknown]> }
+interface Chamada { cliente: "sessao" | "servidor"; table: string; op: "select" | "update"; payload?: Record<string, unknown>; eqs: Array<[string, unknown]> }
 
 const state = vi.hoisted(() => ({
   semSessao: false,
@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   linha: null as unknown as Linha,
   conversa: { id: "", last_inbound_at: null as string | null, channel_sessions: { provider: "waha" } as { provider: string } | null },
   travaPega: true,
+  erroDaTrava: null as { code: string; message: string } | null,
   chamadas: [] as Chamada[],
   handler: vi.fn<typeof sendMessageHandler>(),
   audit: vi.fn<typeof audit>(async () => undefined),
@@ -34,27 +35,35 @@ vi.mock("@/lib/auth/require-role", () => ({
 vi.mock("@/lib/audit", () => ({ audit: state.audit }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: state.rate }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: state.handler }));
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({
-    from: (table: string) => {
-      const chamada: Chamada = { table, op: "select", eqs: [] };
-      state.chamadas.push(chamada);
-      const q = {
-        select: () => q,
-        update: (payload: Record<string, unknown>) => { chamada.op = "update"; chamada.payload = payload; return q; },
-        eq: (col: string, val: unknown) => { chamada.eqs.push([col, val]); return q; },
-        maybeSingle: async () => {
-          if (table === "conversations") return { data: state.conversa, error: null };
-          if (chamada.op === "select") return { data: state.linha, error: null };
-          const primeiraTrava = state.chamadas.filter((c) => c.table === "messages" && c.op === "update")[0] === chamada;
-          return { data: primeiraTrava && state.travaPega ? { id: state.linha.id, updated_at: "2026-10-21T12:00:01.000001+00:00" } : null, error: null };
-        },
-        then: (resolve: (v: { data: null; error: null }) => void) => resolve({ data: null, error: null }),
-      };
-      return q;
-    },
-  }),
+/**
+ * O banco recusa `failed → queued` para qualquer login (gatilho da 0509). O dublê
+ * reproduz a recusa: com o cliente da sessão na trava, todo caso de sucesso cai.
+ */
+const RECUSA_DO_GATILHO = { code: "42501", message: "colunas_de_envio_da_mensagem" };
+const cliente = vi.hoisted(() => (qual: "sessao" | "servidor") => ({
+  from: (table: string) => {
+    const chamada: Chamada = { cliente: qual, table, op: "select", eqs: [] };
+    state.chamadas.push(chamada);
+    const recusada = () => qual === "sessao" && chamada.payload?.status === "queued" && state.linha.status !== "queued";
+    const q = {
+      select: () => q,
+      update: (payload: Record<string, unknown>) => { chamada.op = "update"; chamada.payload = payload; return q; },
+      eq: (col: string, val: unknown) => { chamada.eqs.push([col, val]); return q; },
+      maybeSingle: async () => {
+        if (table === "conversations") return { data: state.conversa, error: null };
+        if (chamada.op === "select") return { data: state.linha, error: null };
+        if (recusada()) return { data: null, error: RECUSA_DO_GATILHO };
+        if (state.erroDaTrava) return { data: null, error: state.erroDaTrava };
+        const primeiraTrava = state.chamadas.filter((c) => c.table === "messages" && c.op === "update")[0] === chamada;
+        return { data: primeiraTrava && state.travaPega ? { id: state.linha.id, updated_at: "2026-10-21T12:00:01.000001+00:00" } : null, error: null };
+      },
+      then: (resolve: (v: { data: null; error: null }) => void) => resolve({ data: null, error: null }),
+    };
+    return q;
+  },
 }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => cliente("sessao") }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => cliente("servidor") }));
 
 import { ApiError } from "@/lib/api/types";
 import { POST } from "@/app/api/v1/messages/[id]/retry/route";
@@ -70,6 +79,7 @@ beforeEach(() => {
   state.semSessao = false;
   state.role = "agent";
   state.travaPega = true;
+  state.erroDaTrava = null;
   state.chamadas.length = 0;
   state.handler.mockReset();
   state.audit.mockClear();
@@ -165,6 +175,28 @@ describe("POST /api/v1/messages/{id}/retry", () => {
     expect(trava!.payload).toMatchObject({ status: "queued", error_code: null, error_message: null, external_id: null, metadata: { outra: 1 } });
     expect(trava!.payload!.metadata).not.toHaveProperty("queued_reason");
     expect(trava!.payload, "a trava mudou a hora antes de saber se a mensagem sai").not.toHaveProperty("sent_at");
+  });
+
+  it("a trava é do SERVIDOR: pelo login o banco recusa e nada era reenviado (WA-1)", async () => {
+    expect((await POST(req(), ctx())).status).toBe(200);
+    expect(updates()[0]!.cliente).toBe("servidor");
+    expect(state.handler).toHaveBeenCalledTimes(1);
+    // A leitura que autoriza continua com a sessão da pessoa, sob a RLS.
+    expect(state.chamadas.filter((c) => c.op === "select").every((c) => c.cliente === "sessao")).toBe(true);
+  });
+
+  it("erro do banco na trava é 500, e não 'já está sendo reenviada'", async () => {
+    state.erroDaTrava = { code: "57014", message: "statement timeout" };
+    const res = await POST(req(), ctx());
+    expect(res.status).toBe(500);
+    expect((await res.json()).error.code).toBe("internal_error");
+    expect(state.handler).not.toHaveBeenCalled();
+  });
+
+  it("tira a reserva do vigia: sem isso o envio recusaria a linha para sempre", async () => {
+    state.linha = { ...state.linha, metadata: { reenvio_iniciado_em: "2026-10-21T10:00:00Z", outra: 1 } };
+    await POST(req(), ctx());
+    expect(updates()[0]!.payload!.metadata).toEqual({ outra: 1 });
   });
 
   it("chama o handler com internalMessageId e o input montado da linha", async () => {
