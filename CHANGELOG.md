@@ -8,18 +8,6 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
-## [2.12.0] — 2026-12-31
-
-### Alterado
-
-- **Assistente do botão Ajuda mais forte, que enxerga a situação da conta** O assistente do botão Ajuda passou a usar o modelo mais forte da Anthropic, com outro de reserva quando ele falha. Para gerente e administrador, ele lê um resumo da conta (número que caiu, agente em rascunho, loja que nunca mandou aviso, motivo das mensagens que falharam) e já aponta a causa e o conserto. Ele não vê conversas nem contatos. Também ganhou dois guias: o que automatizar em cada tipo de empresa e o que conferir quando algo não funciona. O custo por pergunta na chave da ajuda sobe; o limite de 50 mensagens por dia por empresa continua.
-
-### Corrigido
-
-- **No fim do mês, a Agenda abre no mês que ainda tem horário** No último dia do mês, depois do fim do expediente, "Novo agendamento" abria num calendário sem nenhum dia livre. Agora ele abre direto no mês seguinte, e dá para voltar pela seta.
-
-- **Redes sociais revisadas antes de criar o app na Meta** No "Comentou, recebe no direct", o botão da primeira mensagem agora vai dentro da própria mensagem: antes ele podia não aparecer para quem ainda não segue a conta. Uma resposta curta digitada no celular, como "ok", não some mais do histórico. Quando o Instagram da empresa bloqueia o envio por outros sistemas, o erro explica o que ligar no aplicativo. A tela Admin › Redes sociais ganhou a conferência da etiqueta que a Meta mostra na configuração.
-
 ## [2.11.0] — 2026-12-31
 
 ### Adicionado
@@ -9841,8 +9829,7 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.12.0...HEAD
-[2.12.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.11.0...v2.12.0
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.11.0...HEAD
 [2.11.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.10.0...v2.11.0
 [2.10.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.9.0...v2.10.0
 [2.9.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.8.1...v2.9.0
