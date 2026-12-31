@@ -175,8 +175,8 @@ describe("CB-3 e CB-9 — avisos ao ligar (não impedem)", () => {
       nodes: [no("i", "inicio_canal"), no("a", "enviar_mensagem", { texto: "x" }), no("b", "enviar_mensagem", { texto: "y" })],
       edges: [liga("i", "a"), liga("a", "b"), liga("b", "a")],
     } as Grafo;
-    expect(problemasDoGrafo(circulo)).toEqual([]);
-    expect(avisosDoGrafo(circulo)[0]).toContain("muitas mensagens de uma vez");
+    // Este impede ligar: o motor só o cortaria dezenas de mensagens depois.
+    expect(problemasDoGrafo(circulo).join()).toContain("muitas mensagens de uma vez");
   });
 
   it("os modelos por negócio ligam sem aviso nenhum", () => {

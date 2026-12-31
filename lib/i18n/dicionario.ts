@@ -10216,6 +10216,12 @@ export const DICIONARIO: Traducoes = {
     es: "Tu empleado ya está en marcha. Lo que dejaste para después te sigue esperando.",
   },
   "Quase lá!": { es: "¡Ya casi!" },
+  "Falta liberar o atendimento para os seus clientes": {
+    es: "Falta liberar la atención para tus clientes",
+  },
+  "Seu WhatsApp começa em modo de teste: a IA só responde aos números de teste que você autorizar. Para atender todo mundo, abra Conexões, clique em Configurar acesso da IA e em Liberar atendimento ao público.": {
+    es: "Tu WhatsApp comienza en modo de prueba: la IA solo responde a los números de prueba que autorices. Para atender a todos, abre Conexiones, haz clic en Configurar acceso de la IA y en Habilitar atención al público.",
+  },
   "O passo da IA ficou para depois: ele ainda não foi treinado nem colocado no ar.": {
     es: "El paso de la IA quedó para después: todavía no fue entrenado ni puesto en marcha.",
   },

@@ -339,6 +339,22 @@ export function problemasDoGrafo(grafo: Grafo): string[] {
     }
   }
 
+  // Círculo que manda mensagem sem parar em lugar nenhum: o motor só o corta no
+  // teto de passos, dezenas de mensagens depois. É assim que se perde um número.
+  const emCirculo = grafo.nodes.find(
+    (n) =>
+      PASSOS_QUE_ENVIAM.has(n.type) &&
+      alcanca(
+        grafo,
+        grafo.edges.filter((e) => e.source === n.id).map((e) => e.target),
+        (t) => PASSOS_QUE_PARAM.has(t),
+      ).has(n.id),
+  );
+  if (emCirculo)
+    problemas.push(
+      `o passo "${metaDoPasso(emCirculo.type)?.nome ?? emCirculo.type}" volta para ele mesmo sem uma pergunta ou um "Aguardar" no meio: o contato receberia muitas mensagens de uma vez.`,
+    );
+
   if (grafo.edges.some((e) => !ids.has(e.source) || !ids.has(e.target)))
     problemas.push("há uma ligação solta; desfaça e ligue de novo.");
 
@@ -401,17 +417,6 @@ export function avisosDoGrafo(grafo: Grafo): string[] {
     const tipo = grafo.nodes.find((n) => n.id === id)?.type ?? "";
     return metaDoPasso(tipo)?.nome ?? tipo;
   };
-  const destinos = (id: string) => grafo.edges.filter((e) => e.source === id).map((e) => e.target);
-
-  const emCirculo = grafo.nodes.find(
-    (n) =>
-      PASSOS_QUE_ENVIAM.has(n.type) &&
-      alcanca(grafo, destinos(n.id), (t) => PASSOS_QUE_PARAM.has(t)).has(n.id),
-  );
-  if (emCirculo)
-    avisos.push(
-      `o passo "${nome(emCirculo.id)}" volta para ele mesmo sem uma pergunta ou um "Aguardar" no meio: o contato pode receber muitas mensagens de uma vez.`,
-    );
 
   for (const n of grafo.nodes) {
     if (!PERGUNTAS_COM_CAMINHOS.has(n.type) || !ehTipoDePasso(n.type)) continue;
