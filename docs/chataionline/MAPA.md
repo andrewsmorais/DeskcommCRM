@@ -67,7 +67,7 @@
 - Entrada do cliente: escolhe o plano → 7 dias grátis → cadastro (pede o **nome de quem se
   cadastra**) → vídeo curto → tela do QR code do WhatsApp.
 - Login por Google e por e-mail comum. Setores e conversa privada existem.
-- Chat de ajuda dentro do CRM: Haiku 5.5, 50 mensagens/dia por empresa, chave Anthropic própria.
+- Chat de ajuda dentro do CRM: Opus 5.6 nas 25 primeiras perguntas do dia de cada empresa e Sonnet 5.6 depois (e se o Opus falhar), 50 mensagens/dia por empresa, chave Anthropic própria.
 - E-mails pela Resend (boas-vindas, plano contratado/melhorado/reduzido, reembolso, cancelamento,
   Escala ativado). Remetente `suporte@chataionline.io`.
 
@@ -1207,3 +1207,21 @@ Pedido do dono: liberar o link só para quem segue a conta, no molde já validad
 - **Link vira botão** no Instagram, Messenger e Telegram (`separarBotao` em `lib/channels/diretas/catalogo.ts`).
 - **Não dá para fazer:** mensagem a quem apenas começou a seguir. É teste fechado da Meta, fora da API pública.
 - **Não medido com conta real.** Telas: `evidence/redes-sociais/comentou-recebe.png` e `evidence/redes-sociais/comentou-recebe-celular.png`.
+
+## Auditoria antes do app da Meta, e agente de suporte forte (31/12/2026)
+
+**Entra na próxima versão depois da 2.11.0.**
+
+- **Redes sociais, segunda revisão** (código da 2.10.0 e 2.11.0, conferido com a documentação da Meta de out/nov de 2026). Isolamento entre
+  empresas, assinatura, volta da autorização e segredos: sem achado. Corrigido, com teste:
+  1. As escolhas da PRIMEIRA mensagem a quem comentou iam como resposta rápida, que pode não aparecer nas solicitações de mensagem. Agora
+     vão como botão dentro da mensagem (`botoesNaMensagem`), e voltam à forma antiga se a Meta recusar.
+  2. Um "ok" digitado no celular podia ser tomado por eco nosso e sumir (`mesmoEnvio`).
+  3. O teto do corpo do webhook valia só com `content-length`.
+  4. Erro 200 do Instagram agora diz o que ligar no aplicativo.
+- **Para criar o app:** roteiro em `docs/chataionline/APP-NA-META.md`. Páginas exigidas, no site: `/privacidade` (seção 2.1) e `/exclusao-de-dados`.
+- **Agente de suporte (botão Ajuda):** decisão do dono: o modelo mais forte, porque sai mais barato que contratar. `lib/ajuda/assistente.ts`.
+  Lê um retrato da conta (`lib/ajuda/situacao.ts`): conexões, agentes, chatbots, lojas, banco e falhas de envio, só para gerente e
+  administrador; nunca conversa, contato, prompt ou chave. Dois guias novos: "O que automatizar em cada tipo de empresa" e "Quando algo não
+  funciona". O cache do manual vale uma hora.
+- **Manual em site:** repositório `andrewsmorais/CRM-Manual-`. As telas e os guias saem deste código (`scripts/exportar-manual.ts`).

@@ -70,6 +70,7 @@ export default async function Page() {
           <li>{t("Em business.facebook.com/settings, confira se o seu Instagram está nesse portfólio. Se ele estiver ligado a uma Página do Facebook, ela precisa estar no mesmo portfólio.")}</li>
           <li>{t("De volta ao app, em Casos de uso › Personalizar › Permissões, adicione business_management, pages_show_list e instagram_manage_comments.")}</li>
           <li>{t("Em “Configuração da API com login unificado”, crie uma configuração a partir do modelo. Marque contas do Instagram e Páginas, e as permissões instagram_basic, instagram_manage_messages, instagram_manage_comments, business_management e pages_show_list.")}</li>
+          <li>{t("Confira se a configuração mostra a etiqueta “Instagram Login Compatible”. Sem ela, o cliente não vê a opção de entrar com o Instagram: crie outra configuração a partir do modelo.")}</li>
           <li>{t("Na mesma tela, cole o endereço de volta em URL de redirecionamento.")}</li>
           <li>{t("Copie o ID da configuração e, em Configurações do app › Básico, o ID do app e a chave secreta. Cole os três nos campos abaixo.")}</li>
           <li>{t("Em Funções do app, adicione o seu Instagram como testador e aceite o convite no Instagram, em Configurações › Permissões de sites › Apps e sites. Depois publique o app.")}</li>

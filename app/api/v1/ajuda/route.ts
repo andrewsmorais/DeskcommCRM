@@ -19,6 +19,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { marcaDaSaida } from "@/lib/branding/saida";
 import {
   FalhaDoAssistente,
+  PERGUNTAS_NO_MODELO_FORTE,
   pedidoDeAjudaSchema,
   perguntarAoAssistente,
 } from "@/lib/ajuda/assistente";
@@ -33,7 +34,7 @@ import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 180;
 
 /** Perguntas por PESSOA por minuto. Cada uma é uma chamada paga na chave da ajuda. */
 const TETO_POR_USUARIO = 6;
@@ -173,6 +174,7 @@ export async function POST(request: Request): Promise<Response> {
       sistemaFixo: parteFixa(marca.nome),
       sistemaDoCliente: parteDoCliente(cliente),
       pedido,
+      soReserva: reserva.usadas > PERGUNTAS_NO_MODELO_FORTE,
     });
   } catch (err) {
     const motivo = err instanceof FalhaDoAssistente ? err.motivo : "indisponivel";

@@ -37,7 +37,7 @@ type Estado = {
   chat: { disponivel: boolean; restantes: number };
 };
 
-const MAX_HISTORICO = 12;
+const MAX_HISTORICO = 20;
 const MAX_BYTES = 3 * 1024 * 1024;
 const TIPOS = ["image/jpeg", "image/png", "image/webp"];
 
@@ -127,7 +127,7 @@ export function BotaoDeAjuda() {
   async function enviar() {
     const mensagem = texto.trim();
     if (!mensagem || enviando) return;
-    const historico = turnos.slice(-MAX_HISTORICO).map((x) => ({ papel: x.papel, texto: x.texto }));
+    const historico = turnos.slice(-MAX_HISTORICO).map((x) => ({ papel: x.papel, texto: x.texto.slice(0, 24_000) }));
     setTurnos((ts) => [...ts, { papel: "user", texto: mensagem, imagem: imagem?.url }]);
     setTexto("");
     const img = imagem;

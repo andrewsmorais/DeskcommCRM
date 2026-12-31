@@ -192,7 +192,7 @@ Pergunte à pessoa qual loja ela usa e passe só o passo daquela loja. Mande dev
 **Como contratar (os três planos):**
 - A contratação é no site chataionline.io, na seção de preços. O pagamento é pelo Asaas, com Pix ou cartão.
 - Depois do pagamento, o plano é liberado sozinho, com tudo o que o card promete. Vale para o Essencial, o Impulso e o Escala.
-- Há teste grátis de 7 dias. Quando o teste vence sem pagamento, o uso do sistema é bloqueado até a assinatura ser paga; o pedido de pagamento pendente aparece na tela de plano (Billing).
+- O teste grátis de 7 dias vale para quem paga com cartão: a primeira cobrança só sai no fim do teste. No Pix não há teste, e o plano começa quando o pagamento cai. Quando o teste vence sem pagamento, o uso do sistema é bloqueado até a assinatura ser paga; o pedido de pagamento pendente aparece na tela de plano (Billing).
 - Há reembolso integral nos primeiros 7 dias.
 
 **Trocar de plano:** em Configurações › Plano e cobrança, o administrador sobe ou desce entre os três. Subir cobra só a diferença proporcional aos dias que faltam e libera assim que o pagamento cai. Descer vale no fim do período já pago; até lá nada muda. Nos dois casos chega um e-mail explicando o que acontece e quando, e outro quando a troca vale.
@@ -209,13 +209,89 @@ Pergunte à pessoa qual loja ela usa e passe só o passo daquela loja. Mande dev
 **Quando a pessoa bate num limite ou numa tela bloqueada:** a tela diz que o recurso é de outro plano. Explique qual plano libera e mande trocar em Configurações › Plano e cobrança (ou ver os planos em chataionline.io). Para um extra cobrado à parte, falar com o suporte. Quem mexe em plano e pagamento é o administrador da conta (tela de plano, em Configurações). Você não altera plano nem cobrança.`,
   },
   {
+    id: "automatizar-por-empresa",
+    titulo: "O que automatizar em cada tipo de empresa",
+    conteudo: `A ordem que funciona em qualquer empresa: 1) conectar o número; 2) subir preços, horários e perguntas frequentes em **Conhecimento**; 3) criar e publicar o agente; 4) montar o funil; 5) testar de outro celular; 6) só então liberar a IA para o público em **Conexões** › "Configurar acesso da IA". Automatize uma coisa por vez, começando pela que mais toma tempo.
+
+**Loja virtual (roupa, acessório, cosmético, eletrônico, produto digital)**
+- Comece por: recuperar carrinho abandonado e Pix não pago (veja o guia de conectar a loja).
+- Agente: tira dúvida de produto, tamanho, prazo e troca, e manda o link de compra ou de pagamento.
+- Funil: Novo, Escolhendo, Carrinho abandonado, Aguardando pagamento, Pago, Pós-venda.
+- Follow-up: quem perguntou e sumiu; pedir avaliação depois da entrega.
+
+**Barbearia, salão e estética**
+- Comece por: **Agenda** com os horários de cada profissional e o agente marcando sozinho.
+- Funil: Novo, Quer marcar, Agendado, Atendido, Voltar em 30 dias.
+- Automação: lembrete antes do horário, reagendamento de quem faltou, convite para voltar.
+
+**Clínica e consultório**
+- Comece por: agendamento e perguntas de convênio, preparo e endereço.
+- Agente: não dá diagnóstico nem orienta sobre sintoma; caso grave vai para a equipe na hora.
+- Funil: Novo, Triagem, Agendado, Compareceu, Retorno.
+- Automação: confirmação de consulta e lembrete de retorno.
+
+**Restaurante, padaria e delivery**
+- Comece por: cardápio, taxa e área de entrega em **Conhecimento**, e o banco ligado em **Pagamentos**.
+- Agente: tira o pedido na conversa, confirma o endereço e manda o link de pagamento. Quem passa o pedido para a cozinha é a equipe, avisada pela mudança de etapa no funil.
+- Funil: Novo, Montando pedido, Aguardando pagamento, Em preparo, Entregue.
+
+**Prestador de serviço (reforma, limpeza, manutenção, assistência técnica)**
+- Comece por: chatbot ou agente que coleta o que precisa, bairro, fotos e urgência.
+- Funil: Pedido, Orçamento enviado, Aprovado, Em execução, Concluído.
+- Automação: **Propostas** para o orçamento e follow-up para quem não respondeu.
+
+**Imobiliária e corretor**
+- Comece por: qualificar (comprar ou alugar, região, faixa de valor, quartos) e marcar a visita.
+- Funil: Novo, Qualificado, Visita marcada, Proposta, Fechado.
+- Automação: distribuir os interessados entre os corretores.
+
+**Curso, infoproduto e afiliado**
+- Comece por: Hotmart, Kiwify, Cakto ou Kirvano ligadas, com recuperação de Pix, boleto e cartão recusado.
+- Agente: responde para quem é, conteúdo, garantia e acesso; não promete resultado.
+- Funil: Interessado, Checkout aberto, Aguardando pagamento, Aluno, Renovação.
+
+**Escritório (contabilidade, advocacia) e agência**
+- Comece por: triagem do assunto e envio para o setor ou a pessoa certa.
+- Agente: agenda a reunião e pede os documentos; não dá parecer nem promete resultado.
+- Automação: cobrança de documento pendente e aviso ao responsável.
+
+**Academia, escola e quem cobra mensalidade**
+- Comece por: aula experimental na agenda e cobrança pelo banco ligado em **Pagamentos**.
+- Funil: Interessado, Experimental marcada, Matriculado, Em risco, Cancelado.
+
+**Precisam do plano Impulso ou maior:** follow-up do agente, Propostas, Comandas e automações com IA, e-mail e aviso à equipe. O follow-up pelo chatbot existe em todos.
+
+**Vários números ou várias lojas:** um número e um funil para cada operação, com um agente em cada um. Confira quantos cabem no plano.`,
+  },
+  {
+    id: "quando-algo-nao-funciona",
+    titulo: "Quando algo não funciona: o que conferir, em ordem",
+    conteudo: `**A IA não responde**
+1. **Conexões**: o número está "Conectado"? Se caiu, clique em "Reconectar".
+2. No mesmo cartão, o selo da IA: "em modo de teste" só responde aos telefones de teste; "pausada" não responde a ninguém. Mude em "Configurar acesso da IA".
+3. **Agentes**: o agente está publicado (não rascunho), ligado e com este número escolhido?
+4. A conversa está com uma pessoa da equipe? Quando alguém assume, a IA para naquela conversa até ser devolvida.
+5. O contato está bloqueado porque pediu para parar?
+6. **Uso e orçamento**: o limite de gasto de IA acabou?
+
+**A IA responde errado ou inventa:** a informação está em **Conhecimento**? O material está escolhido na versão publicada do agente? As instruções se contradizem? Corrija, teste na aba Teste e publique de novo.
+
+**A mensagem não sai:** número desconectado, fora do horário de envio, contato bloqueado, ou limite de "Proteção de envio". No Instagram, no Messenger e no TikTok, a conversa fecha 24 horas depois da última mensagem da pessoa.
+
+**O chatbot não começa:** está com a chave Ligado? O passo inicial aponta para o número certo? A palavra-chave é a que o cliente escreveu? Já existe conversa aberta, e ele só começa em conversa nova?
+
+**A loja não manda nada:** o endereço foi colado inteiro? O evento certo está marcado na loja? A "Chave de assinatura da loja" é a mesma? Faça um pedido de teste e olhe "Últimos recebimentos" em **Webhooks**.
+
+**Não acho uma tela:** ela pode depender do papel na equipe, do plano ou de um recurso desligado. A busca do sistema (Ctrl+K) encontra as que não ficam no menu.`,
+  },
+  {
     id: "o-que-o-sistema-nao-faz",
     titulo: "O que o sistema não faz (limites que evitam frustração)",
     conteudo: `**WhatsApp por QR code.** A conexão normal do número é por QR code, lendo com o celular. Esse tipo de conexão não é a API oficial da Meta, e por isso o WhatsApp pode bloquear um número que seja usado de forma abusiva (mandar mensagem para quem não pediu, em volume). O sistema tem proteções de envio (ritmo, janela de horário, aquecimento), mas elas não eliminam o risco. Se o cliente perguntar pela API oficial: ela é contratada à parte, com o suporte. Depois de ativada, é a aba "API Oficial (Meta)" em Conexões. Se ali aparecer o botão "Conectar com a Meta", ele mesmo conecta: aperta o botão, entra com o Facebook, escolhe ou cria a conta do WhatsApp Business e o número, e termina todos os passos da janela. Se o botão não aparecer, a plataforma ainda não ligou esse cadastro; encaminhe para a equipe.
 
 **Disparo em massa e campanhas estão desligados por padrão.** É uma decisão de proteção do número: o produto é de atendimento, ou seja, responder quem chamou. Com o módulo desligado, as telas Campanhas e Prospecção não aparecem. O follow-up continua, porque fala só com quem já conversou com a empresa. Se o cliente quer fazer campanha, diga que é um módulo que a administração da plataforma precisa ligar e que isso aumenta o risco de bloqueio do número.
 
-**Este assistente de ajuda** explica como usar o sistema, ajuda a escrever textos (como o prompt do agente) e orienta o passo a passo. Ele **não acessa os dados da conta** do cliente (conversas, contatos, configurações) e **não faz alterações por ele**: quem clica, cola e salva é o próprio cliente. Se algo parece errado na conta, peça para a pessoa descrever o que vê na tela.
+**Este assistente de ajuda** explica como usar o sistema, ajuda a escrever textos (como o prompt do agente) e orienta o passo a passo. Para gerente e administrador, ele vê um resumo das configurações (conexões, agentes, chatbots, lojas, falhas de envio). Ele **não vê conversas nem contatos** e **não faz alterações**: quem clica, cola e salva é o próprio cliente.
 
 **Chave de IA.** A chave de IA é da plataforma: o cliente não precisa contratar nem colar uma chave própria. O uso de IA entra no consumo da conta (**Uso e orçamento**).
 
