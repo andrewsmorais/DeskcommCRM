@@ -688,6 +688,8 @@ const pedidoDeInicioSchema = z.object({
   // mesmo defeito que o `manual` já pagou.
   pelo_agente: z.boolean().optional(),
   agente_id: z.string().uuid().nullable().optional(),
+  // "Iniciar pelas redes sociais": o id do passo (lib/channels/diretas/entrada.ts).
+  pela_rede: z.string().max(200).optional(),
 });
 
 /**

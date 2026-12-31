@@ -234,7 +234,13 @@ export async function ingestZernioInbound(
   }
 
   const contactId = input.socialMessage
-    ? await upsertSocialContact(admin, input.organizationId, identity, msg.identity.displayName)
+    ? await upsertSocialContact(
+        admin,
+        input.organizationId,
+        identity,
+        msg.identity.displayName,
+        input.socialMessage.ficha,
+      )
     : await upsertContact(admin, input.organizationId, msg, identity);
   if (!contactId) return { status: "ignored", reason: "contato_nao_resolvido" };
 
@@ -311,13 +317,19 @@ export async function ingestZernioInbound(
  */
 async function efeitosDaEntrada(
   admin: SupabaseClient,
-  input: { organizationId: string; channelSessionId: string; requestId?: string },
+  input: {
+    organizationId: string;
+    channelSessionId: string;
+    requestId?: string;
+    socialMessage?: SocialMessage;
+  },
   msg: ZernioInboundMessage,
   contactId: string,
   conversationId: string,
   messageId: string,
 ): Promise<void> {
   if (msg.direction !== "inbound") return;
+  const social = input.socialMessage;
 
   // O `referral` do webhook oficial é o caminho CONFIÁVEL de atribuição —
   // documentado pela plataforma, ao contrário do best-effort do WAHA. Mesma
@@ -340,7 +352,9 @@ async function efeitosDaEntrada(
     texto: msg.text,
     nomeDoContato: msg.identity.displayName,
     requestId: input.requestId,
-    origem: "zernio_webhook",
+    origem: social ? `${social.platform}_webhook` : "zernio_webhook",
+    // Sem o canal, o negócio que nasce do Instagram entrava no funil como "whatsapp".
+    ...(social ? { canal: social.platform, semDespacho: social.semDespacho } : {}),
   });
 }
 
@@ -612,11 +626,14 @@ async function insertMessage(
       ...(temAnexo && primeiro?.url
         ? { media_url: primeiro.url, media_mime: mimeDoAnexo(primeiro.type) }
         : {}),
-      metadata: temAnexo
-        ? { provider_attachments: msg.attachments }
-        : msg.location
-          ? { location: msg.location }
-          : {},
+      metadata: {
+        ...(temAnexo
+          ? { provider_attachments: msg.attachments }
+          : msg.location
+            ? { location: msg.location }
+            : {}),
+        ...("extras" in msg ? (msg as SocialMessage).extras : {}),
+      },
       ...(msg.sentAt ? { sent_at: msg.sentAt } : {}),
     })
     .select("id")
@@ -712,6 +729,7 @@ async function upsertSocialContact(
   org: string,
   identity: string,
   name: string | null,
+  ficha?: SocialMessage["ficha"],
 ): Promise<string> {
   // Contato FUNDIDO não é alvo: ele aponta para o vencedor da fusão, e
   // escrever nele é escrever num cadastro que ninguém mais lê — o mesmo motivo
@@ -736,6 +754,7 @@ async function upsertSocialContact(
       name,
       display_name: name,
       source: "social",
+      ...ficha,
     })
     .select("id")
     .single();

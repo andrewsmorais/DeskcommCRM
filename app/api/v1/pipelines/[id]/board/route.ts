@@ -274,7 +274,7 @@ async function withConversas(
   const { data, error } = await buscaEmLotes(contactIds, (lote) =>
     supabase
       .from("conversations")
-      .select("id, contact_id, last_message_preview, last_message_at, unread_count_for_assignee, tags")
+      .select("id, contact_id, channel, last_message_preview, last_message_at, unread_count_for_assignee, tags")
       .eq("organization_id", organizationId)
       .in("contact_id", lote)
       .order("last_message_at", { ascending: false, nullsFirst: false }),
@@ -286,6 +286,7 @@ async function withConversas(
   for (const row of (data ?? []) as Array<{
     id: string;
     contact_id: string;
+    channel: string | null;
     last_message_preview: string | null;
     last_message_at: string | null;
     unread_count_for_assignee: number | null;
@@ -301,6 +302,7 @@ async function withConversas(
     if (porContato.has(row.contact_id)) continue;
     porContato.set(row.contact_id, {
       id: row.id,
+      canal: row.channel,
       preview: row.last_message_preview,
       last_message_at: row.last_message_at,
       unread: row.unread_count_for_assignee ?? 0,

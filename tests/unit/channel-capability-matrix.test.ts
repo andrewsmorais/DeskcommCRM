@@ -17,7 +17,7 @@ import {
   type ProviderDeMensagem,
 } from "@/lib/channels/capabilities";
 
-const PROVIDERS = ["waha", "meta_cloud", "zernio", "zernio_social", "datafy", "webchat"] as const satisfies readonly ProviderDeMensagem[];
+const PROVIDERS = ["waha", "meta_cloud", "zernio", "zernio_social", "datafy", "webchat", "instagram", "tiktok", "telegram"] as const satisfies readonly ProviderDeMensagem[];
 
 /**
  * Esquecer um provider aqui passa a ser erro de COMPILAÇÃO.
@@ -62,7 +62,7 @@ describe("matriz capability × provider é exaustiva", () => {
   });
 
   it("resolução é fail-closed — provider desconhecido lança", () => {
-    expect(() => capabilitiesOf("telegram" as ChannelProvider)).toThrow(/unknown_channel_provider/);
+    expect(() => capabilitiesOf("sinal_de_fumaca" as ChannelProvider)).toThrow(/unknown_channel_provider/);
   });
 
   it("chamada de voz não responde a pergunta de canal de mensagem", () => {
@@ -76,7 +76,7 @@ describe("matriz capability × provider é exaustiva", () => {
     for (const p of PROVIDERS) expect(transportaMensagem(p)).toBe(true);
     // Provider mais novo que este código (clone que atualizou o schema antes da
     // imagem) também não serve para mandar recado.
-    expect(transportaMensagem("telegram")).toBe(false);
+    expect(transportaMensagem("sinal_de_fumaca")).toBe(false);
     expect(transportaMensagem(null)).toBe(false);
   });
 

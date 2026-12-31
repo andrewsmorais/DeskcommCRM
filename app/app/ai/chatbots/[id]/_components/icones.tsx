@@ -20,6 +20,7 @@ import {
   ClipboardList,
   Clock,
   CreditCard,
+  AtSign,
   Contact,
   MapPin,
   ShoppingBag,
@@ -64,6 +65,7 @@ import {
 } from "lucide-react";
 
 const ICONES: Record<string, LucideIcon> = {
+  AtSign,
   Eye,
   BadgePercent,
   PencilLine,

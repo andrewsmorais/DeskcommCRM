@@ -21,6 +21,37 @@ import { problemaDaRegra, problemaDoValor } from "./regras";
 import { ehSoUmaVariavel } from "@/lib/empresa/variaveis";
 import { cabecalhoReservado, corpoPersonalizadoValido } from "./webhook-corpo";
 
+/** Mandam mensagem e seguem em frente. */
+const SO_MANDA = new Set([
+  "enviar_mensagem", "enviar_oferta", "enviar_midia", "enviar_pagamento", "enviar_produto",
+  "enviar_localizacao", "enviar_contato", "enviar_template",
+]);
+/** Mandam uma pergunta e ESPERAM: daí em diante a pessoa já respondeu. */
+const PERGUNTA = new Set([
+  "pedir_escolher", "pedir_digitar", "pedir_avaliacao", "pedir_feedback", "enviar_formulario",
+  "agendar_horario", "reagendar_horario",
+]);
+
+/** Há caminho em que saem duas mensagens antes de a pessoa responder? */
+function mandaDuasSemEsperar(grafo: Grafo, inicio: string): boolean {
+  const porId = new Map(grafo.nodes.map((n) => [n.id, n]));
+  const fila: [string, number][] = [[inicio, 0]];
+  const vistos = new Set<string>();
+  while (fila.length > 0) {
+    const [id, enviadas] = fila.pop()!;
+    const chave = `${id}:${enviadas}`;
+    const no = porId.get(id);
+    if (!no || vistos.has(chave)) continue;
+    vistos.add(chave);
+    const manda = SO_MANDA.has(String(no.type));
+    const pergunta = PERGUNTA.has(String(no.type));
+    if ((manda || pergunta) && enviadas > 0) return true;
+    if (pergunta) continue;
+    for (const e of grafo.edges) if (e.source === id) fila.push([e.target, enviadas + (manda ? 1 : 0)]);
+  }
+  return false;
+}
+
 export function problemasDoGrafo(grafo: Grafo): string[] {
   const problemas: string[] = [];
   const ids = new Set(grafo.nodes.map((n) => n.id));
@@ -28,11 +59,25 @@ export function problemasDoGrafo(grafo: Grafo): string[] {
   const porAutomacao = grafo.nodes.filter(
     (n) => n.type === "inicio_automacao" || n.type === "inicio_manual" || n.type === "inicio_agente",
   );
+  const pelaRede = grafo.nodes.filter((n) => n.type === "inicio_rede");
 
-  if (inicios.length === 0 && porAutomacao.length === 0)
+  if (inicios.length === 0 && porAutomacao.length === 0 && pelaRede.length === 0)
     problemas.push(
       'coloque o passo "Iniciar por um canal", "Iniciar por automação", "Iniciar manualmente" ou "Iniciar pelo agente de IA".',
     );
+  for (const inicio of pelaRede) {
+    if (!grafo.edges.some((e) => e.source === inicio.id && ids.has(e.target)))
+      problemas.push('ligue o "Iniciar pelas redes sociais" ao primeiro passo do fluxo.');
+    const c = lerConfig("inicio_rede", inicio.data);
+    if (c.gatilho === "comentario" && c.publicacoes === "escolhidas" && c.publicacao_ids.length === 0)
+      problemas.push('no "Iniciar pelas redes sociais", marque ao menos uma publicação ou escolha "Todas".');
+    if (c.gatilho === "link" && !c.codigo)
+      problemas.push('no "Iniciar pelas redes sociais", escreva o código do link.');
+    if ((c.gatilho === "comentario" || c.gatilho === "ao_vivo") && mandaDuasSemEsperar(grafo, inicio.id))
+      problemas.push(
+        'quem comenta no Instagram recebe uma mensagem só, até responder. Deixe uma mensagem no começo e faça dela uma pergunta ("Pedir para escolher" ou "Pedir para digitar").',
+      );
+  }
   for (const inicio of porAutomacao) {
     if (!grafo.edges.some((e) => e.source === inicio.id && ids.has(e.target)))
       problemas.push(

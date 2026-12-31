@@ -3,6 +3,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+import { RedesDiretasClient } from "./RedesDiretasClient";
 import { RedesSociaisClient } from "./RedesSociaisClient";
 import { ChatNoSiteClient } from "./ChatNoSiteClient";
 import { CanalGraphParceiroClient } from "./CanalGraphParceiroClient";
@@ -120,7 +121,17 @@ export function ConexoesShell({
       <TabsContent value="telefonia" className="mt-0">
         <TelefoniaClient />
       </TabsContent>
-      <TabsContent value="sociais" className="mt-0"><RedesSociaisClient /></TabsContent>
+      <TabsContent value="sociais" className="mt-0 flex flex-col gap-6">
+        <RedesDiretasClient />
+        <details className="rounded-md border border-border p-4">
+          <summary className="cursor-pointer text-sm font-medium">
+            {t("Outras redes, por um conector pago (Facebook Messenger)")}
+          </summary>
+          <div className="mt-4">
+            <RedesSociaisClient />
+          </div>
+        </details>
+      </TabsContent>
       <TabsContent value="site" className="mt-0"><ChatNoSiteClient /></TabsContent>
 
       <TabsContent value="voz" className="mt-0">

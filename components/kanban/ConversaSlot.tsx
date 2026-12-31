@@ -8,6 +8,7 @@ import { dataEHoraCompletas, horaCurta } from "@/lib/i18n/hora-curta";
 import { ChatCircle } from "@/lib/ui/icons";
 import type { Lead } from "@/lib/types/leads";
 import { cn } from "@/lib/utils";
+import { ChannelLogo } from "@/components/inbox/ChannelLogo";
 import { AbrirConversaDoLead, temAlvoParaAbrir } from "./AbrirConversaDoLead";
 
 /**
@@ -91,7 +92,11 @@ export function ConversaSlot({
       )}
       title={t("Abrir esta conversa no Inbox")}
     >
-      <ChatCircle size={12} weight="regular" className="shrink-0" aria-hidden />
+      {conversa.canal ? (
+        <ChannelLogo canal={conversa.canal} size={13} />
+      ) : (
+        <ChatCircle size={12} weight="regular" className="shrink-0" aria-hidden />
+      )}
       <span className="min-w-0 flex-1 truncate">
         {preview || <span className="italic">{t("conversa sem mensagens")}</span>}
       </span>

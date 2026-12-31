@@ -119,7 +119,7 @@ describe("WA-7 — o segredo do webhook não sai pela REST", () => {
     expect(ultima(sql(`select coalesce(string_agg(attname, ',' order by attname), '') from pg_attribute
       where attrelid = 'public.channel_sessions'::regclass and attnum > 0 and not attisdropped
         and not has_column_privilege('authenticated', 'public.channel_sessions', attname, 'select');`)))
-      .toBe("datafy_token_encrypted,webhook_path_token,webhook_secret_encrypted,zernio_token_encrypted");
+      .toBe("datafy_token_encrypted,rede_renovacao_encrypted,rede_token_encrypted,webhook_path_token,webhook_secret_encrypted,zernio_token_encrypted");
     expect(como("authenticated", LEITOR, `select 'R=' || count(*) from (select id, status, metadata, archived_at, meta_token_encrypted,
       ${CHANNEL_SESSION_REF_COLUMNS} from public.channel_sessions) t;`)).toBe("1");
   });

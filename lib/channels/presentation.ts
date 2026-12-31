@@ -1,3 +1,11 @@
+const MARCAS = ["whatsapp", "instagram", "tiktok", "telegram"] as const;
+/** A marca a partir de `conversations.channel` (onde só a conversa está à mão, como no card). */
+export function marcaDaConversa(canal: string | null | undefined): ReturnType<typeof channelBrand> {
+  if (canal === "facebook") return "messenger";
+  if (canal === "webchat") return "site";
+  return MARCAS.find((m) => m === canal) ?? "unknown";
+}
+
 /** Display identity belongs to the network, never to the transport vendor. */
 export function channelBrand(
   session?: { provider?: string | null; social_platform?: string | null } | null,
@@ -15,6 +23,10 @@ export function channelBrand(
       return "unknown";
     case "webchat":
       return "site";
+    case "instagram":
+    case "tiktok":
+    case "telegram":
+      return session.provider;
     default:
       return "unknown";
   }

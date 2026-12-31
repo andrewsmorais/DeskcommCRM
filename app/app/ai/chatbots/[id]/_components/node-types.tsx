@@ -24,6 +24,7 @@ import {
 } from "@/lib/chatbot/passos";
 import { descreverRegra, descreverValor } from "@/lib/chatbot/regras";
 import { useAcoesDoNo } from "./acoes-do-no";
+import { ROTULO_DO_GATILHO } from "./InicioPelaRede";
 import { IconeDoPasso } from "./icones";
 
 export type NodeData = Record<string, unknown>;
@@ -42,6 +43,12 @@ const RESUMO_DO_MODO_DE_ATENDENTE: Record<Exclude<ModoDeAtendente, "especifico">
 function resumo(tipo: string, dados: unknown, t: (s: string) => string): string {
   if (!ehTipoDePasso(tipo)) return "";
   switch (tipo) {
+    case "inicio_rede": {
+      const c = lerConfig("inicio_rede", dados);
+      const quando = t(ROTULO_DO_GATILHO[c.gatilho]);
+      if (c.gatilho === "link") return c.codigo ? `${quando}: ${c.codigo}` : quando;
+      return c.palavras.length > 0 ? `${quando}: ${c.palavras.join(", ")}` : quando;
+    }
     case "inicio_automacao":
       return t("Quando uma automação mandar");
     case "inicio_manual":
@@ -91,6 +98,7 @@ function resumo(tipo: string, dados: unknown, t: (s: string) => string): string 
       const n = lerConfig("atendente_da_conversa", dados).atendentes.length;
       return n === 0 ? t("Qualquer atendente") : n === 1 ? t("1 atendente") : `${n} ${t("atendentes")}`;
     }
+    case "segue_perfil":
     case "primeira_conversa":
     case "presenca_do_atendente":
     case "bot_paralelo":

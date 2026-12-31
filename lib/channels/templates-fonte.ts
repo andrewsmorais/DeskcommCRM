@@ -49,6 +49,10 @@ const FONTE: Record<ProviderDeMensagem, FonteDeTemplates | null> = {
   datafy: "graph",
   // Chat no site: o canal é nosso, não há modelo aprovado por ninguém.
   webchat: null,
+  // As redes não têm modelo aprovado: fora do prazo, só esperando a pessoa escrever.
+  instagram: null,
+  tiktok: null,
+  telegram: null,
 };
 
 /** `null` quando este canal não trabalha com definições aprovadas. */

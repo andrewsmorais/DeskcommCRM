@@ -59,6 +59,7 @@ import {
   continuarFluxo,
   iniciarFluxo,
   inicioParaAcionar,
+  inicioPelaRede,
   inicioManual,
   inicioPeloAgente,
   inicioPorAutomacao,
@@ -93,6 +94,7 @@ import {
 } from "@/lib/agent-engine/agent/fotos-do-produto";
 import { escolherOfertas } from "./ofertas";
 import { quemPodeAssumirAgora } from "@/lib/escalacao/disponibilidade";
+import { segueOPerfil } from "@/lib/channels/diretas/perfil";
 import { createLgpdRequest } from "@/lib/lgpd/repository";
 import { lerConfig } from "./passos";
 import { decifrarSegredosDoPasso } from "./segredos";
@@ -1203,6 +1205,7 @@ const PASSOS_QUE_LEEM_A_CONVERSA = new Set([
   "status_da_conversa",
   "setor_da_conversa",
   "etapa_do_funil",
+  "segue_perfil",
 ]);
 
 /**
@@ -1274,6 +1277,9 @@ async function lerFatosDaConversa(
       outro_bot: c.ia_ativa || c.outro_chatbot,
       setor: c.setor_id,
       negocios,
+      segue_perfil: grafo.nodes.some((n) => n.type === "segue_perfil")
+        ? await segueOPerfil(e.organizationId, e.conversationId)
+        : null,
     };
   } catch {
     // Sem os fatos, as condições seguem por "não" — o fluxo não para por isso.
@@ -1744,6 +1750,8 @@ export type PedidoDeInicio = {
   pelo_agente?: boolean;
   /** O agente que abriu (null = o agente genérico). Só vai na referência e no log. */
   agente_id?: string | null;
+  /** O passo "Iniciar pelas redes sociais" que o comentário, story ou link acionou. */
+  pela_rede?: string;
 };
 
 export type DesfechoDoInicio = "iniciou" | "descartado" | { adiarAte: string };
@@ -1772,7 +1780,9 @@ export async function iniciarChatbotPorAutomacao(
   const fluxo = fluxos[0];
   const g = grafoSchema.safeParse(fluxo?.grafo);
   const inicio = g.success
-    ? pedido.pelo_agente
+    ? pedido.pela_rede
+      ? inicioPelaRede(g.data, pedido.pela_rede)
+      : pedido.pelo_agente
       ? inicioPeloAgente(g.data)
       : pedido.manual
       ? inicioManual(g.data)
@@ -1832,7 +1842,10 @@ export async function iniciarChatbotPorAutomacao(
     return "descartado";
   }
 
-  const abre = await adiarAteAJanelaAbrir(admin, organizationId, pedido.channel_session_id);
+  // Quem comentou ou abriu o link está ali esperando: é resposta, não contato nosso.
+  const abre = pedido.pela_rede
+    ? null
+    : await adiarAteAJanelaAbrir(admin, organizationId, pedido.channel_session_id);
   if (abre) return { adiarAte: abre };
 
   // Em PARALELO nada disto: o fluxo que chamou continua de onde está.
@@ -1862,8 +1875,10 @@ export async function iniciarChatbotPorAutomacao(
     channelSessionId: pedido.channel_session_id,
     inboundMessageId: null,
     boundary: pedido.boundary,
-    proativo: true,
-    referencia: pedido.pelo_agente
+    proativo: !pedido.pela_rede,
+    referencia: pedido.pela_rede
+      ? `rede:${pedido.pela_rede}`
+      : pedido.pelo_agente
       ? `agente:${pedido.agente_id ?? "?"}`
       : pedido.manual
       ? `manual:${pedido.iniciado_por ?? "?"}`

@@ -36,6 +36,15 @@ const schema = z.object({
 export interface SocialMessage extends ZernioInboundMessage {
   platform: string;
   participantId: string;
+  /** Vai para `messages.metadata` (story respondido, comentário…). */
+  extras?: Record<string, unknown>;
+  /** O que gravar na ficha quando a pessoa é nova. Sem isto, `source = 'social'`. */
+  ficha?: { source: string; custom_fields: Record<string, string>; source_metadata: Record<string, unknown> };
+  /**
+   * Um fluxo do chatbot vai conduzir esta mensagem (comentário, story, link): os
+   * efeitos de sempre rodam, menos acordar quem responde. Os dois falariam juntos.
+   */
+  semDespacho?: boolean;
 }
 export function parseSocialMessage(
   payload: unknown,

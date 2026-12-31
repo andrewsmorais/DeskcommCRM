@@ -1142,3 +1142,25 @@ Pedido do dono: "do pagamento ao login, agente, menu, chatbot, follow-ups, cards
 o banco externo da empresa (`crm_query_external_data`) não tem como ser preso a um contato.
 **Só se prova com conta real:** cartão recusado e 3ª cobrança do dia 31 no Asaas, aviso de carrinho da Hotmart,
 WhatsApp de verdade.
+
+## Instagram, TikTok e Telegram pela API oficial (31/12/2026, Opus 5.6)
+
+Pedido do dono: "fazer o que o ManyChat faz", com as conversas e os cards vindo dessas redes. **Entra na 2.10.0, depois da 2.9.0.**
+
+- **Três canais novos** (`instagram`, `tiktok`, `telegram`), em `lib/channels/diretas/`, migration 0612. Sem intermediário pago.
+  A gravação é a mesma do conector social (`ingestZernioInbound` com `socialMessage`).
+- **Chaves:** o app do Instagram e o do TikTok são da PLATAFORMA (Admin › Redes sociais, com o passo a passo); a empresa só
+  clica em Conectar. No Telegram cada empresa cola o token do próprio robô. O token de verificação da Meta é derivado
+  (`tokenDeVerificacao`), ninguém inventa.
+- **Webhooks:** `/api/v1/webhooks/instagram` e `/api/v1/webhooks/tiktok` (por app: assinatura do app, empresa pela conta que
+  recebeu); Telegram entra por `/api/v1/webhooks/channel/<token>`.
+- **Chatbot:** passo "Iniciar pelas redes sociais" (comentário, live, resposta e menção em story, link com código) e a condição
+  "Segue o perfil?". Escolha do fluxo em `gatilhos.ts`: o mais específico vence. Comentário só entra em Conversas se acionar fluxo.
+- **Regra da Meta** (`direto.ts`): quem comentou recebe UMA mensagem até responder, em até 7 dias. `rede_comentarios.direto_enviado_em`
+  é a trava; o editor não deixa ligar fluxo com duas mensagens seguidas no começo.
+- **Funil:** o card mostra o ícone da rede, e o negócio nasce com a origem certa (antes, todo canal social virava "whatsapp").
+- **Relógio:** `cron/redes-renovar-acesso`, de hora em hora (Instagram vale 60 dias, TikTok 1 dia).
+- **Não medido com conta real:** as três. O TikTok ainda depende de aprovação da empresa por eles, e o formato do webhook veio
+  de documentação de terceiros (a página deles não abriu).
+- **Fora desta entrega:** Facebook Messenger direto (segue pelo conector), SMS, "seguiu, recebe mensagem" (a Meta não abre o
+  aviso de novo seguidor) e perguntas prontas na abertura do direct.

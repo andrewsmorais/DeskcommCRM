@@ -1,0 +1,166 @@
+/**
+ * Conectar e desligar a conta de uma rede.
+ *
+ * A ordem é a mesma nas três: conferir o acesso, ligar o recebimento e só então dizer
+ * "conectada". Conta que aparece ligada e não recebe é o pior desfecho.
+ */
+import { randomBytes } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { logger } from "@/lib/logger";
+import { env } from "@/lib/env";
+
+import { appDaRede } from "./apps";
+import { DADOS_DA_REDE, ehRedeDireta, type RedeDireta } from "./catalogo";
+import { acessoDaConta, ErroDaRede, guardarConta, ligadaEmOutraEmpresa, nomeDaConta, type Acesso } from "./conta";
+import { FalhaDaRede } from "./http";
+import {
+  assinarEventosDoInstagram,
+  desligarEventosDoInstagram,
+  linkDeAutorizacaoDoInstagram,
+  minhaContaDoInstagram,
+  PERMISSOES_DO_INSTAGRAM,
+  trocarCodigoDoInstagram,
+} from "./instagram-api";
+import { FORMATO_DO_TOKEN, meuRobo, registrarWebhookDoTelegram, telegram } from "./telegram-api";
+import {
+  linkDeAutorizacaoDoTikTok,
+  minhaContaDoTikTok,
+  registrarWebhookDoTikTok,
+  trocarCodigoDoTikTok,
+} from "./tiktok-api";
+
+export type RedePorAutorizacao = "instagram" | "tiktok";
+
+/** O endereço público da instalação. As redes só aceitam https. */
+export function enderecoPublico(): string {
+  const url = new URL(env.NEXT_PUBLIC_APP_URL || "http://localhost:3000");
+  if (url.protocol !== "https:" || url.hostname === "placeholder.invalid")
+    throw new ErroDaRede("O endereço público da instalação (com https) ainda não foi configurado.");
+  return url.origin;
+}
+export const caminhoDaVolta = (rede: RedePorAutorizacao) => `/api/v1/channels/redes/${rede}/callback`;
+export const enderecoDaVolta = (rede: RedePorAutorizacao) => `${enderecoPublico()}${caminhoDaVolta(rede)}`;
+export const enderecoDoWebhook = (rede: RedePorAutorizacao) => `${enderecoPublico()}/api/v1/webhooks/${rede}`;
+
+export async function linkParaAutorizar(rede: RedePorAutorizacao, estado: string): Promise<string> {
+  const app = await appDaRede(rede);
+  if (!app)
+    throw new ErroDaRede(`O ${DADOS_DA_REDE[rede].nome} ainda não foi liberado nesta plataforma. Fale com o suporte.`);
+  const volta = enderecoDaVolta(rede);
+  return rede === "instagram"
+    ? linkDeAutorizacaoDoInstagram(app, volta, estado)
+    : linkDeAutorizacaoDoTikTok(app, volta, estado);
+}
+
+interface Quem {
+  organizationId: string;
+  userId: string;
+  requestId: string;
+}
+
+export async function conectarPorAutorizacao(
+  admin: SupabaseClient,
+  rede: RedePorAutorizacao,
+  codigo: string,
+  quem: Quem,
+): Promise<string> {
+  const app = await appDaRede(rede);
+  if (!app) throw new ErroDaRede("rede_nao_configurada");
+  let contaId: string;
+  let acesso: Acesso;
+  let perfil: { usuario: string | null; nome: string | null };
+  if (rede === "instagram") {
+    const troca = await trocarCodigoDoInstagram(app, codigo, enderecoDaVolta(rede));
+    // A pessoa pode desmarcar permissões na tela da Meta. Sem mensagens não há canal.
+    if (troca.permissoes.length > 0 && PERMISSOES_DO_INSTAGRAM.some((p) => !troca.permissoes.includes(p)))
+      throw new ErroDaRede("permissao_incompleta");
+    acesso = troca.acesso;
+    const conta = await minhaContaDoInstagram(acesso.token);
+    contaId = conta.contaId;
+    perfil = conta;
+  } else {
+    const troca = await trocarCodigoDoTikTok(app, codigo, enderecoDaVolta(rede));
+    ({ acesso, contaId } = troca);
+    perfil = await minhaContaDoTikTok(acesso.token, contaId);
+  }
+  // Antes de assinar os eventos: a conta de outra empresa não pode ser tocada.
+  if (await ligadaEmOutraEmpresa(admin, rede, contaId, quem.organizationId))
+    throw new ErroDaRede("conta_de_outra_empresa", 409);
+  if (rede === "instagram") await assinarEventosDoInstagram(acesso.token);
+  else await registrarWebhookDoTikTok(app, enderecoDoWebhook(rede));
+  return guardarConta(admin, {
+    ...quem,
+    rede,
+    contaId,
+    acesso,
+    usuario: perfil.usuario,
+    nome: nomeDaConta(rede, perfil.usuario, perfil.nome),
+  });
+}
+
+export async function conectarTelegram(admin: SupabaseClient, token: string, quem: Quem): Promise<string> {
+  const limpo = token.trim();
+  if (!FORMATO_DO_TOKEN.test(limpo))
+    throw new ErroDaRede("Isto não parece um token de robô. Copie de novo o código que o @BotFather mandou.");
+  let robo: Awaited<ReturnType<typeof meuRobo>>;
+  try {
+    robo = await meuRobo(limpo);
+  } catch (err) {
+    if (err instanceof FalhaDaRede && err.acessoPerdido)
+      throw new ErroDaRede("O Telegram recusou este token. Copie de novo o código que o @BotFather mandou.");
+    throw new ErroDaRede("Não foi possível falar com o Telegram agora. Tente de novo.", 502);
+  }
+  if (await ligadaEmOutraEmpresa(admin, "telegram", robo.contaId, quem.organizationId))
+    throw new ErroDaRede("Este robô já está conectado em outra empresa. Desconecte lá ou crie outro no @BotFather.", 409);
+
+  const segredo = randomBytes(32).toString("hex");
+  const caminho = randomBytes(24).toString("hex");
+  try {
+    await registrarWebhookDoTelegram(limpo, `${enderecoPublico()}/api/v1/webhooks/channel/${caminho}`, segredo);
+  } catch (err) {
+    if (err instanceof ErroDaRede) throw err;
+    throw new ErroDaRede("O Telegram não aceitou o endereço desta instalação. Tente de novo.", 502);
+  }
+  return guardarConta(admin, {
+    ...quem,
+    rede: "telegram",
+    contaId: robo.contaId,
+    acesso: { token: limpo },
+    usuario: robo.usuario,
+    nome: nomeDaConta("telegram", robo.usuario, robo.nome),
+    webhook: { segredo, caminho },
+  });
+}
+
+/**
+ * Para de receber, antes de a conexão ser excluída. Best-effort: a exclusão que a
+ * pessoa pediu não pode depender de a rede responder.
+ */
+export async function desligarDaRede(
+  admin: SupabaseClient,
+  c: { organizationId: string; sessionId: string; provider: string | null },
+): Promise<Record<string, unknown>> {
+  if (!ehRedeDireta(c.provider)) return {};
+  const rede: RedeDireta = c.provider;
+  try {
+    const { data } = await admin
+      .from("channel_sessions")
+      .select("rede_conta_id")
+      .eq("organization_id", c.organizationId)
+      .eq("id", c.sessionId)
+      .maybeSingle();
+    const contaId = (data as { rede_conta_id: string | null } | null)?.rede_conta_id;
+    const acesso = contaId ? await acessoDaConta(admin, { organizationId: c.organizationId, rede, contaId }) : null;
+    if (acesso && rede === "instagram") await desligarEventosDoInstagram(acesso.token);
+    if (acesso && rede === "telegram") await telegram(acesso.token, "deleteWebhook");
+    // No TikTok o recebimento é do app inteiro: desligar aqui calaria as outras empresas.
+  } catch (err) {
+    logger.warn("[redes] a rede não confirmou o desligamento", {
+      rede,
+      channel_session_id: c.sessionId,
+      motivo: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
+    });
+  }
+  return { rede_token_encrypted: null, rede_renovacao_encrypted: null, rede_token_expira_em: null };
+}

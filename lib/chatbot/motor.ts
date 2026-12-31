@@ -164,6 +164,8 @@ export type FatosDaConversa = {
   setor: string | null;
   /** Negócios ABERTOS do contato: funil e etapa ("Etapa do funil"). */
   negocios: { funil: string; etapa: string }[];
+  /** Segue a conta do Instagram. null = a Meta não informou (ou não é Instagram). */
+  segue_perfil: boolean | null;
 };
 
 export function fatosVazios(): FatosDaConversa {
@@ -177,6 +179,7 @@ export function fatosVazios(): FatosDaConversa {
     outro_bot: false,
     setor: null,
     negocios: [],
+    segue_perfil: null,
   };
 }
 
@@ -708,6 +711,7 @@ function andarPelosPassos(
         }
         break;
       }
+      case "inicio_rede":
       case "inicio_automacao":
       case "inicio_manual":
       case "inicio_agente":
@@ -742,6 +746,10 @@ function andarPelosPassos(
       }
       case "primeira_conversa":
         saida = fatos.primeira_conversa ? "sim" : "nao";
+        break;
+      case "segue_perfil":
+        // Sem resposta da Meta, não barra: cobrar de quem já segue é pior que deixar passar.
+        saida = fatos.segue_perfil === false ? "nao" : "sim";
         break;
       case "canal_da_conversa":
         saida =
@@ -1441,6 +1449,11 @@ export function inicioPeloAgente(grafo: Grafo): string | null {
   return grafo.nodes.find((n) => n.type === "inicio_agente")?.id ?? null;
 }
 
+/** O passo "Iniciar pelas redes sociais" que o acontecimento escolheu, se ainda existir. */
+export function inicioPelaRede(grafo: Grafo, noId: string): string | null {
+  return grafo.nodes.find((n) => n.type === "inicio_rede" && n.id === noId)?.id ?? null;
+}
+
 /** O passo "Iniciar por automação" do desenho, se houver. */
 export function inicioPorAutomacao(grafo: Grafo): string | null {
   return grafo.nodes.find((n) => n.type === "inicio_automacao")?.id ?? null;
@@ -1820,6 +1833,7 @@ export function inicioParaAcionar(grafo: Grafo): string | null {
     grafo.nodes.find((n) => n.type === "inicio_manual")?.id ??
     grafo.nodes.find((n) => n.type === "inicio_agente")?.id ??
     grafo.nodes.find((n) => n.type === "inicio_canal")?.id ??
+    grafo.nodes.find((n) => n.type === "inicio_rede")?.id ??
     null
   );
 }

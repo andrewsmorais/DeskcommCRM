@@ -34,7 +34,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 
 /** Cabeçalhos que NUNCA entram no arquivo, por menor que seja a chance. */
-const PROIBIDOS = ["authorization", "cookie", "x-api-key"];
+const PROIBIDOS = [
+  "authorization",
+  "cookie",
+  "x-api-key",
+  // O segredo que prova que a entrega é do Telegram: guardá-lo seria guardar a chave.
+  "x-telegram-bot-api-secret-token",
+];
 
 /**
  * Cabeçalhos sanitizados.

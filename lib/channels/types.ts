@@ -18,7 +18,11 @@ export type ChannelProvider =
   | "zernio_social"
   | "wacalls"
   | "datafy"
-  | "webchat";
+  | "webchat"
+  // Redes ligadas direto na API oficial de cada uma (migration 0612).
+  | "instagram"
+  | "tiktok"
+  | "telegram";
 
 /**
  * Os providers que transportam MENSAGEM — o subconjunto sobre o qual a matriz

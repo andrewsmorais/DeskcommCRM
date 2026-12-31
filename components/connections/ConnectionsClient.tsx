@@ -18,7 +18,7 @@ import {
   type ChannelSession,
 } from "@/hooks/channels/useChannelSessions";
 import {
-  CHANNEL_PROVIDER_SOCIAL,
+  ehCanalDeRedeSocial,
   DEFAULT_CHANNEL_PROVIDER,
   capabilitiesOf,
 } from "@/lib/channels/capabilities";
@@ -251,7 +251,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
     invalidate();
   }, [invalidate, t]);
 
-  const list = (sessions ?? []).filter((session) => session.provider !== CHANNEL_PROVIDER_SOCIAL);
+  const list = (sessions ?? []).filter((session) => !ehCanalDeRedeSocial(session.provider));
 
   return (
     <div className="flex flex-col gap-4">

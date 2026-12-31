@@ -76,6 +76,8 @@ export interface Lead {
    */
   conversa?: {
     id: string;
+    /** `conversations.channel`: o ícone do card diz se a pessoa veio do WhatsApp, do Instagram… */
+    canal?: string | null;
     /** O que a lista do inbox mostra: última mensagem, já truncada na origem. */
     preview: string | null;
     last_message_at: string | null;

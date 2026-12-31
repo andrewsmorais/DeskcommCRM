@@ -8,6 +8,7 @@ import { wahaAdapter } from "./adapters/waha";
 import { socialAdapter } from "./social/adapter";
 import { webchatAdapter } from "./webchat/adapter";
 import { zernioAdapter } from "./adapters/zernio";
+import { instagramAdapter, telegramAdapter, tiktokAdapter } from "./diretas/adaptadores";
 import type { ChannelAdapter, ChannelProvider, ProviderDeMensagem } from "./types";
 
 /**
@@ -21,6 +22,9 @@ const ADAPTERS: Record<ProviderDeMensagem, ChannelAdapter | null> = {
   zernio_social: socialAdapter,
   datafy: datafyAdapter,
   webchat: webchatAdapter,
+  instagram: instagramAdapter,
+  tiktok: tiktokAdapter,
+  telegram: telegramAdapter,
 };
 
 /**

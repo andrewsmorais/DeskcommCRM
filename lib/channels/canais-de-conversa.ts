@@ -44,6 +44,10 @@ export const CANAIS_DE_CONVERSA = [
   // Chat no site (migration 0518): o balão que o cliente cola no próprio site.
   // Também escrito à mão — não passa pelo intermediário social.
   "webchat",
+  // TikTok e Telegram entram pela API oficial de cada rede (migration 0612), e não pelo
+  // intermediário. O Instagram já está no catálogo abaixo.
+  "tiktok",
+  "telegram",
   ...SOCIAL_NETWORKS.filter((rede) => rede.inbox).map((rede) => rede.id),
 ] as const satisfies readonly string[];
 

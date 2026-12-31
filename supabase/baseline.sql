@@ -9251,6 +9251,13 @@ alter table public.channel_sessions
 alter table public.channel_sessions
   add column if not exists webchat_key text;
 
+-- instagram, tiktok e telegram (migration 0612, redes ligadas direto na API oficial).
+alter table public.channel_sessions
+  add column if not exists rede_conta_id text,
+  add column if not exists rede_token_encrypted bytea,
+  add column if not exists rede_renovacao_encrypted bytea,
+  add column if not exists rede_token_expira_em timestamptz;
+
 alter table public.channel_sessions
   drop constraint if exists channel_sessions_provider_check;
 
@@ -9259,7 +9266,8 @@ alter table public.channel_sessions
   -- 'wacalls' (0233), 'zernio_social' (0368) e 'datafy' (0387) somados AQUI —
   -- UM bloco só por constraint (não duplicar drop+add por migration).
   -- 'webchat' (0518, chat no site) também AQUI.
-  check (provider = any (array['waha'::text, 'meta_cloud'::text, 'zernio'::text, 'wacalls'::text, 'zernio_social'::text, 'datafy'::text, 'webchat'::text]));
+  -- 'instagram', 'tiktok' e 'telegram' (0612) também AQUI.
+  check (provider = any (array['waha'::text, 'meta_cloud'::text, 'zernio'::text, 'wacalls'::text, 'zernio_social'::text, 'datafy'::text, 'webchat'::text, 'instagram'::text, 'tiktok'::text, 'telegram'::text]));
 
 alter table public.channel_sessions
   drop constraint if exists channel_sessions_provider_ref_check;
@@ -9274,7 +9282,9 @@ alter table public.channel_sessions
     (provider = 'wacalls'    and wacalls_session_id    is not null) or
     (provider = 'datafy'     and datafy_phone_number_id is not null) or
     -- chat no site (migration 0518): endereçado pela chave pública do balão.
-    (provider = 'webchat'    and webchat_key           is not null)
+    (provider = 'webchat'    and webchat_key           is not null) or
+    -- redes ligadas direto na API oficial (migration 0612).
+    (provider in ('instagram', 'tiktok', 'telegram') and rede_conta_id is not null)
   );
 
 comment on column public.channel_sessions.zernio_account_id is
@@ -14387,7 +14397,8 @@ alter table public.webhook_events_log
   drop constraint if exists webhook_events_log_provider_check;
 alter table public.webhook_events_log
   add constraint webhook_events_log_provider_check check (provider in (
-    'waha', 'nuvemshop', 'generic', 'meta_cloud', 'zernio', 'datafy'
+    'waha', 'nuvemshop', 'generic', 'meta_cloud', 'zernio', 'datafy',
+    'instagram', 'tiktok', 'telegram'
   ));
 
 -- ---- a marca da instalação sai do .env e vai para o banco (migration 0155) ----
@@ -35021,7 +35032,8 @@ comment on column public.contacts.social_identity is
 alter table public.conversations drop constraint if exists conversations_channel_check;
 alter table public.conversations add constraint conversations_channel_check
   -- 'webchat' (migration 0518, chat no site) somado AQUI, no bloco único.
-  check (channel in ('whatsapp', 'instagram', 'facebook', 'webchat'));
+  -- 'tiktok' e 'telegram' (migration 0612) também AQUI.
+  check (channel in ('whatsapp', 'instagram', 'facebook', 'webchat', 'tiktok', 'telegram'));
 
 
 -- APÊNDICE 20260921030100_0369_prospeccao_nativa.sql
@@ -55314,6 +55326,54 @@ update public.user_organizations
    and invited_by is null
    and revoked_at is null;
 
+-- ---- Instagram, TikTok e Telegram pela API oficial (migration 0612) ----
+-- Colunas e constraints estão nos blocos únicos de channel_sessions, conversations
+-- e webhook_events_log. Aqui, os índices e a tabela de comentários.
+comment on column public.channel_sessions.rede_conta_id is
+  'Conta nas redes ligadas direto na API oficial (providers instagram, tiktok e telegram): id da conta profissional, open_id ou id do robô. É o sessionRef e a chave do webhook. Migration 0612.';
+comment on column public.channel_sessions.rede_token_encrypted is
+  'Acesso da conta, cifrado por fn_encrypt_oauth. Nunca volta para a tela nem para o log. Migration 0612.';
+
+create unique index if not exists channel_sessions_rede_conta_ativa_unique
+  on public.channel_sessions (provider, rede_conta_id)
+  where rede_conta_id is not null and archived_at is null;
+
+create table if not exists public.rede_comentarios (
+  id                  uuid        not null default gen_random_uuid() primary key,
+  organization_id     uuid        not null references public.organizations(id) on delete cascade,
+  channel_session_id  uuid        not null references public.channel_sessions(id) on delete cascade,
+  comentario_id       text        not null,
+  publicacao_id       text,
+  autor_id            text        not null,
+  contact_id          uuid        references public.contacts(id) on delete set null,
+  conversation_id     uuid        references public.conversations(id) on delete set null,
+  flow_id             uuid        references public.chatbot_flows(id) on delete set null,
+  respondido_em       timestamptz,
+  direto_enviado_em   timestamptz,
+  created_at          timestamptz not null default now(),
+  unique (organization_id, comentario_id)
+);
+comment on table public.rede_comentarios is
+  'Comentários em publicações que acionaram (ou não) um fluxo. Guarda o direito à ÚNICA mensagem direta que a Meta permite por comentário (direto_enviado_em) e evita repetir o fluxo para a mesma pessoa na mesma publicação. Migration 0612.';
+create index if not exists idx_rede_comentarios_direto
+  on public.rede_comentarios (organization_id, conversation_id, created_at desc)
+  where direto_enviado_em is null;
+create unique index if not exists rede_comentarios_um_fluxo_por_publicacao
+  on public.rede_comentarios (organization_id, flow_id, publicacao_id, autor_id)
+  where flow_id is not null;
+create index if not exists idx_rede_comentarios_canal on public.rede_comentarios (channel_session_id);
+create index if not exists idx_rede_comentarios_contato on public.rede_comentarios (contact_id);
+create index if not exists idx_rede_comentarios_fluxo on public.rede_comentarios (flow_id);
+
+alter table public.rede_comentarios enable row level security;
+drop policy if exists tenant_isolation_rede_comentarios_select on public.rede_comentarios;
+create policy tenant_isolation_rede_comentarios_select on public.rede_comentarios
+  for select to authenticated
+  using (organization_id in (select public.fn_user_org_ids()));
+revoke all on public.rede_comentarios from anon, authenticated;
+grant select on public.rede_comentarios to authenticated;
+grant all on public.rede_comentarios to service_role;
+
 -- ---- segredo do webhook e índice da fila de envio (migration 0611) ----
 -- A função desta migration está ANTES da varredura de anon. DEIXE ESTE BLOCO NO
 -- FIM: a lista de colunas legíveis de channel_sessions sai do catálogo, e coluna
@@ -55341,7 +55401,8 @@ begin
    where attrelid = 'public.channel_sessions'::regclass
      and attnum > 0 and not attisdropped
      and attname not in ('webhook_path_token', 'webhook_secret_encrypted',
-                         'zernio_token_encrypted', 'datafy_token_encrypted');
+                         'zernio_token_encrypted', 'datafy_token_encrypted',
+                         'rede_token_encrypted', 'rede_renovacao_encrypted');
   revoke select on public.channel_sessions from anon, authenticated;
   execute format('grant select (%s) on public.channel_sessions to authenticated', v_colunas);
 end $$;

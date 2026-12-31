@@ -71,7 +71,7 @@ export interface ChaveDaInstalacao {
    * mostram campos diferentes do MESMO mecanismo, e nenhuma opção aparece em
    * duas. Se um dia aparecer, o defeito não é de tela — é de catálogo.
    */
-  readonly telaDona?: "credenciais" | "email";
+  readonly telaDona?: "credenciais" | "email" | "redes";
   readonly rotulo: string;
   /** O que é, para quem não programa. Uma frase. */
   readonly explicacao: string;
@@ -146,6 +146,51 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
     grupo: "ajuda",
     natureza: "texto",
     controle: "edita",
+  },
+  {
+    chave: "INSTAGRAM_APP_ID",
+    rotulo: "ID do app do Instagram",
+    explicacao: "O número do app do Instagram no painel da Meta. Vale para todas as empresas.",
+    grupo: "integracao",
+    natureza: "texto",
+    controle: "edita",
+    telaDona: "redes",
+  },
+  {
+    chave: "INSTAGRAM_APP_SECRET",
+    rotulo: "Chave secreta do app do Instagram",
+    explicacao: "Prova que as mensagens que chegam vieram mesmo do Instagram.",
+    grupo: "integracao",
+    natureza: "segredo",
+    controle: "edita",
+    telaDona: "redes",
+  },
+  {
+    chave: "TIKTOK_APP_ID",
+    rotulo: "ID do app do TikTok",
+    explicacao: "O número do app no portal TikTok API for Business.",
+    grupo: "integracao",
+    natureza: "texto",
+    controle: "edita",
+    telaDona: "redes",
+  },
+  {
+    chave: "TIKTOK_APP_SECRET",
+    rotulo: "Chave secreta do app do TikTok",
+    explicacao: "Prova que as mensagens que chegam vieram mesmo do TikTok.",
+    grupo: "integracao",
+    natureza: "segredo",
+    controle: "edita",
+    telaDona: "redes",
+  },
+  {
+    chave: "TIKTOK_LINK_DE_AUTORIZACAO",
+    rotulo: "Link de autorização do TikTok",
+    explicacao: "O link que o portal do TikTok monta para a empresa autorizar a conta dela.",
+    grupo: "integracao",
+    natureza: "texto",
+    controle: "edita",
+    telaDona: "redes",
   },
   {
     chave: "AJUDA_ANTHROPIC_API_KEY",
