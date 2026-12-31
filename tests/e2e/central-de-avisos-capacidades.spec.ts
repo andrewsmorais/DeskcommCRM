@@ -54,7 +54,7 @@ test.describe("Central de avisos — o atendimento que saiu sem as ferramentas",
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   });
 
-  test("o aviso aparece, em português de gente, com o motivo técnico junto", async ({ page }) => {
+  test("o aviso aparece, em português de gente, sem o motivo técnico", async ({ page }) => {
     await login(page, creds.users.agent!.email, creds.password);
     await page.goto("/app/ai/inbox");
 
@@ -79,12 +79,10 @@ test.describe("Central de avisos — o atendimento que saiu sem as ferramentas",
       .first();
     await expect(cartao.getByText("crítico", { exact: false }).first()).toBeVisible();
 
-    // (3) O MOTIVO TÉCNICO no corpo — quem for investigar precisa dele, e ele
-    // não pode estar no lugar do rótulo.
-    await expect(
-      page.getByText(/ephemeral_token_insert_failed/).first(),
-      "sem o motivo técnico o aviso avisa e não ajuda a consertar",
-    ).toBeVisible();
+    // (3) O MOTIVO TÉCNICO não aparece para a empresa cliente: vai ao dono da
+    // plataforma (`lib/agent-engine/db/aviso-ao-dono.ts`). Aqui ela lê que o suporte já sabe.
+    await expect(page.getByText(/O suporte já recebeu os detalhes/).first()).toBeVisible();
+    await expect(page.getByText(/ephemeral_token_insert_failed/)).toHaveCount(0);
 
     // (4) E a frase que explica ao dono do negócio o que NÃO aconteceu: a
     // conversa do cliente não foi interrompida.

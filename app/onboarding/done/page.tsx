@@ -2,8 +2,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { redirect } from "next/navigation";
 import { loadOnboardingState } from "@/app/actions/onboarding/_shared";
 import { resumoDoOnboarding } from "@/lib/onboarding/passos";
-import { todosEmModoDeTeste } from "@/lib/ai/elegibilidade/pre-go-live";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { empresaEmModoDeTeste } from "@/lib/onboarding/modo-de-teste";
 import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { oQueMaisExiste } from "@/lib/onboarding/o-que-mais-existe";
@@ -38,14 +37,7 @@ export default async function DonePage() {
     .limit(1);
   const noAr = (publicados ?? []).length > 0;
 
-  // Número novo nasce em modo de teste: o atendente está no ar e não responde a
-  // ninguém. Sem dizer isto aqui, a pessoa só descobre no primeiro cliente mudo.
-  const { data: canais } = await createAdminClient()
-    .from("channel_sessions")
-    .select("metadata")
-    .eq("organization_id", activeOrg.orgId)
-    .is("archived_at", null);
-  const emTeste = todosEmModoDeTeste((canais ?? []).map((c) => c.metadata));
+  const emTeste = await empresaEmModoDeTeste(activeOrg.orgId);
 
   return <DoneClient itens={itens} pecas={oQueMaisExiste()} noAr={noAr} emTeste={emTeste} />;
 }

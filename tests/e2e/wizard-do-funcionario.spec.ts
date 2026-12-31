@@ -239,7 +239,7 @@ test.describe("o wizard monta um funcionário", () => {
       // atendente ficou RASCUNHO, e oferece seguir. Amarrar a asserção a uma
       // frase de causa faria o teste reprovar quando a instalação tivesse a
       // outra — sobre uma tela igualmente correta.
-      await expect(page.getByRole("alert").first()).toContainText(/rascunho/i);
+      await expect(page.getByRole("alert").first()).toContainText(/rascunho|ainda não está no ar/i);
       await page.getByRole("button", { name: /continuar sem publicar/i }).click();
       await page.waitForURL(/\/onboarding\/funil/, { timeout: 30_000 });
     }
