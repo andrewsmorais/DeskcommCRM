@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [2.10.0] — 2026-12-31
+
+### Adicionado
+
+- **Instagram, Messenger, Telegram e TikTok nas Conversas, no funil e no chatbot** Em Conexões › Redes sociais, a empresa conecta o Instagram, o Messenger (Página do Facebook), o Telegram e o TikTok. As mensagens entram em Conversas e viram card no funil, com o ícone de cada rede. O chatbot ganhou o passo "Iniciar pelas redes sociais": quem comenta na publicação ou na live, responde ou menciona um story, ou abre o link da conversa começa um fluxo, com resposta pública no comentário e a mensagem no direct. Há também a condição "Segue o perfil?" e duas ideias prontas. No Instagram e no Messenger dá para criar até 4 perguntas iniciais, que aparecem para quem abre o direct pela primeira vez. O app da Meta (Instagram e Messenger) e o do TikTok são cadastrados uma vez, em Admin › Redes sociais; sem eles, a rede aparece como "Em breve". O TikTok depende de aprovação da empresa por eles.
+
 ## [2.9.0] — 2026-12-31
 
 ### Adicionado
@@ -9817,7 +9823,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.9.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.10.0...HEAD
+[2.10.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.9.0...v2.10.0
 [2.9.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.8.1...v2.9.0
 [2.8.1]: https://github.com/melgarafael/DeskcommCRM/compare/v2.8.0...v2.8.1
 [2.8.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.7.0...v2.8.0
