@@ -75,6 +75,7 @@ interface Excecao {
  * linhas da OUTRA organização, não uma leitura como superusuário.
  */
 const PROVA_PROPRIA: readonly Excecao[] = [
+  { tabela: "rede_comentarios", razao: "tests/invariants/redes-sociais-pela-api-oficial.test.ts — comentário das redes sociais (0612): por JWT real, o admin de outra organização lê ZERO, e insert de authenticated é negado (só o servidor grava)." },
   { tabela: "ai_provider_credentials", razao: "tests/invariants/telemetria-e-chaves-de-ia-so-da-plataforma.test.ts — 0588: por JWT, o admin da própria organização lê ZERO credenciais (e zero do teto), a plataforma lê; as políticas permissivas são só fn_is_platform_admin()." },
   { tabela: "conversation_participants", razao: "tests/invariants/atendimento-conjunto-participantes.test.ts — convidar colega (0544): dois tenants por JWT (agent): o convidado lê a própria participação e passa a ver a conversa e as mensagens dela, o dono não lê a linha alheia, e authenticated não grava (só o servidor)." },
   { tabela: "importacoes_de_historico", razao: "tests/invariants/importacoes-de-historico-rls.test.ts — a importação do histórico (0526): cada organização só lê as suas, e authenticated não grava." },

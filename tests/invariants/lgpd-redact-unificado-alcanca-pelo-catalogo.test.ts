@@ -252,6 +252,11 @@ const DECISOES: Record<string, Decisao> = {
     caminho: "gatilho",
     razao: "0449 (metade B2B do #1621): raw_data/normalized_data são a linha da planilha como veio — nome, telefone, e-mail, cargo — e error citava o telefone; zerados na virada por fn_redigir_b2b_do_contato_anonimizado, que também redige a pessoa (people) e o vínculo (company_people). A linha fica: número, status e lote são a prova de que o lote rodou.",
   },
+  rede_comentarios: {
+    decidida: "redigir",
+    caminho: "gatilho",
+    razao: "0612: autor_id e comentario_id apontam para o perfil e o texto da pessoa na rede social — trocados por um valor opaco na virada, e a mensagem direta pendente é dada por enviada. A linha fica para o fluxo não se repetir.",
+  },
   webhook_lead_captures: {
     decidida: "redigir",
     caminho: "gatilho",

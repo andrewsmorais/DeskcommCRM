@@ -934,6 +934,31 @@ const HOSTS_DECLARADOS: Record<string, EntradaDeHost> = {
     motivo:
       "endpoint da Google Ads API, para onde `lib/plataformas-de-anuncio/google/conversions.ts` reporta a venda de volta ao anúncio que trouxe o lead. Irmão de `graph.facebook.com` no eixo da Meta: é contrato do fornecedor, não escolha nossa — a conta de anúncios é do cliente, o domínio é do Google.",
   },
+  "graph.instagram.com": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "API do Instagram com login do Instagram (`lib/channels/diretas/instagram-api.ts`, 0612): mensagens, comentários e perfil da conta que a empresa autorizou. Contrato da Meta, irmão de `graph.facebook.com`.",
+  },
+  "api.instagram.com": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "a troca do código de autorização do Instagram pelo acesso (`lib/channels/diretas/instagram-api.ts`, 0612). A Meta só faz essa troca neste host.",
+  },
+  "api.telegram.org": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "Bot API do Telegram (`lib/channels/diretas/telegram-api.ts`, 0612): é por onde o robô de cada empresa envia e recebe. Contrato do fornecedor, sem alternativa que não seja proxy nosso.",
+  },
+  "ig.me": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "o link que abre o direct da conta com o código do fluxo (`InicioPelaRede.tsx`, 0612). O produto não chama o host: mostra o endereço para a empresa colar na bio. Só a Meta o resolve.",
+  },
+  "t.me": {
+    categoria: "FORNECEDOR",
+    motivo:
+      "o link que abre a conversa com o robô do Telegram, e o do perfil da pessoa (0612). O produto não chama o host: mostra o endereço. Só o Telegram o resolve.",
+  },
   "business-api.tiktok.com": {
     categoria: "FORNECEDOR",
     motivo:

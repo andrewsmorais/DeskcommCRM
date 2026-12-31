@@ -105,4 +105,18 @@ describe("redes pela API oficial — banco", () => {
       client.release();
     }
   });
+
+  it("anonimizar o contato apaga o rastro do comentário e cancela a mensagem pendente", async () => {
+    const c = await pool.query(`insert into contacts (organization_id, name, source) values ($1, 'Ana', 'instagram') returning id`, [A]);
+    const l = await pool.query(
+      `insert into rede_comentarios (organization_id, channel_session_id, comentario_id, autor_id, contact_id)
+       values ($1, $2, 'c-lgpd', 'ana-lgpd', $3) returning id`,
+      [A, canais.instagram, c.rows[0].id],
+    );
+    await pool.query(`update contacts set is_anonymized = true, anonymized_at = now() where id = $1`, [c.rows[0].id]);
+    const { rows } = await pool.query(`select autor_id, comentario_id, direto_enviado_em from rede_comentarios where id = $1`, [l.rows[0].id]);
+    expect(rows[0].autor_id).toBe(`anonimizado:${l.rows[0].id}`);
+    expect(rows[0].comentario_id).toBe(`anonimizado:${l.rows[0].id}`);
+    expect(rows[0].direto_enviado_em).not.toBeNull();
+  });
 });

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
+import { copyToClipboard } from "@/lib/clipboard";
 
 export function ParaCopiar({ rotulo, valor }: { rotulo: string; valor: string }) {
   const t = useT();
@@ -19,12 +20,10 @@ export function ParaCopiar({ rotulo, valor }: { rotulo: string; valor: string })
           size="sm"
           variant="outline"
           aria-label={`${t("Copiar")}: ${rotulo}`}
-          onClick={() =>
-            navigator.clipboard.writeText(valor).then(
-              () => toast.success(t("Copiado.")),
-              () => toast.error(t("Não consegui copiar. Selecione o texto e copie.")),
-            )
-          }
+          onClick={async () => {
+            if (await copyToClipboard(valor)) toast.success(t("Copiado."));
+            else toast.error(t("Não consegui copiar. Selecione o texto e copie."));
+          }}
         >
           {t("Copiar")}
         </Button>

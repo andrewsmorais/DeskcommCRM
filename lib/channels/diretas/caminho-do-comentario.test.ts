@@ -64,7 +64,7 @@ beforeEach(() => {
   });
   ({ tabelas, rpcs } = b);
   // O dublê do PostgREST não conhece índice único nem a RPC da conversa: acrescenta os dois.
-  const de = b.client.from.bind(b.client) as (t: string) => Record<string, unknown>;
+  const de = b.client.from.bind(b.client) as unknown as (t: string) => Record<string, unknown>;
   const UNICOS: Record<string, string[][]> = {
     messages: [["organization_id", "external_id"]],
     rede_comentarios: [["organization_id", "comentario_id"], ["organization_id", "flow_id", "publicacao_id", "autor_id"]],

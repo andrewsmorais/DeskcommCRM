@@ -89,6 +89,25 @@ revoke all on public.rede_comentarios from anon, authenticated;
 grant select on public.rede_comentarios to authenticated;
 grant all on public.rede_comentarios to service_role;
 
+-- Anonimizar o contato (LGPD) limpa também o rastro do comentário.
+create or replace function public.fn_redigir_rede_comentarios() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  -- O id do comentário leva ao texto e ao perfil na própria rede: sai junto com o autor.
+  update public.rede_comentarios
+     set autor_id = 'anonimizado:' || id,
+         comentario_id = 'anonimizado:' || id,
+         direto_enviado_em = coalesce(direto_enviado_em, now())
+   where organization_id = new.organization_id and contact_id = new.id;
+  return new;
+end $$;
+revoke execute on function public.fn_redigir_rede_comentarios() from public, anon, authenticated;
+grant execute on function public.fn_redigir_rede_comentarios() to service_role;
+drop trigger if exists trg_redigir_rede_comentarios on public.contacts;
+create trigger trg_redigir_rede_comentarios after update of is_anonymized on public.contacts
+  for each row when (new.is_anonymized is true and old.is_anonymized is distinct from true)
+  execute function public.fn_redigir_rede_comentarios();
+
 do $$
 declare v_colunas text;
 begin

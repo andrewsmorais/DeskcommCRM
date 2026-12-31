@@ -14,21 +14,23 @@ export interface AppDaRede {
   linkDeAutorizacao: string | null;
 }
 
-async function ler(chave: string): Promise<string> {
-  return ((await valorDaInstalacao(chave)).valor ?? "").trim();
-}
+const limpo = (v: { valor: string | null }): string => (v.valor ?? "").trim();
 
 /** `null` = o dono da plataforma ainda não cadastrou o app desta rede. */
 export async function appDaRede(rede: "instagram" | "tiktok"): Promise<AppDaRede | null> {
   if (rede === "instagram") {
-    const [id, segredo] = await Promise.all([ler("INSTAGRAM_APP_ID"), ler("INSTAGRAM_APP_SECRET")]);
+    const [id, segredo] = (
+      await Promise.all([valorDaInstalacao("INSTAGRAM_APP_ID"), valorDaInstalacao("INSTAGRAM_APP_SECRET")])
+    ).map(limpo);
     return id && segredo ? { id, segredo, linkDeAutorizacao: null } : null;
   }
-  const [id, segredo, link] = await Promise.all([
-    ler("TIKTOK_APP_ID"),
-    ler("TIKTOK_APP_SECRET"),
-    ler("TIKTOK_LINK_DE_AUTORIZACAO"),
-  ]);
+  const [id, segredo, link] = (
+    await Promise.all([
+      valorDaInstalacao("TIKTOK_APP_ID"),
+      valorDaInstalacao("TIKTOK_APP_SECRET"),
+      valorDaInstalacao("TIKTOK_LINK_DE_AUTORIZACAO"),
+    ])
+  ).map(limpo);
   return id && segredo && link ? { id, segredo, linkDeAutorizacao: link } : null;
 }
 
