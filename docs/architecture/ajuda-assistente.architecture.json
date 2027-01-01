@@ -40,7 +40,7 @@
       "col": 1,
       "type": "frontend",
       "label": "Botão Ajuda (TopBar)",
-      "sublabel": "chat, print, WhatsApp e e-mail"
+      "sublabel": "seis portas de entrada, print, WhatsApp e e-mail"
     },
     {
       "id": "rota",
@@ -104,7 +104,7 @@
       "id": "e1",
       "from": "botao",
       "to": "rota",
-      "label": "conversa (12 últimas) + print opcional"
+      "label": "assunto escolhido + conversa (20 últimas) + print opcional"
     },
     {
       "id": "e2",
@@ -122,7 +122,7 @@
       "id": "e4",
       "from": "prompt",
       "to": "claude",
-      "label": "system em dois blocos"
+      "label": "system em dois blocos; dúvida no modelo leve, o resto no forte"
     },
     {
       "id": "e5",
@@ -134,7 +134,7 @@
       "id": "e6",
       "from": "rota",
       "to": "registro",
-      "label": "pergunta, resposta, tokens"
+      "label": "pergunta, assunto, resposta, tokens; erro sem conserto e elogio vão também por e-mail ao suporte"
     },
     {
       "id": "e7",

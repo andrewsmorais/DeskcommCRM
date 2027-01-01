@@ -55453,3 +55453,8 @@ create index if not exists idx_messages_na_fila_de_envio
   where status = 'queued' and direction = 'outbound';
 
 notify pgrst, 'reload schema';
+
+-- ---- assunto escolhido no chat de ajuda (migration 0613) ----
+alter table public.ajuda_mensagens add column if not exists assunto text;
+comment on column public.ajuda_mensagens.assunto is
+  'A porta escolhida no chat de ajuda (lib/ajuda/assuntos.ts). Nula = a pessoa só escreveu.';

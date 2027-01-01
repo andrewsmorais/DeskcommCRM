@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Card } from "@/components/ui/card";
+import { ASSUNTOS, type Assunto } from "@/lib/ajuda/assuntos";
 import { LIMITE_DE_MENSAGENS_POR_DIA, RETENCAO_DA_AJUDA_DIAS } from "@/lib/ajuda/registro";
 import { loadAuthUser } from "@/lib/auth/server";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -24,6 +26,7 @@ type Linha = {
   resposta: string | null;
   escalou: boolean;
   tela: string | null;
+  assunto: string | null;
   tokens_entrada: number | null;
   tokens_cache: number | null;
   tokens_saida: number | null;
@@ -36,7 +39,7 @@ async function lerPerguntas() {
   const { data } = await admin
     .from("ajuda_mensagens")
     .select(
-      "id, organization_id, pergunta, resposta, escalou, tela, tokens_entrada, tokens_cache, tokens_saida, created_at",
+      "id, organization_id, pergunta, resposta, escalou, tela, assunto, tokens_entrada, tokens_cache, tokens_saida, created_at",
     )
     .gte("created_at", desde)
     .order("created_at", { ascending: false })
@@ -51,12 +54,16 @@ async function lerPerguntas() {
   return { linhas, nome };
 }
 
-export default async function Page() {
+const rotulo = (a: string | null) => (a && a in ASSUNTOS ? ASSUNTOS[a as Assunto].rotulo : null);
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ assunto?: string }> }) {
   const usuario = await loadAuthUser();
   if (!usuario?.is_platform_admin) notFound();
   const t = (s: string) => traduzir(s, usuario.idioma);
 
-  const { linhas, nome } = await lerPerguntas();
+  const { linhas: todas, nome } = await lerPerguntas();
+  const { assunto: filtro } = await searchParams;
+  const linhas = rotulo(filtro ?? null) ? todas.filter((l) => l.assunto === filtro) : todas;
 
   const escalaram = linhas.filter((l) => l.escalou).length;
   const tokens = linhas.reduce(
@@ -100,6 +107,19 @@ export default async function Page() {
         </Card>
       </div>
 
+      <nav aria-label={t("Filtrar por assunto")} className="flex flex-wrap gap-2 text-sm">
+        {[null, ...(Object.keys(ASSUNTOS) as Assunto[])].map((a) => (
+          <Link
+            key={a ?? "todos"}
+            href={a ? `/admin/ajuda?assunto=${a}` : "/admin/ajuda"}
+            aria-current={(filtro ?? null) === a ? "page" : undefined}
+            className="rounded-full border border-border px-3 py-1 hover:bg-muted aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
+          >
+            {t(rotulo(a) ?? "Todos")} {a ? todas.filter((l) => l.assunto === a).length : todas.length}
+          </Link>
+        ))}
+      </nav>
+
       {linhas.length === 0 ? (
         <Card className="p-6 text-sm text-muted-foreground">
           {t("Nenhuma pergunta nos últimos 7 dias.")}
@@ -117,6 +137,7 @@ export default async function Page() {
                     timeZone: "America/Sao_Paulo",
                   })}
                 </span>
+                {rotulo(l.assunto) ? <span>{t(rotulo(l.assunto)!)}</span> : null}
                 {l.tela ? <span>{l.tela}</span> : null}
                 {l.escalou ? (
                   <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">

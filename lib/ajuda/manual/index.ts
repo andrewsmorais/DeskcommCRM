@@ -10,7 +10,11 @@ import { MANUAL_CANAIS } from "@/lib/ajuda/manual/canais";
 import { MANUAL_ANALISE } from "@/lib/ajuda/manual/analise";
 import { MANUAL_ORGANIZACAO } from "@/lib/ajuda/manual/organizacao";
 
-export { GUIAS } from "@/lib/ajuda/manual/guias";
+import { GUIAS as GUIAS_DO_SISTEMA } from "@/lib/ajuda/manual/guias";
+import { GUIAS_DE_MARKETING } from "@/lib/ajuda/manual/marketing";
+
+export { GUIAS_DE_MARKETING };
+export const GUIAS = [...GUIAS_DO_SISTEMA, ...GUIAS_DE_MARKETING];
 
 export const MANUAL: ManualDoGrupo = {
   ...MANUAL_CRM,

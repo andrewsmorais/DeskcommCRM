@@ -67,7 +67,7 @@
 - Entrada do cliente: escolhe o plano → 7 dias grátis → cadastro (pede o **nome de quem se
   cadastra**) → vídeo curto → tela do QR code do WhatsApp.
 - Login por Google e por e-mail comum. Setores e conversa privada existem.
-- Chat de ajuda dentro do CRM: Opus 5.6 nas 25 primeiras perguntas do dia de cada empresa e Sonnet 5.6 depois (e se o Opus falhar), 50 mensagens/dia por empresa, chave Anthropic própria.
+- Chat de ajuda dentro do CRM: Haiku 5.5 em "como usar o sistema" e Sonnet 5.6 no resto (estratégia, agente, marketing, erro, print), um de reserva do outro; 50 mensagens/dia por empresa, chave Anthropic própria.
 - E-mails pela Resend (boas-vindas, plano contratado/melhorado/reduzido, reembolso, cancelamento,
   Escala ativado). Remetente `suporte@chataionline.io`.
 
@@ -1227,3 +1227,17 @@ Pedido do dono: liberar o link só para quem segue a conta, no molde já validad
 - **Agenda no último dia do mês:** o painel de marcação abria num mês sem dia livre (achado pelo e2e em 31/12, 16h53). Abre no seguinte
   (`horariosProntos` em `PainelDeMarcacao.tsx`).
 - **Manual em site:** repositório `andrewsmorais/CRM-Manual-`. As telas e os guias saem deste código (`scripts/exportar-manual.ts`).
+
+## Chat de ajuda com opções, guias de marketing e manual ilustrado (01/01/2027)
+
+**Entra na 2.13.0.** Pedido do dono: o cliente abre a Ajuda, diz "sou cabeleireira" e sai com um plano.
+
+- **Seis portas** (`lib/ajuda/assuntos.ts`): estratégia para o negócio, criar agente ou chatbot, marketing, como usar, algo não funciona, elogio
+  ou sugestão. Cada uma tem abertura, atalhos e instrução própria (`INSTRUCAO_DO_ASSUNTO`). Quem só escreve também é atendido.
+- **Modelo por assunto** (`modelosDoPedido`): troca a regra "Opus nas 25 primeiras" de 31/12. O leve só é barato até 100 mil tokens de
+  prompt; `prompt.test.ts` segura o tamanho do manual.
+- **Erro sem conserto e elogio** vão por e-mail ao suporte (`aviso-a-equipe.ts`) e aparecem em Admin › Perguntas da ajuda, com filtro por
+  assunto (migration 0613). Elogio não gasta IA.
+- **Guias de marketing** (`lib/ajuda/manual/marketing.ts`): o assistente e o site do manual leem o mesmo texto.
+- **Fotos das telas do manual:** branch `manual/telas` (nunca vai para a main). Cada push nele sobe o CRM no GitHub com uma empresa de
+  exemplo e grava as fotos em `manual/telas-fotos`.

@@ -55,6 +55,7 @@ export function criarRegistroDaAjuda(admin: SupabaseClient, agora: () => Date = 
       userId: string;
       pergunta: string;
       tela: string | null;
+      assunto?: string | null;
     }): Promise<{ id: string; usadas: number } | null> {
       return comReservaDeCota(linha.organizationId, "ajuda", async () => {
         const usadas = await registro.usadasNasUltimas24h(linha.organizationId);
@@ -68,6 +69,7 @@ export function criarRegistroDaAjuda(admin: SupabaseClient, agora: () => Date = 
             resposta: null,
             escalou: false,
             tela: linha.tela,
+            assunto: linha.assunto ?? null,
           })
           .select("id")
           .single();
