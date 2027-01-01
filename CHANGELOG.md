@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [2.13.0] — 2027-01-01
+
+### Adicionado
+
+- **O botão Ajuda monta a estratégia do negócio, cria o agente e ajuda no marketing** Ao abrir a Ajuda, a pessoa escolhe o que precisa: estratégia para o negócio, criar o agente ou chatbot, marketing, como usar o sistema, relatar um problema ou deixar um elogio. Em estratégia e em criar agente, basta tocar no ramo (salão, loja virtual, clínica, restaurante e outros) para receber um plano com o que ligar primeiro, as etapas do funil e as mensagens prontas para copiar. As telas citadas na resposta abrem com um toque. Problema que o assistente não resolve e elogio chegam por e-mail à equipe de suporte.
+
 ## [2.12.0] — 2026-12-31
 
 ### Alterado
@@ -9841,7 +9847,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.12.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.13.0...HEAD
+[2.13.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.12.0...v2.13.0
 [2.12.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.11.0...v2.12.0
 [2.11.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.10.0...v2.11.0
 [2.10.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.9.0...v2.10.0
