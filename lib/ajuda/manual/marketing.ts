@@ -105,7 +105,7 @@ Duas ou três tentativas bastam. Depois disso, pare.
 **Coloque para funcionar sozinho**
 - As respostas certas em **Conhecimento** e as regras no prompt do **Agente**.
 - As mensagens que a equipe usa em **Respostas rápidas**.
-- A cobrança de quem sumiu em **Follow-ups** (plano Impulso em diante) ou no passo de espera do **Chatbot** (todos os planos).
+- A cobrança de quem sumiu em **Follow-ups** (plano Impulso em diante) ou no card "Iniciar follow-up" do **Chatbot** (todos os planos).
 - Etapa "Parou de responder" no **Funil**, para você enxergar quanto dinheiro está ali.`,
   },
   {
