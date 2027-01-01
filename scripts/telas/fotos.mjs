@@ -40,26 +40,9 @@ for (const href of telas) {
   await foto(href.replace(/^\/app\//, "").replace(/\//g, "_"));
 }
 await p.goto(`${BASE}/app/inbox`);
-const abrirTodas = async () => { await p.getByText(/^Todas( \d+)?$/).first().click(); await p.waitForTimeout(2500); };
+const abrirTodas = async () => { await p.getByRole("tab", { name: /Todas/ }).first().click(); await p.locator("[data-conversation-id]").first().waitFor(); await p.waitForTimeout(1500); };
 await foto("x_conversas-todas", abrirTodas);
-await foto("x_conversa-aberta", async () => { await p.getByText("Júlia Andrade").first().click(); await p.waitForTimeout(4000); });
-await p.goto(`${BASE}/app/kanban`);
-await foto("x_funil", async () => { if (!(await p.getByText("Quer marcar").first().isVisible().catch(() => false))) { await p.getByText("Atendimento do salão").first().click(); await p.waitForTimeout(3500); } });
-await p.goto(`${BASE}/app/ai/chatbots/00000000-0000-4000-8000-00000000cb01`);
-await foto("x_chatbot-aberto", async () => {
-  await p.waitForTimeout(3000);
-  const enquadrar = p.locator(".react-flow__controls-fitview");
-  if (await enquadrar.count()) await enquadrar.first().click();
-  else { await p.mouse.move(600, 560); for (let i = 0; i < 6; i++) { await p.mouse.wheel(0, 240); await p.waitForTimeout(150); } }
-  await p.waitForTimeout(1200);
-});
-await p.goto(`${BASE}/app/ai/agents`);
-await foto("x_agente-aberto", () => p.getByText("Editar", { exact: true }).first().click().then(() => p.waitForTimeout(4000)));
-await p.goto(`${BASE}/app/ai/followups`);
-await foto("x_followup-modelos", () => p.getByText("Começar de um modelo").first().click().then(() => p.waitForTimeout(1500)));
-await p.goto(`${BASE}/app/inicio`);
-await foto("x_ajuda", () => p.getByTestId("botao-ajuda").click().then(() => p.waitForTimeout(1500)));
-await foto("x_ajuda-estrategia", () => p.getByTestId("ajuda-assunto-negocio").click());
+await foto("x_conversa-aberta", async () => { await p.locator("[data-conversation-id]", { hasText: "Júlia Andrade" }).first().click(); await p.waitForTimeout(4000); });
 await p.setViewportSize({ width: 390, height: 844 });
 await p.goto(`${BASE}/app/inbox`);
 await foto("x_celular-conversas", abrirTodas);
