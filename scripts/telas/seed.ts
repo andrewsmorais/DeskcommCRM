@@ -42,12 +42,11 @@ Entenda, uma pergunta por vez: qual serviço, com qual profissional e para quand
 
 # Limites
 Não prometa resultado nem desconto.`;
-const versao = ins("ai_agent_versions", { id: id(), organization_id: ORG, agent_id: agente, channel_session_id: canal, version_number: 1, provider: "openai", model: "gpt-5-mini", system_prompt: PROMPT, status: "published", published_at: min(8000) });
-out.push(`update public.ai_agents set published_version_id='${versao}', system_prompt=${q(PROMPT)} where id='${agente}';`);
-
 const materiais = ["Tabela de preços", "Horário, endereço e estacionamento", "Cuidados depois da química", "Perguntas frequentes"].map((nome) =>
   ins("ai_knowledge_sources", { id: id(), organization_id: ORG, name: nome, source_type: "manual", status: "ready", last_index_status: "success", last_indexed_at: min(7000), chunks_count: 6 }));
-out.push(`update public.ai_agent_versions set knowledge_source_ids = array[${materiais.map((m) => `'${m}'`).join(",")}]::uuid[] where id='${versao}';`);
+const versao = ins("ai_agent_versions", { knowledge_source_ids: `sql:array[${materiais.map((m) => `'${m}'`).join(",")}]::uuid[]`, id: id(), organization_id: ORG, agent_id: agente, channel_session_id: canal, version_number: 1, provider: "openai", model: "gpt-5-mini", system_prompt: PROMPT, status: "published", published_at: min(8000) });
+out.push(`update public.ai_agents set published_version_id='${versao}', system_prompt=${q(PROMPT)} where id='${agente}';`);
+
 
 const servicos = ([["Corte feminino", 60, 8000], ["Escova", 45, 6000], ["Coloração", 120, 18000], ["Hidratação", 50, 9000]] as const).map(([name, d, preco], i) =>
   ins("calendar_event_types", { id: id(), organization_id: ORG, name, slug: `servico-${i}`, category: "procedimento", duration_minutes: d, location_kind: "in_person", default_owner_user_id: DONA, default_price_cents: preco, minimum_notice_minutes: 0 }));
@@ -91,7 +90,7 @@ ins("webhook_sources", { id: id(), organization_id: ORG, name: "Formulário do s
 
 const modelo = MODELOS_POR_NEGOCIO.find((m) => /cabele|sal[aã]o/i.test(`${m.id} ${m.nome}`)) ?? MODELOS_POR_NEGOCIO[0]!;
 const grafo = montarIdeia(modelo, id);
-const fluxo = ins("chatbot_flows", { id: "00000000-0000-4000-8000-00000000cb01", organization_id: ORG, name: "Menu do salão", description: "Recebe, mostra serviços e marca horário", is_active: true, status: "active" });
+const fluxo = ins("chatbot_flows", { id: "00000000-0000-4000-8000-00000000cb01", organization_id: ORG, name: "Menu do salão", description: "Recebe, mostra serviços e marca horário", is_active: true, status: "active", grafo: grafo });
 for (const n of grafo.nodes) ins("chatbot_nodes", { id: n.id, organization_id: ORG, flow_id: fluxo, node_type: n.type, pos_x: n.position.x, pos_y: n.position.y, data: n.data });
 for (const e of grafo.edges) ins("chatbot_edges", { id: e.id, organization_id: ORG, flow_id: fluxo, source_node_id: e.source, target_node_id: e.target, source_handle: e.sourceHandle ?? null });
 
