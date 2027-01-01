@@ -43,7 +43,7 @@ jobs:
           } >> "$GITHUB_ENV"
       - run: |
           pnpm e2e:env
-          { echo 'APP_NAME="ChatAI Online"'; echo 'APP_LOGO_URL=https://chataionline.io/logo-192.webp'; } >> .env.e2e
+          { echo 'APP_NAME="ChatAI Online"'; echo 'APP_LOGO_URL=https://chataionline.io/logo-192.webp'; echo 'AJUDA_ANTHROPIC_API_KEY=exemplo-sem-valor-00000000'; } >> .env.e2e
           cp .env.e2e .env.local
       - run: pnpm e2e:build
         env:
@@ -62,7 +62,8 @@ jobs:
           cp scripts/telas/fotos.mjs ./fotos-tmp.mjs
           BASE=http://localhost:3001 node fotos-tmp.mjs || { tail -40 /tmp/next.log; exit 1; }
           tail -20 /tmp/next.log
-      - name: Guardar as fotos num branch só delas
+      - if: always()
+        name: Guardar as fotos num branch só delas
         run: |
           set -euo pipefail
           cd fotos && git init -q -b manual/telas-fotos && git config user.name telas && git config user.email telas@users.noreply.github.com

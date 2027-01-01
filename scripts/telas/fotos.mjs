@@ -8,11 +8,15 @@ const b = await chromium.launch();
 const c = await b.newContext({ viewport: { width: 1360, height: 850 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo", colorScheme: "light", reducedMotion: "reduce" });
 const p = await c.newPage();
 p.setDefaultTimeout(20_000);
-await p.goto(`${BASE}/login`);
-await p.locator('input[type="email"]').fill(process.env.OWNER_EMAIL);
-await p.locator('input[type="password"]').fill(process.env.OWNER_PASSWORD);
-await p.locator('button[type="submit"]').first().click();
-await p.waitForURL(/\/app/, { timeout: 60_000 });
+for (let i = 0; i < 4 && !/\/app/.test(p.url()); i++) {
+  await p.goto(`${BASE}/login`, { waitUntil: "networkidle" }).catch(() => {});
+  await p.waitForTimeout(2500);
+  await p.locator("#email").fill(process.env.OWNER_EMAIL);
+  await p.locator("#password").fill(process.env.OWNER_PASSWORD);
+  await p.getByRole("button", { name: "Entrar", exact: true }).click();
+  await p.waitForURL(/\/app/, { timeout: 25_000, waitUntil: "commit" }).catch(() => {});
+  await p.screenshot({ path: `fotos/z_login-${i}.png` });
+}
 const rel = [];
 async function foto(nome, antes) {
   try {
@@ -42,5 +46,11 @@ await p.goto(`${BASE}/app/ai/chatbots/00000000-0000-4000-8000-00000000cb01`);
 await foto("x_chatbot-aberto", () => p.waitForTimeout(3000));
 await p.goto(`${BASE}/app/ai/agents`);
 await foto("x_agente-aberto", () => p.getByText("Bela, atendente").first().click().then(() => p.waitForTimeout(4000)));
+await p.goto(`${BASE}/app/inicio`);
+await foto("x_ajuda", () => p.getByTestId("botao-ajuda").click().then(() => p.waitForTimeout(1500)));
+await foto("x_ajuda-estrategia", () => p.getByTestId("ajuda-assunto-negocio").click());
+await p.setViewportSize({ width: 390, height: 844 });
+await p.goto(`${BASE}/app/inbox`);
+await foto("x_celular-conversas");
 fs.writeFileSync("fotos/relatorio.json", JSON.stringify(rel, null, 1));
 await b.close();
