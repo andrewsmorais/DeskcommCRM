@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   FalhaDoAssistente,
-  MODELO_DA_AJUDA,
-  MODELO_RESERVA_DA_AJUDA,
+  MODELO_FORTE,
+  MODELO_LEVE,
+  modelosDoPedido,
   pedidoDeAjudaSchema,
   perguntarAoAssistente,
 } from "@/lib/ajuda/assistente";
@@ -18,6 +19,14 @@ const base = {
 };
 
 describe("assistente de ajuda", () => {
+  it("dúvida de uso vai para o modelo leve; estratégia, erro, texto solto e print vão para o forte", () => {
+    const print = { tipo: "image/png" as const, base64: "AA" };
+    expect(modelosDoPedido({ assunto: "duvida" })).toEqual([MODELO_LEVE, MODELO_FORTE]);
+    for (const p of [{ assunto: "negocio" as const }, { assunto: "erro" as const }, {}, { assunto: "duvida" as const, imagem: print }])
+      expect(modelosDoPedido(p)).toEqual([MODELO_FORTE, MODELO_LEVE]);
+    expect(pedidoDeAjudaSchema.safeParse({ mensagem: "oi", assunto: "outro" }).success).toBe(false);
+  });
+
   it("manda o fixo com cache, o do cliente sem, e tira o marcador de escalar", async () => {
     const f = vi.fn(async (_url: string, _init?: RequestInit) =>
       resposta(200, {
@@ -40,7 +49,7 @@ describe("assistente de ajuda", () => {
       uso: { entrada: 10, cache: 900, saida: 20 },
     });
     const corpo = JSON.parse(String(f.mock.calls[0]![1]!.body));
-    expect(corpo.model).toBe(MODELO_DA_AJUDA);
+    expect(corpo.model).toBe(MODELO_FORTE);
     expect(corpo.system[0]).toMatchObject({ text: "FIXO", cache_control: { type: "ephemeral", ttl: "1h" } });
     expect(corpo.system[1].cache_control).toBeUndefined();
     expect(corpo.messages[0].role).toBe("user");
@@ -70,7 +79,7 @@ describe("assistente de ajuda", () => {
       const f = vi.fn(async (_u: string, _i?: RequestInit) => boa()).mockImplementationOnce(primeira as never);
       const r = await perguntarAoAssistente({ ...base, fetch: f as unknown as typeof fetch, pedido: pedidoDeAjudaSchema.parse({ mensagem: "oi" }) });
       expect(r.texto).toBe("Resolvido");
-      expect(f.mock.calls.map((c) => JSON.parse(String(c[1]!.body)).model)).toEqual([MODELO_DA_AJUDA, MODELO_RESERVA_DA_AJUDA]);
+      expect(f.mock.calls.map((c) => JSON.parse(String(c[1]!.body)).model)).toEqual([MODELO_FORTE, MODELO_LEVE]);
     }
   });
 

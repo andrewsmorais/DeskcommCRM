@@ -8,9 +8,11 @@
  * mensagens a cada pergunta — não há histórico guardado do lado do cliente.
  */
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
+import { ASSUNTOS, IDS_DE_ASSUNTO, type Assunto } from "@/lib/ajuda/assuntos";
 import { copyToClipboard } from "@/lib/clipboard";
 import {
   Sheet,
@@ -46,8 +48,32 @@ function whatsappLegivel(d: string): string {
   return m ? `(${m[1]}) ${m[2]}-${m[3]}` : `+${d}`;
 }
 
+/** `Agentes (/app/ai/agents)` vira botão para a tela; só caminho interno do CRM. */
+function ComAtalhos({ texto, aoAbrir }: { texto: string; aoAbrir: () => void }) {
+  const t = useT();
+  const partes = texto.replace(/\*\*/g, "").split(/ ?\((\/app\/[a-z0-9/_-]+)\)/g);
+  return (
+    <>
+      {partes.map((p, i) =>
+        i % 2 === 1 ? (
+          <Link
+            key={i}
+            href={p}
+            onClick={aoAbrir}
+            className="ml-1 font-medium text-primary underline underline-offset-2"
+          >
+            {t("abrir")}
+          </Link>
+        ) : (
+          p
+        ),
+      )}
+    </>
+  );
+}
+
 /** Texto com blocos ``` vira parágrafos e caixas copiáveis. */
-function Texto({ texto }: { texto: string }) {
+function Texto({ texto, aoAbrir }: { texto: string; aoAbrir: () => void }) {
   const t = useT();
   const partes = texto.split(/```[a-zA-Z]*\n?/);
   return (
@@ -66,7 +92,7 @@ function Texto({ texto }: { texto: string }) {
           </div>
         ) : p.trim() ? (
           <p key={i} className="whitespace-pre-wrap">
-            {p.trim()}
+            <ComAtalhos texto={p.trim()} aoAbrir={aoAbrir} />
           </p>
         ) : null,
       )}
@@ -80,6 +106,7 @@ export function BotaoDeAjuda() {
   const [aberto, setAberto] = useState(false);
   const [estado, setEstado] = useState<Estado | null>(null);
   const [turnos, setTurnos] = useState<Turno[]>([]);
+  const [assunto, setAssunto] = useState<Assunto | null>(null);
   const [texto, setTexto] = useState("");
   const [imagem, setImagem] = useState<{ tipo: string; base64: string; url: string } | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -124,8 +151,14 @@ export function BotaoDeAjuda() {
     leitor.readAsDataURL(f);
   }
 
-  async function enviar() {
-    const mensagem = texto.trim();
+  function recomecar() {
+    setAssunto(null);
+    setTurnos([]);
+    setErro(null);
+  }
+
+  async function enviar(pronta?: string) {
+    const mensagem = (pronta ?? texto).trim();
     if (!mensagem || enviando) return;
     const historico = turnos.slice(-MAX_HISTORICO).map((x) => ({ papel: x.papel, texto: x.texto.slice(0, 24_000) }));
     setTurnos((ts) => [...ts, { papel: "user", texto: mensagem, imagem: imagem?.url }]);
@@ -141,6 +174,7 @@ export function BotaoDeAjuda() {
         body: JSON.stringify({
           mensagem,
           historico,
+          ...(assunto ? { assunto } : {}),
           ...(img ? { imagem: { tipo: img.tipo, base64: img.base64 } } : {}),
           ...(pathname?.startsWith("/") ? { tela: pathname.slice(0, 200) } : {}),
         }),
@@ -158,6 +192,8 @@ export function BotaoDeAjuda() {
       const d = j.data;
       setTurnos((ts) => [...ts, { papel: "assistant", texto: d.resposta, escalou: d.escalou }]);
       setEstado((e) => (e ? { ...e, chat: { ...e.chat, restantes: d.restantes } } : e));
+      // O recado já foi: a próxima mensagem volta a ser conversa.
+      if (assunto === "elogio") setAssunto(null);
     } catch {
       setErro(t("Sem conexão. Tente de novo."));
     } finally {
@@ -233,17 +269,62 @@ export function BotaoDeAjuda() {
                 className="flex-1 space-y-3 overflow-y-auto p-4 text-sm"
                 data-testid="ajuda-conversa"
               >
-                {turnos.length === 0 ? (
-                  <div className="rounded-lg bg-muted p-3">
+                {turnos.length === 0 && !assunto ? (
+                  <div data-testid="ajuda-assuntos">
                     <p className="flex items-center gap-2 font-medium">
                       <ChatCircle size={18} aria-hidden /> {t("Olá! Como posso ajudar?")}
                     </p>
-                    <p className="mt-1 text-muted-foreground">
-                      {t(
-                        "Pergunte como usar qualquer tela do CRM, peça ajuda para escrever o prompt do seu agente ou para montar um chatbot. Se quiser, mande um print da tela.",
-                      )}
+                    <p className="mt-1 mb-3 text-muted-foreground">
+                      {t("Escolha uma opção ou escreva a sua pergunta.")}
                     </p>
+                    <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+                      {IDS_DE_ASSUNTO.map((id) => (
+                        <li key={id}>
+                          <button
+                            type="button"
+                            onClick={() => setAssunto(id)}
+                            disabled={semMensagens}
+                            data-testid={`ajuda-assunto-${id}`}
+                            className="w-full px-3 py-2.5 text-left hover:bg-muted focus-visible:bg-muted disabled:opacity-50"
+                          >
+                            <span className="block font-medium">{t(ASSUNTOS[id].rotulo)}</span>
+                            <span className="block text-muted-foreground">
+                              {t(ASSUNTOS[id].descricao)}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={recomecar}
+                    disabled={enviando}
+                    className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+                  >
+                    {t("Escolher outro assunto")}
+                  </button>
+                )}
+                {assunto && turnos.length === 0 ? (
+                  <>
+                    <p className="mr-4 rounded-lg bg-muted px-3 py-2">{t(ASSUNTOS[assunto].abertura)}</p>
+                    <div className="flex flex-wrap gap-2" data-testid="ajuda-sugestoes">
+                      {ASSUNTOS[assunto].sugestoes.map((s, i) => (
+                        <button
+                          key={s}
+                          type="button"
+                          disabled={enviando || semMensagens}
+                          onClick={() =>
+                            void enviar((ASSUNTOS[assunto].modelo ?? "{}").replace("{}", s))
+                          }
+                          className="rounded-full border border-border px-3 py-1.5 hover:bg-muted disabled:opacity-50"
+                        >
+                          {t(ASSUNTOS[assunto].sugestoes[i]!)}
+                        </button>
+                      ))}
+                    </div>
+                  </>
                 ) : null}
                 {turnos.map((x, i) => (
                   <div
@@ -262,10 +343,16 @@ export function BotaoDeAjuda() {
                         className="mb-2 max-h-40 rounded-md"
                       />
                     ) : null}
-                    <Texto texto={x.texto} />
+                    <Texto texto={x.texto} aoAbrir={() => setAberto(false)} />
                   </div>
                 ))}
-                {enviando ? <p className="text-muted-foreground">{t("Pensando…")}</p> : null}
+                {enviando ? (
+                  <p className="text-muted-foreground">
+                    {assunto && assunto !== "duvida" && assunto !== "elogio"
+                      ? t("Pensando… um plano completo pode levar até um minuto.")
+                      : t("Pensando…")}
+                  </p>
+                ) : null}
                 {ultimoEscalou || semMensagens ? (
                   <div className="space-y-2 rounded-lg border border-border p-3">
                     <p className="font-medium">{t("Fale com a nossa equipe")}</p>
@@ -306,7 +393,7 @@ export function BotaoDeAjuda() {
                       }
                     }}
                     placeholder={
-                      semMensagens ? t("Mensagens de hoje esgotadas") : t("Escreva sua dúvida…")
+                      semMensagens ? t("Mensagens de hoje esgotadas") : t("Escreva aqui…")
                     }
                     disabled={semMensagens}
                     rows={2}

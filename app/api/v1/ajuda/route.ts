@@ -19,12 +19,12 @@ import { requireRole } from "@/lib/auth/require-role";
 import { marcaDaSaida } from "@/lib/branding/saida";
 import {
   FalhaDoAssistente,
-  PERGUNTAS_NO_MODELO_FORTE,
   pedidoDeAjudaSchema,
   perguntarAoAssistente,
 } from "@/lib/ajuda/assistente";
 import { contatosDeSuporte, contextoDoCliente } from "@/lib/ajuda/contexto";
-import { parteDoCliente, parteFixa } from "@/lib/ajuda/prompt";
+import { avisarEquipe } from "@/lib/ajuda/aviso-a-equipe";
+import { parteDoAssunto, parteDoCliente, parteFixa } from "@/lib/ajuda/prompt";
 import { LIMITE_DE_MENSAGENS_POR_DIA, criarRegistroDaAjuda } from "@/lib/ajuda/registro";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { ErroDaReservaDeCota } from "@/lib/billing/reserva";
@@ -87,8 +87,10 @@ export async function POST(request: Request): Promise<Response> {
   }
   const pedido = parsed.data;
 
-  const chave = await chaveDaAjuda();
-  if (!chave) {
+  // Elogio e sugestão não passam pela IA: vão para a equipe, com ou sem chave.
+  const soRecado = pedido.assunto === "elogio";
+  const chave = soRecado ? "" : await chaveDaAjuda();
+  if (chave === null) {
     return fail("ajuda_nao_configurada", "O chat de ajuda não está ligado nesta instalação.", 503, {
       requestId,
     });
@@ -129,6 +131,7 @@ export async function POST(request: Request): Promise<Response> {
       userId: user.id,
       pergunta: pedido.mensagem,
       tela: pedido.tela ?? null,
+      assunto: pedido.assunto ?? null,
     });
   } catch (err) {
     if (err instanceof ErroDaReservaDeCota && err.status === 409) {
@@ -159,6 +162,25 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
+  const restantes = Math.max(0, LIMITE_DE_MENSAGENS_POR_DIA - reserva.usadas);
+  const recado = { organizationId: org.orgId, deQuem: user.email ?? null, mensagem: pedido.mensagem };
+
+  if (soRecado) {
+    const obrigado = "Recebido! A sua mensagem foi para a equipe que faz o sistema. Obrigado por contar para a gente.";
+    await registro.concluir(org.orgId, reserva.id, { resposta: obrigado, escalou: false, uso: null }).catch(() => {});
+    void avisarEquipe(admin, { ...recado, tipo: "elogio" });
+    void audit({
+      action: "ajuda.pergunta",
+      actorUserId: user.id,
+      organizationId: org.orgId,
+      resourceType: "ajuda_mensagens",
+      resourceId: reserva.id,
+      requestId,
+      metadata: { assunto: "elogio" },
+    });
+    return ok({ resposta: obrigado, escalou: false, restantes }, { requestId });
+  }
+
   const marca = await marcaDaSaida(org.orgId);
   const cliente = await contextoDoCliente(admin, {
     organizationId: org.orgId,
@@ -172,9 +194,8 @@ export async function POST(request: Request): Promise<Response> {
     resposta = await perguntarAoAssistente({
       chave,
       sistemaFixo: parteFixa(marca.nome),
-      sistemaDoCliente: parteDoCliente(cliente),
+      sistemaDoCliente: parteDoCliente(cliente) + parteDoAssunto(pedido.assunto),
       pedido,
-      soReserva: reserva.usadas > PERGUNTAS_NO_MODELO_FORTE,
     });
   } catch (err) {
     const motivo = err instanceof FalhaDoAssistente ? err.motivo : "indisponivel";
@@ -207,6 +228,9 @@ export async function POST(request: Request): Promise<Response> {
       });
     });
 
+  if (pedido.assunto === "erro" && resposta.escalou)
+    void avisarEquipe(admin, { ...recado, tipo: "erro", resposta: resposta.texto });
+
   void audit({
     action: "ajuda.pergunta",
     actorUserId: user.id,
@@ -214,14 +238,14 @@ export async function POST(request: Request): Promise<Response> {
     resourceType: "ajuda_mensagens",
     resourceId: id,
     requestId,
-    metadata: { escalou: resposta.escalou, com_imagem: Boolean(pedido.imagem) },
+    metadata: { assunto: pedido.assunto ?? null, escalou: resposta.escalou, com_imagem: Boolean(pedido.imagem) },
   });
 
   return ok(
     {
       resposta: resposta.texto,
       escalou: resposta.escalou,
-      restantes: Math.max(0, LIMITE_DE_MENSAGENS_POR_DIA - reserva.usadas),
+      restantes,
     },
     { requestId },
   );

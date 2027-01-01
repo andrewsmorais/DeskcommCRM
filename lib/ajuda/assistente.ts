@@ -11,17 +11,19 @@
  * UMA HORA: é igual para todas as empresas, e quem pede ajuda costuma sair para tentar e
  * voltar depois dos 5 minutos do cache comum.
  *
- * Modelo (decisão do dono, 31/12/2026): o mais forte, porque resolver sai mais barato que
- * contratar alguém. Se ele falhar por qualquer motivo que não seja a chave, o segundo responde.
+ * Modelo por assunto (pedido do dono, 01/01/2027): "como usar" é achar a resposta no manual, e
+ * o leve dá conta por uma fração do preço. Estratégia, prompt, marketing e defeito pedem
+ * raciocínio, e vão para o forte. Um é o reserva do outro: se o primeiro falhar por qualquer
+ * motivo que não seja a chave, o segundo responde.
  */
 import { z } from "zod";
 
+import { IDS_DE_ASSUNTO } from "@/lib/ajuda/assuntos";
 import { MARCA_DE_ESCALAR } from "@/lib/ajuda/prompt";
 
-export const MODELO_DA_AJUDA = "claude-opus-5-6";
-export const MODELO_RESERVA_DA_AJUDA = "claude-sonnet-5-6";
-/** Por empresa e por dia; passou disso, responde o reserva (o teto do dia é outro). */
-export const PERGUNTAS_NO_MODELO_FORTE = 25;
+export const MODELO_FORTE = "claude-sonnet-5-6";
+/** Barato só até 100 mil tokens de prompt: `prompt.test.ts` vigia o tamanho do manual. */
+export const MODELO_LEVE = "claude-haiku-5-5";
 const URL_DA_API = "https://api.anthropic.com/v1/messages";
 const VERSAO_DA_API = "2023-06-01";
 /** Conta também o que o modelo pensa antes de responder. */
@@ -56,6 +58,8 @@ export const pedidoDeAjudaSchema = z
           .regex(/^[A-Za-z0-9+/=]+$/),
       })
       .optional(),
+    /** A porta escolhida; ausente = a pessoa só escreveu. */
+    assunto: z.enum(IDS_DE_ASSUNTO).optional(),
     /** Rota em que a pessoa estava ao abrir a ajuda — só contexto. */
     tela: z
       .string()
@@ -84,13 +88,16 @@ export class FalhaDoAssistente extends Error {
 
 type Fetch = typeof fetch;
 
+/** O primeiro responde; o segundo é o reserva. Print pede o forte: é leitura de tela. */
+export function modelosDoPedido(p: Pick<PedidoDeAjuda, "assunto" | "imagem">): [string, string] {
+  return p.assunto === "duvida" && !p.imagem ? [MODELO_LEVE, MODELO_FORTE] : [MODELO_FORTE, MODELO_LEVE];
+}
+
 export async function perguntarAoAssistente(args: {
   chave: string;
   sistemaFixo: string;
   sistemaDoCliente: string;
   pedido: PedidoDeAjuda;
-  /** Já passou das perguntas do dia no modelo forte. */
-  soReserva?: boolean;
   fetch?: Fetch;
 }): Promise<RespostaDaAjuda> {
   const f = args.fetch ?? fetch;
@@ -129,10 +136,7 @@ export async function perguntarAoAssistente(args: {
     });
 
   let falha = new FalhaDoAssistente("indisponivel", "sem tentativa");
-  const modelos = args.soReserva
-    ? [MODELO_RESERVA_DA_AJUDA, MODELO_RESERVA_DA_AJUDA]
-    : [MODELO_DA_AJUDA, MODELO_RESERVA_DA_AJUDA];
-  for (const modelo of modelos) {
+  for (const modelo of modelosDoPedido(pedido)) {
     let res: Response;
     try {
       res = await f(URL_DA_API, {
