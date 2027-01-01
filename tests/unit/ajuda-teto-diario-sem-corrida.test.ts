@@ -173,7 +173,7 @@ vi.mock("@/lib/ajuda/contexto", () => ({
   contatosDeSuporte: vi.fn(async () => ({ email: "", whatsapp: "" })),
   contextoDoCliente: vi.fn(async () => ({})),
 }));
-vi.mock("@/lib/ajuda/prompt", () => ({ parteFixa: () => "fixa", parteDoCliente: () => "cliente" }));
+vi.mock("@/lib/ajuda/prompt", () => ({ parteFixa: () => "fixa", parteDoCliente: () => "cliente", parteDoAssunto: () => "" }));
 vi.mock("@/lib/ajuda/assistente", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   perguntarAoAssistente: h.perguntar,
