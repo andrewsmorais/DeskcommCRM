@@ -25,7 +25,8 @@ export async function avisarEquipe(admin: SupabaseClient, r: Recado): Promise<vo
     const para = await emailDeSuporte();
     if (!para) return;
     const { data } = await admin.from("organizations").select("display_name").eq("id", r.organizationId).maybeSingle();
-    const empresa = String(data?.display_name ?? "Empresa").replace(/\s+/g, " ").slice(0, 80);
+    const nomeDaEmpresa = typeof data?.display_name === "string" ? data.display_name : "Empresa";
+    const empresa = nomeDaEmpresa.replace(/\s+/g, " ").slice(0, 80);
     const partes: Array<[string, string]> = [
       ["Empresa", empresa],
       ["Quem escreveu", r.deQuem ?? "não informado"],
