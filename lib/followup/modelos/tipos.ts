@@ -24,8 +24,18 @@
 import type { TriggerConfig } from "@/lib/followup/api-schemas";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
 
-/** Para qual tipo de negócio o modelo foi escrito. Hoje só clínica; o catálogo já é plural. */
-export const NICHOS_DE_MODELO = ["clinica"] as const;
+/** Para qual tipo de negócio o modelo foi escrito. */
+export const NICHOS_DE_MODELO = [
+  "beleza",
+  "loja",
+  "alimentacao",
+  "servicos",
+  "cursos",
+  "imobiliaria",
+  "academia",
+  "pet",
+  "clinica",
+] as const;
 export type NichoDeModelo = (typeof NICHOS_DE_MODELO)[number];
 
 /** O que a pessoa precisa escolher na tela para o modelo virar um fluxo instalável. */
@@ -34,15 +44,28 @@ export interface EntradaDoModelo {
   stageId?: string;
 }
 
+/** O que aparece no botão de cada ramo. */
+export const NOME_DO_NICHO: Record<(typeof NICHOS_DE_MODELO)[number], string> = {
+  beleza: "Salão e barbearia",
+  loja: "Loja",
+  alimentacao: "Restaurante e delivery",
+  servicos: "Prestador de serviço",
+  cursos: "Curso e infoproduto",
+  imobiliaria: "Imobiliária",
+  academia: "Academia e escola",
+  pet: "Pet shop",
+  clinica: "Clínica",
+};
+
 export interface ModeloDeFollowup {
   /** Id estável. Vai para o audit log e para a tela; renomear quebra o histórico. */
   id: string;
   nicho: NichoDeModelo;
   /** Vira o `name` do ponteiro — e `followup_flow_pointers` tem `unique (organization_id, name)`. */
   nome: string;
-  /** A jornada do paciente, como a recepção chama: Consulta, Exame, Cirurgia, Falta. */
+  /** A jornada, como quem atende chama: Consulta, Falta, Orçamento, Retorno. */
   jornada: string;
-  /** Uma frase, na voz de quem opera a clínica. */
+  /** Uma frase, na voz de quem atende. */
   resumo: string;
   /** O gatilho em português, para a tela não mostrar `stage_change`. */
   oQueDispara: string;

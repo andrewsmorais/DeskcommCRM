@@ -1241,3 +1241,9 @@ Pedido do dono: liberar o link só para quem segue a conta, no molde já validad
 - **Guias de marketing** (`lib/ajuda/manual/marketing.ts`): o assistente e o site do manual leem o mesmo texto.
 - **Fotos das telas do manual:** branch `manual/telas` (nunca vai para a main). Cada push nele sobe o CRM no GitHub com uma empresa de
   exemplo e grava as fotos em `manual/telas-fotos`.
+
+## Follow-ups prontos por ramo (01/01/2027)
+
+**Entra na 2.14.0.** Os modelos só eram de clínica. `lib/followup/modelos/ramos.ts` traz 3 por ramo (salão, loja, delivery, serviços,
+curso, imobiliária, academia, pet); a galeria (`ModelosDialog.tsx`) pede o ramo antes de listar. Mesmas regras da clínica: sem variável,
+sem promessa de preço ou horário, nasce rascunho e a resposta cancela.

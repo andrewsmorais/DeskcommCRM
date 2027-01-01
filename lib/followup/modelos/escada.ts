@@ -37,6 +37,8 @@ export interface EscadaSpec {
   prazoDeRespostaMs: number;
   /** O ramo que fecha o fluxo como ganho — o que o paciente escreve quando topa. */
   sim: { rotulo: string; padrao: string };
+  /** Rótulo do fim de quem topou. Padrão: "Fim: quis marcar". */
+  rotuloDoFimSim?: string;
   /** Nota do fim "o paciente respondeu": quem assume dali em diante. */
   notaDeResposta: string;
 }
@@ -128,7 +130,7 @@ export function montarEscada(spec: EscadaSpec): FlowGraph {
     {
       id: FIM_MARCOU,
       type: "end",
-      label: "Fim: quis marcar",
+      label: spec.rotuloDoFimSim ?? "Fim: quis marcar",
       position: { x: xFim, y: -200 },
       config: { outcome: "converted" },
     },
