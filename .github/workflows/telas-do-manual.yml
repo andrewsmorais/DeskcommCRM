@@ -1,0 +1,70 @@
+# Fotografa as telas do CRM com a empresa de exemplo, para o manual. Só roda no branch manual/telas.
+name: telas-do-manual
+on:
+  push:
+    branches: [manual/telas]
+permissions:
+  contents: write
+jobs:
+  fotos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      OWNER_EMAIL: bia@exemplo.com.br
+      OWNER_PASSWORD: Exemplo-do-manual-2027
+      OWNER_ORG_NAME: Salão Bella
+      DB: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/preparar-node
+        timeout-minutes: 8
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.117.0
+      - name: Subir o Supabase
+        run: |
+          set -euo pipefail
+          mv supabase/migrations /tmp/migrations-off && mkdir -p supabase/migrations
+          SUPABASE_INTERNAL_IMAGE_REGISTRY=ghcr.io supabase start -x studio,postgres-meta || { supabase stop --no-backup || true; SUPABASE_INTERNAL_IMAGE_REGISTRY=public.ecr.aws supabase start -x studio,postgres-meta; }
+          psql "$DB" -v ON_ERROR_STOP=1 -q <<'SQL'
+          create schema if not exists extensions;
+          create extension if not exists "uuid-ossp" with schema extensions;
+          create extension if not exists pgcrypto with schema extensions;
+          create extension if not exists vector with schema public;
+          create extension if not exists citext with schema public;
+          create extension if not exists pg_trgm with schema public;
+          SQL
+          psql "$DB" -v ON_ERROR_STOP=1 -q -f supabase/baseline.sql
+          supabase status -o env > /tmp/sb.env
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$(grep '^API_URL=' /tmp/sb.env | cut -d'"' -f2)"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$(grep '^ANON_KEY=' /tmp/sb.env | cut -d'"' -f2)"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$(grep '^SERVICE_ROLE_KEY=' /tmp/sb.env | cut -d'"' -f2)"
+          } >> "$GITHUB_ENV"
+      - run: |
+          pnpm e2e:env
+          { echo 'APP_NAME="ChatAI Online"'; echo 'APP_LOGO_URL=https://chataionline.io/logo-192.webp'; } >> .env.e2e
+          cp .env.e2e .env.local
+      - run: pnpm e2e:build
+        env:
+          SENTRY_DSN: "off"
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: |
+          set -euo pipefail
+          pnpm exec tsx scripts/bootstrap-owner.ts
+          pnpm exec tsx scripts/telas/seed.ts > /tmp/seed.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -q -f /tmp/seed.sql
+      - name: Fotografar
+        run: |
+          set -a; . ./.env.e2e; set +a
+          SENTRY_DSN=off pnpm exec next start -p 3001 > /tmp/next.log 2>&1 &
+          for _ in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3001/login && break; sleep 1; done
+          cp scripts/telas/fotos.mjs ./fotos-tmp.mjs
+          BASE=http://localhost:3001 node fotos-tmp.mjs || { tail -40 /tmp/next.log; exit 1; }
+          tail -20 /tmp/next.log
+      - name: Guardar as fotos num branch só delas
+        run: |
+          set -euo pipefail
+          cd fotos && git init -q -b manual/telas-fotos && git config user.name telas && git config user.email telas@users.noreply.github.com
+          git add -A && git commit -qm "Fotos das telas"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/manual/telas-fotos
