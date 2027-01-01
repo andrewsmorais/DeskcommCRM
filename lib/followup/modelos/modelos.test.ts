@@ -15,7 +15,7 @@ import { flowGraphSchema } from "@/lib/followup/graph-schema";
 import { validateFlowForPublish } from "@/lib/followup/validate-publish";
 
 import { MODELOS_DE_FOLLOWUP, modeloPorId, modelosDoNicho } from "./index";
-import { horizonteDoModeloMs, toquesDoModelo } from "./tipos";
+import { NICHOS_DE_MODELO, NOME_DO_NICHO, horizonteDoModeloMs, toquesDoModelo } from "./tipos";
 import { montarEscada, rotuloDaEspera } from "./escada";
 
 const ETAPA = "44444444-4444-4444-8444-444444444444";
@@ -29,6 +29,16 @@ describe("catálogo de modelos de follow-up", () => {
     // `followup_flow_pointers` tem `unique (organization_id, name)`: dois
     // modelos com o mesmo nome fariam o segundo bater 23505 na mesma org.
     expect(new Set(MODELOS_DE_FOLLOWUP.map((m) => m.nome)).size).toBe(MODELOS_DE_FOLLOWUP.length);
+  });
+
+  it("todo ramo tem pelo menos três modelos, e o texto dos outros ramos não fala de paciente", () => {
+    for (const n of NICHOS_DE_MODELO) {
+      expect(modelosDoNicho(n).length, n).toBeGreaterThanOrEqual(3);
+      expect(DICIONARIO[NOME_DO_NICHO[n]]?.es, n).toBeTruthy();
+    }
+    for (const m of MODELOS_DE_FOLLOWUP.filter((m) => m.nicho !== "clinica")) {
+      expect(JSON.stringify(m), m.id).not.toMatch(/paciente|\bexame|consulta do|médico/i);
+    }
   });
 
   it("acha modelo por id e não inventa o que não existe", () => {
