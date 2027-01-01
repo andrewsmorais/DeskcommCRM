@@ -26,15 +26,19 @@ import { useT } from "@/hooks/i18n/useT";
 import { useEtapasDeGatilho } from "@/hooks/followup/useEtapasDeGatilho";
 import { useInstalarModelo } from "@/hooks/followup/useInstalarModelo";
 import {
-  MODELOS_DE_FOLLOWUP,
+  NICHOS_DE_MODELO,
+  NOME_DO_NICHO,
   horizonteDoModeloMs,
+  modelosDoNicho,
   toquesDoModelo,
   type ModeloDeFollowup,
+  type NichoDeModelo,
 } from "@/lib/followup/modelos";
 import { Clock, PaperPlaneTilt } from "@/lib/ui/icons";
 
 /**
- * A GALERIA DE MODELOS — a porta pela qual uma clínica sai do zero.
+ * A GALERIA DE MODELOS — a porta pela qual uma empresa sai do zero. A pessoa escolhe o ramo
+ * primeiro: ninguém precisa ler texto de clínica para achar o do salão.
  *
  * ⚠️ O CATÁLOGO É IMPORTADO, NÃO BUSCADO. Ele é dado estático do produto (os
  * mesmos textos para toda instalação) e cabe no bundle; uma rota `GET /modelos`
@@ -69,6 +73,7 @@ export function ModelosDialog({ open, onOpenChange, nomesExistentes }: Props) {
   const t = useT();
   const router = useRouter();
   const instalar = useInstalarModelo();
+  const [ramo, setRamo] = useState<NichoDeModelo | null>(null);
   const [etapaPorModelo, setEtapaPorModelo] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<{ modelo: string; mensagem: string } | null>(null);
 
@@ -120,13 +125,31 @@ export function ModelosDialog({ open, onOpenChange, nomesExistentes }: Props) {
           <DialogTitle>{t("Modelos prontos")}</DialogTitle>
           <DialogDescription>
             {t(
-              "Fluxos com os textos já escritos, para as quatro vezes em que um paciente some no meio do caminho. Instalar não manda mensagem para ninguém: o fluxo nasce como rascunho para você revisar.",
+              "Fluxos com os textos já escritos, para quando a pessoa some no meio do caminho. Instalar não manda mensagem para ninguém: o fluxo nasce como rascunho para você revisar.",
             )}
           </DialogDescription>
         </DialogHeader>
 
+        <div role="group" aria-label={t("Qual é o seu ramo?")}>
+          <p className="mb-2 text-sm font-medium">{t("Qual é o seu ramo?")}</p>
+          <div className="flex flex-wrap gap-2">
+            {NICHOS_DE_MODELO.map((n) => (
+              <button
+                key={n}
+                type="button"
+                data-testid={`ramo-${n}`}
+                aria-pressed={ramo === n}
+                onClick={() => setRamo(n)}
+                className="rounded-full border border-border px-3 py-1.5 text-sm hover:bg-surface-elevated aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+              >
+                {t(NOME_DO_NICHO[n])}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <ul className="flex flex-col gap-3">
-          {MODELOS_DE_FOLLOWUP.map((modelo) => {
+          {(ramo ? modelosDoNicho(ramo) : []).map((modelo) => {
             const jaInstalado = nomesExistentes.includes(modelo.nome);
             const etapaEscolhida = etapaPorModelo[modelo.id];
             const faltaEtapa = modelo.pedeEtapa && !etapaEscolhida;
@@ -141,7 +164,7 @@ export function ModelosDialog({ open, onOpenChange, nomesExistentes }: Props) {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="neutral">{modelo.jornada}</Badge>
+                      <Badge variant="neutral">{t(modelo.jornada)}</Badge>
                       <h3 className="font-medium">{modelo.nome}</h3>
                     </div>
                     <p className="mt-1 text-sm text-text-muted">{t(modelo.resumo)}</p>

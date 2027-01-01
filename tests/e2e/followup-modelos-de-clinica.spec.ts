@@ -51,6 +51,8 @@ test.describe("follow-ups · modelos prontos de clínica", () => {
     await page.getByRole("button", { name: /Começar de um modelo/i }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Modelos prontos")).toBeVisible();
+    // O ramo vem primeiro: ninguém lê texto de clínica para achar o do salão.
+    await dialog.getByTestId("ramo-clinica").click();
 
     // As quatro jornadas, com a régua de decisão visível — não só o nome.
     for (const jornada of ["Consulta", "Exame", "Cirurgia", "Falta"]) {
@@ -92,6 +94,7 @@ test.describe("follow-ups · modelos prontos de clínica", () => {
 
     // E aparece marcado na galeria, para ninguém instalar o mesmo duas vezes.
     await page.getByRole("button", { name: /Começar de um modelo/i }).click();
+    await page.getByTestId("ramo-clinica").click();
     await expect(
       page.getByTestId("modelo-clinica-falta-remarcar").getByText("Já instalado"),
     ).toBeVisible();
@@ -106,6 +109,7 @@ test.describe("follow-ups · modelos prontos de clínica", () => {
     await page.goto("/app/ai/followups");
 
     await page.getByRole("button", { name: /Começar de um modelo/i }).click();
+    await page.getByTestId("ramo-clinica").click();
     const cartaoDoExame = page.getByTestId("modelo-clinica-exame-marcar");
 
     // Botão travado enquanto a etapa não foi escolhida: gravar sem ela criaria
