@@ -11,12 +11,13 @@ p.setDefaultTimeout(20_000);
 for (let i = 0; i < 4 && !/\/app/.test(p.url()); i++) {
   await p.goto(`${BASE}/login`, { waitUntil: "networkidle" }).catch(() => {});
   await p.waitForTimeout(2500);
-  await p.locator("#email").fill(process.env.OWNER_EMAIL);
-  await p.locator("#password").fill(process.env.OWNER_PASSWORD);
+  await p.locator("#email").fill(process.env.FOTO_EMAIL);
+  await p.locator("#password").fill(process.env.FOTO_SENHA);
   await p.getByRole("button", { name: "Entrar", exact: true }).click();
   await p.waitForURL(/\/app/, { timeout: 25_000, waitUntil: "commit" }).catch(() => {});
   await p.screenshot({ path: `fotos/z_login-${i}.png` });
 }
+if (!/\/app/.test(p.url())) { console.error("nao entrou", p.url()); await b.close(); process.exit(1); }
 const rel = [];
 async function foto(nome, antes) {
   try {

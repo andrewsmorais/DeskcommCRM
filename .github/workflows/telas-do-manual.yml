@@ -13,6 +13,8 @@ jobs:
       OWNER_EMAIL: bia@exemplo.com.br
       OWNER_PASSWORD: Exemplo-do-manual-2027
       OWNER_ORG_NAME: Salão Bella
+      FOTO_EMAIL: bia@exemplo.com.br
+      FOTO_SENHA: Exemplo-do-manual-2027
       DB: postgresql://postgres:postgres@127.0.0.1:54322/postgres
     steps:
       - uses: actions/checkout@v7
