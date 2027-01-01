@@ -20,6 +20,7 @@ const dia = (d: number, h: number, m = 0) =>
 
 out.push(`update public.organizations set onboarded_at = now(), display_name='Salão Bella', legal_name='Salão Bella (exemplo)';`);
 out.push(`delete from public.platform_admins;`);
+out.push(`update auth.users set raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb) || '{"full_name":"Bia Souza","name":"Bia Souza"}'::jsonb;`);
 
 const canal = ins("channel_sessions", { id: id(), organization_id: ORG, provider: "waha", waha_session_name: "exemplo", display_name: "WhatsApp do salão", phone_number: "+5511900000000", status: "WORKING", webhook_secret_encrypted: "sql:'\\x00'::bytea", last_status_change_at: min(9000) });
 
@@ -44,8 +45,9 @@ Não prometa resultado nem desconto.`;
 const versao = ins("ai_agent_versions", { id: id(), organization_id: ORG, agent_id: agente, channel_session_id: canal, version_number: 1, provider: "openai", model: "gpt-5-mini", system_prompt: PROMPT, status: "published", published_at: min(8000) });
 out.push(`update public.ai_agents set published_version_id='${versao}', system_prompt=${q(PROMPT)} where id='${agente}';`);
 
-for (const nome of ["Tabela de preços", "Horário, endereço e estacionamento", "Cuidados depois da química", "Perguntas frequentes"])
-  ins("ai_knowledge_sources", { id: id(), organization_id: ORG, name: nome, source_type: "manual", status: "ready", last_index_status: "success", last_indexed_at: min(7000), chunks_count: 6 });
+const materiais = ["Tabela de preços", "Horário, endereço e estacionamento", "Cuidados depois da química", "Perguntas frequentes"].map((nome) =>
+  ins("ai_knowledge_sources", { id: id(), organization_id: ORG, name: nome, source_type: "manual", status: "ready", last_index_status: "success", last_indexed_at: min(7000), chunks_count: 6 }));
+out.push(`update public.ai_agent_versions set knowledge_source_ids = array[${materiais.map((m) => `'${m}'`).join(",")}]::uuid[] where id='${versao}';`);
 
 const servicos = ([["Corte feminino", 60, 8000], ["Escova", 45, 6000], ["Coloração", 120, 18000], ["Hidratação", 50, 9000]] as const).map(([name, d, preco], i) =>
   ins("calendar_event_types", { id: id(), organization_id: ORG, name, slug: `servico-${i}`, category: "procedimento", duration_minutes: d, location_kind: "in_person", default_owner_user_id: DONA, default_price_cents: preco, minimum_notice_minutes: 0 }));
