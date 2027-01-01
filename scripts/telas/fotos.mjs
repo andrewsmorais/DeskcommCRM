@@ -40,11 +40,7 @@ for (const href of telas) {
   await foto(href.replace(/^\/app\//, "").replace(/\//g, "_"));
 }
 await p.goto(`${BASE}/app/inbox`);
-const abrirTodas = async () => { await p.getByRole("tab", { name: /Todas/ }).first().click(); await p.locator("[data-conversation-id]").first().waitFor(); await p.waitForTimeout(1500); };
-await foto("x_conversas-todas", abrirTodas);
-await foto("x_conversa-aberta", async () => { await p.locator("[data-conversation-id]", { hasText: "Júlia Andrade" }).first().click(); await p.waitForTimeout(4000); });
-await p.setViewportSize({ width: 390, height: 844 });
-await p.goto(`${BASE}/app/inbox`);
-await foto("x_celular-conversas", abrirTodas);
+await p.goto(`${BASE}/app/ai/followups`);
+await foto("x_followup-modelos", async () => { await p.getByText("Começar de um modelo").first().click(); await p.getByTestId("ramo-beleza").click(); await p.waitForTimeout(1500); });
 fs.writeFileSync("fotos/relatorio.json", JSON.stringify(rel, null, 1));
 await b.close();
