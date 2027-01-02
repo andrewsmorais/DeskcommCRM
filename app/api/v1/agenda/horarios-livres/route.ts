@@ -32,6 +32,7 @@
  * Piso `viewer`: consultar horário livre é o menor privilégio que existe nesta
  * feature — quem só olha a agenda precisa ver o que está livre.
  */
+import { atualizarAntesDeConsultar } from "@/lib/agenda/externa/sincronizar";
 import { randomUUID } from "node:crypto";
 
 import { type NextRequest } from "next/server";
@@ -94,6 +95,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // O miolo mora em `lib/agenda/consulta.ts` porque as ferramentas MCP precisam
   // do MESMO cálculo sem ter request nem cookie. Duas coletas dariam à IA e à
   // tela respostas diferentes sobre o mesmo horário.
+  await atualizarAntesDeConsultar(activeOrg.orgId, parsed.data.owner_user_id);
   const consulta = await horariosLivresDaOrg(supabase, activeOrg.orgId, {
     eventTypeId: parsed.data.event_type_id,
     eventTypeSlug: null,

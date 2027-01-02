@@ -13,12 +13,16 @@ export const MANUAL_ORGANIZACAO: ManualDoGrupo = {
       "Aqui você cria e ajusta os tipos de agendamento (consulta, retorno, visita, reunião…): quanto dura cada um, onde acontece e quem atende. É isto que a Agenda e o agente de IA oferecem ao cliente na hora de marcar.",
     comoUsar: [
       "Clique em “Novo tipo de agendamento”.",
-      "Preencha “Nome”, “Categoria” (Consulta, Procedimento, Retorno, Visita, Vistoria, Reunião, Call, Orçamento, Demonstração ou Outro) e “Duração (minutos)”.",
+      "Preencha “Nome”, “Categoria” (Consulta, Procedimento, Retorno, Visita, Vistoria, Reunião, Call, Orçamento, Demonstração ou Outro) e “Duração (minutos)”. A duração define o próximo horário: um corte de 60 minutos marcado às 9h libera o próximo às 10h.",
+      "Se precisar de um respiro entre um atendimento e outro (limpar a cadeira, atraso), preencha “Intervalo até o próximo (minutos)”: com 60 de duração e 10 de intervalo, os horários ficam 9h00, 10h10, 11h20.",
       "Em “Onde acontece” escolha Presencial, Telefone, WhatsApp, Link de vídeo ou Google Meet.",
       "Em “Quem atende” escolha a pessoa responsável. Se deixar “Definir depois”, o tipo é criado, mas não aparece para marcar até alguém ser definido.",
       "Clique em “Criar tipo”.",
       "Para mudar um tipo que já existe, clique em “Editar” na linha dele. Ali dá para ajustar “Duração”, “Quem atende” e “Preço padrão” (opcional, vira o valor sugerido na comanda), e ligar o aviso ao cliente pelo WhatsApp antes do compromisso (“Avisar o cliente antes do compromisso, pelo WhatsApp”, com “Adicionar lembrete” para mais de um aviso e “Mensagem deste lembrete” para escrever o texto). Depois clique em “Salvar”.",
       "Para tirar um tipo de circulação sem apagar, use “Desativar”. “Reativar” traz de volta.",
+      "Para fechar um feriado, férias ou viagem, vá em “Dias fora da rotina”, nesta mesma tela: em “O que fazer” escolha “Fechar o dia”, informe o “Dia” e clique em “Fechar este dia”. “Repetir toda semana até” serve para fechar o mesmo dia da semana por um período, e “Reabrir” desfaz. O que já estava marcado continua marcado.",
+      "Para atender num dia que não está na rotina (um domingo, por exemplo), use no mesmo lugar “Abrir para atendimento”, com o horário “Das” e “Até”.",
+      "Almoço e pausas fixas não se fecham aqui: em Equipe, aba “Atendimento”, cadastre duas janelas no mesmo dia (9h às 12h e 13h às 18h). Para travar um horário solto, marque um compromisso pessoal na Agenda.",
     ],
     cuidados: [
       "Só quem é gerente ou administrador cria e altera tipos. Quem tem papel menor só vê a lista.",
@@ -187,7 +191,7 @@ export const MANUAL_ORGANIZACAO: ManualDoGrupo = {
       "Para tirar o acesso de alguém, abra o menu “Ações” da linha e escolha “Revogar acesso”. Para devolver, o mesmo menu mostra “Devolver acesso”.",
       "Convites enviados ficam listados na mesma aba, em “Convites”, com status Pendente, Aceito, Expirado ou Revogado. Ali o administrador usa “Reenviar”, “Copiar link” e “Revogar”.",
       "Na aba “Atendimento”, gerentes e administradores definem o “Modo de roteamento” (Manual, em que o atendente puxa da fila, ou Rodízio, em que o sistema distribui) e, em cada atendente, a “Capacidade”, a chave “Disponível” e o horário (botão do relógio, “Editar horário”).",
-      "No horário, escolha o “Fuso horário”, clique em “Adicionar janela” e informe o dia da semana, o início e o fim. Clique em “Salvar”.",
+      "No horário, escolha o “Fuso horário”, marque os dias em que há atendimento e o horário de cada um (“Adicionar pausa para o almoço” abre o intervalo do meio do dia). Dia desmarcado não recebe agendamento, nem do agente. Clique em “Salvar”.",
     ],
     cuidados: [
       "Só administrador convida, muda papel e revoga. Gerente vê os convites pendentes e mexe na aba “Atendimento”.",
@@ -238,6 +242,30 @@ export const MANUAL_ORGANIZACAO: ManualDoGrupo = {
       "Se a despedida não sair (WhatsApp desconectado, contato bloqueado), a conversa continua aberta.",
       "Grupos sempre podem ser só fechados: o chatbot não atende grupos.",
       "Só gerente ou administrador abre esta tela.",
+    ],
+  },
+
+  "/app/settings/agenda-externa": {
+    oQueE:
+      "Liga o sistema de agendamento que a empresa já usa (fora o Google Agenda). O agente deixa de oferecer horário ocupado lá e, se a plataforma tiver API, marca, remarca e cancela nos dois lugares.",
+    comoUsar: [
+      "Clique em “Ligar uma plataforma”, dê o nome e escolha “De quem é essa agenda”: de toda a empresa ou de um profissional. Se cada profissional tem a própria agenda lá, ligue uma para cada um.",
+      "Jeito mais fácil: “Pelo link do calendário”. Na outra plataforma, procure por “sincronizar calendário”, “exportar agenda” ou “iCal”, copie o link e cole em “Link do calendário”. Não precisa de chave.",
+      "“Pela API”: cole o endereço que lista os agendamentos, com {{de}} e {{ate}} no lugar das datas, e diga onde está a lista, o campo do código, do início, do fim e da situação. Data e hora em campos separados se juntam com +, assim: data+hora.",
+      "“Por aviso (webhook)”: preencha os mesmos campos, salve, copie o endereço que aparece no cartão e cole no webhook da plataforma.",
+      "Clique em “Testar leitura”: a tela mostra os próximos horários ocupados que ela entendeu. Compare com a outra plataforma antes de salvar.",
+      "Para marcar lá também, ligue “Mandar para lá o que for marcado aqui”, informe o método, o endereço e o corpo, e ligue “Cancelar lá também” e “Remarcar lá também” se a plataforma tiver.",
+      "Não sabe preencher? Copie aqui no chat o trecho da documentação da plataforma que fala em listar, criar e cancelar agendamento, sem a chave, que eu digo o que vai em cada campo.",
+    ],
+    cuidados: [
+      "Só administrador abre esta tela. Ligar uma plataforma é do plano Impulso em diante, como os Webhooks.",
+      "Os horários de lá são lidos a cada 5 minutos e também na hora em que alguém pergunta por horário livre. Ligações do tipo link dependem de quanto a outra plataforma demora para atualizar o link.",
+      "Nunca mande a chave de acesso no chat de ajuda. Ela só vai no campo “Chave de acesso da plataforma”, e não aparece de novo depois de salva.",
+      "Do outro sistema só se guarda o início e o fim de cada horário, nunca o nome do cliente.",
+      "“De toda a empresa” bloqueia o horário para todos os profissionais.",
+      "Se um agendamento não chegar lá, a Central de avisos mostra, e o cartão tem “Tentar de novo”. Agendamentos feitos antes de ligar não são enviados.",
+      "A plataforma sem link, sem API e sem webhook não dá para ligar. Nesse caso, use só a Agenda daqui.",
+      "O Google Agenda se liga pelo botão “Conectar Google”, na própria Agenda. Planilha não serve como agenda: ela não diz na hora se o horário ainda está livre.",
     ],
   },
 

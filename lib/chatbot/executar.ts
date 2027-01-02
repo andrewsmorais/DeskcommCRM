@@ -14,6 +14,7 @@
  * as mesmas guardas do contato. Falha ao ler o fluxo devolve `nao_atende`
  * (fail-open): um erro do chatbot não pode calar a conversa.
  */
+import { atualizarAntesDeConsultar } from "@/lib/agenda/externa/sincronizar";
 import { comPrefixoDaEmpresa, lerVariaveisDaEmpresa, semVariaveisDaEmpresa } from "@/lib/empresa/variaveis";
 import type pg from "pg";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -1320,6 +1321,7 @@ async function buscarHorarios(
   if (!tipo) return { ofertas: [], ...(extra ? { extra } : {}) };
   const agora = new Date();
   try {
+    await atualizarAntesDeConsultar(e.organizationId, dono);
     const consulta = await horariosLivresDaOrg(admin, e.organizationId, {
       eventTypeId: tipo,
       ownerUserId: dono,

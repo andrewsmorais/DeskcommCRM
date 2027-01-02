@@ -30,6 +30,7 @@ import { avisoDeEtapaHandler } from "@/lib/leads/aviso-de-etapa.handler";
 import { avisoDeCasoAoSuporteHandler } from "@/lib/escalacao/aviso-ao-suporte.handler";
 import { avisoDePropostaNoWhatsAppHandler } from "@/lib/propostas/aviso-no-whatsapp.handler";
 import { avisoDeAgendamentoNoWhatsAppHandler } from "@/lib/agenda/aviso-de-agendamento.handler";
+import { agendaExternaHandler } from "@/lib/agenda/externa/envio.handler";
 import { emailsTransacionaisHandler } from "@/lib/emails-transacionais/handler";
 import { reatribuicaoHandler } from "@/lib/conversas/reatribuicao.handler";
 import { registerHandler } from "@/lib/event-log/dispatcher";
@@ -93,6 +94,8 @@ export function ensureHandlersRegistered(): void {
   // Mesmo critério: o aviso de agendamento ao dono sai por rede de terceiro e
   // consome os mesmos `appointment.*` das automações, que escrevem no banco.
   registerHandler(avisoDeAgendamentoNoWhatsAppHandler);
+  // A plataforma de agenda do cliente: rede de terceiro, como o de cima.
+  registerHandler(agendaExternaHandler);
   // Por último: reportar a venda ao anúncio é o consumidor mais externo do
   // fechamento — depende de rede de terceiro e não pode atrasar quem escreve
   // no banco. Falha dele nunca segura os handlers acima.

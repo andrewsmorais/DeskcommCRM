@@ -6,10 +6,10 @@
  * Client-safe: só texto de tela. O que muda no comportamento do assistente mora em
  * `INSTRUCAO_DO_ASSUNTO` (`prompt.ts`) e o modelo de cada um em `assistente.ts`.
  */
-export const IDS_DE_ASSUNTO = ["negocio", "agente", "marketing", "duvida", "erro", "elogio"] as const;
+export const IDS_DE_ASSUNTO = ["agente", "negocio", "marketing", "duvida", "erro", "elogio"] as const;
 export type Assunto = (typeof IDS_DE_ASSUNTO)[number];
 
-const RAMOS = [
+export const RAMOS = [
   "Salão ou cabeleireira",
   "Barbearia",
   "Loja virtual",
@@ -20,7 +20,8 @@ const RAMOS = [
   "Imobiliária",
   "Academia ou escola",
   "Pet shop",
-];
+] as const;
+export type Ramo = (typeof RAMOS)[number];
 
 export type DadosDoAssunto = {
   rotulo: string;
@@ -28,31 +29,33 @@ export type DadosDoAssunto = {
   /** A primeira fala do assistente, escrita aqui para não gastar uma pergunta. */
   abertura: string;
   /** Atalhos: o que aparece no botão. */
-  sugestoes: string[];
+  sugestoes: readonly string[];
   /** Como o atalho vira mensagem; `{}` é o texto do botão. */
   modelo?: string;
 };
 
 export const ASSUNTOS: Record<Assunto, DadosDoAssunto> = {
   negocio: {
-    rotulo: "Estratégia para o meu negócio",
+    rotulo: "Plano para o meu negócio",
     descricao: "Um plano do seu ramo, do atendimento à venda",
     abertura: "Vamos montar um plano para o seu negócio. Qual é o seu ramo? Escolha abaixo ou escreva com as suas palavras.",
     sugestoes: RAMOS,
     modelo: "Meu negócio é: {}. Quero uma estratégia para atender melhor e vender mais usando o sistema.",
   },
   agente: {
-    rotulo: "Criar meu agente ou chatbot",
-    descricao: "Escrevemos juntos as instruções, prontas para colar",
-    abertura: "Vamos criar juntos. Me conte qual é o seu ramo e o que você quer que ele faça: tirar dúvida, marcar horário, vender ou cobrar.",
+    rotulo: "Montar meu atendimento",
+    descricao: "Passo a passo: agente, serviços, horários e teste",
+    abertura: "Vamos montar juntos, uma coisa por vez. Qual é o seu ramo? Escolha abaixo ou escreva com as suas palavras.",
     sugestoes: RAMOS,
-    modelo: "Meu negócio é: {}. Quero criar um agente de IA para atender os meus clientes.",
+    modelo: "Meu negócio é: {}. Quero montar o atendimento dos meus clientes, passo a passo.",
   },
   marketing: {
-    rotulo: "Ajuda com marketing",
-    descricao: "Ideias de post, oferta, mensagem e anúncio",
-    abertura: "Me diga qual é o seu negócio e o que você quer melhorar agora.",
+    rotulo: "Divulgar um produto ou serviço",
+    descricao: "Post, oferta, mensagem e anúncio prontos",
+    abertura: "Me diga o que você quer divulgar e o preço. Eu escrevo o post, a oferta e a mensagem.",
     sugestoes: [
+      "Quero divulgar um produto",
+      "Quero divulgar um serviço",
       "Quero atrair clientes novos",
       "Quero trazer de volta clientes antigos",
       "Quero ideias de posts para o mês",
@@ -61,7 +64,7 @@ export const ASSUNTOS: Record<Assunto, DadosDoAssunto> = {
     ],
   },
   duvida: {
-    rotulo: "Como usar o sistema",
+    rotulo: "Tirar uma dúvida",
     descricao: "Passo a passo de qualquer tela",
     abertura: "O que você quer fazer no sistema? Se quiser, mande um print da tela.",
     sugestoes: [

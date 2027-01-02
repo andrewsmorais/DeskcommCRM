@@ -9,6 +9,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { parseReaisToCents } from "@/lib/money";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
@@ -37,6 +38,7 @@ export interface TipoRow {
   location_kind: string;
   location_details: string | null;
   default_owner_user_id: string | null;
+  buffer_before_minutes: number;
   requires_confirmation: boolean;
   is_active: boolean;
   reminder_enabled: boolean;
@@ -82,6 +84,7 @@ interface Rascunho {
   duration_minutes: number;
   location_kind: string;
   default_owner_user_id: string;
+  folga: number;
 }
 
 const VAZIO: Rascunho = {
@@ -90,7 +93,18 @@ const VAZIO: Rascunho = {
   duration_minutes: 30,
   location_kind: "in_person",
   default_owner_user_id: "",
+  folga: 0,
 };
+
+/**
+ * O INTERVALO entre um atendimento e o próximo. São dois campos do tipo: o passo da grade
+ * (duração + intervalo, senão 10 min de folga empurrariam o próximo uma hora inteira) e a
+ * folga antes do novo horário, que é o que impede encostar em quem já está marcado.
+ */
+function comIntervalo(duracao: number, folga: number) {
+  const n = Math.max(0, Math.min(720, Math.round(folga) || 0));
+  return { buffer_before_minutes: n, slot_interval_minutes: n ? duracao + n : null };
+}
 
 /**
  * O LEMBRETE DO COMPROMISSO — a lista que faltava.
@@ -387,6 +401,18 @@ export function TiposDeAgendamentoClient({
         ligadoInicial={colegasPodemMexerNaAgendaLigado}
         podeMudar={podeMudarAgendaDosColegas}
       />
+      <p className="rounded-lg border border-border p-4 text-sm">
+        {t("Os dias da semana e o horário de cada pessoa ficam em Equipe.")}{" "}
+        <Link href="/app/team?aba=atendimento" className="font-medium text-primary underline underline-offset-2">
+          {t("Escolher os dias e horários de atendimento")}
+        </Link>
+      </p>
+      <p className="rounded-lg border border-border p-4 text-sm">
+        {t("A empresa já marca horários em outro sistema?")}{" "}
+        <Link href="/app/settings/agenda-externa" className="font-medium text-primary underline underline-offset-2">
+          {t("Ligar a agenda de outra plataforma")}
+        </Link>
+      </p>
       <DiasBloqueados podeEditar={podeEditar}/>
       {podeEditar ? (
         <div>
@@ -403,6 +429,9 @@ export function TiposDeAgendamentoClient({
                       category: rascunho.category,
                       duration_minutes: Number(rascunho.duration_minutes),
                       location_kind: rascunho.location_kind,
+                      ...(rascunho.folga > 0
+                        ? comIntervalo(Number(rascunho.duration_minutes), rascunho.folga)
+                        : {}),
                       ...(rascunho.default_owner_user_id
                         ? { default_owner_user_id: rascunho.default_owner_user_id }
                         : {}),
@@ -453,6 +482,18 @@ export function TiposDeAgendamentoClient({
                   onChange={(e) =>
                     setRascunho((r) => ({ ...r, duration_minutes: Number(e.target.value) }))
                   }
+                  className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text outline-hidden focus:border-border-strong"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-medium text-text-muted">
+                {t("Intervalo até o próximo (minutos)")}
+                <input
+                  data-testid="novo-tipo-intervalo"
+                  type="number"
+                  min={0}
+                  max={720}
+                  value={rascunho.folga}
+                  onChange={(e) => setRascunho((r) => ({ ...r, folga: Number(e.target.value) }))}
                   className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text outline-hidden focus:border-border-strong"
                 />
               </label>
@@ -670,6 +711,14 @@ export function TiposDeAgendamentoClient({
                         name: String(dados.get("name") ?? "").trim(),
                         category: String(dados.get("category") ?? tipo.category),
                         duration_minutes: Number(dados.get("duration_minutes") ?? tipo.duration_minutes),
+                        // Só mexe quando há intervalo antes ou depois: quem ajustou o passo
+                        // pela API e não usa intervalo não o perde ao salvar o nome.
+                        ...(Number(dados.get("folga")) > 0 || tipo.buffer_before_minutes > 0
+                          ? comIntervalo(
+                              Number(dados.get("duration_minutes") ?? tipo.duration_minutes),
+                              Number(dados.get("folga")),
+                            )
+                          : {}),
                         // `|| null`, e NÃO omitir quando vazio.
                         //
                         // A tela oferece `<option value="">{t("Sem responsável")}</option>`
@@ -721,7 +770,7 @@ export function TiposDeAgendamentoClient({
                   if (feito) setEditandoId(null);
                 }}
               >
-                <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_minmax(0,18rem)]">
+                <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_7rem_9rem_minmax(0,14rem)]">
                   <label className="flex flex-col gap-1 text-xs text-text-muted">
                     Nome
                     <input
@@ -740,6 +789,18 @@ export function TiposDeAgendamentoClient({
                       max={1440}
                       defaultValue={tipo.duration_minutes}
                       data-testid={`editar-duracao-${tipo.id}`}
+                      className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs text-text-muted">
+                    {t("Intervalo até o próximo (minutos)")}
+                    <input
+                      name="folga"
+                      type="number"
+                      min={0}
+                      max={720}
+                      defaultValue={tipo.buffer_before_minutes}
+                      data-testid={`editar-intervalo-${tipo.id}`}
                       className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
                     />
                   </label>
