@@ -40,7 +40,28 @@ for (const href of telas) {
   await foto(href.replace(/^\/app\//, "").replace(/\//g, "_"));
 }
 await p.goto(`${BASE}/app/inbox`);
-await p.goto(`${BASE}/app/ai/followups`);
-await foto("x_followup-modelos", async () => { await p.getByText("Começar de um modelo").first().click(); await p.getByTestId("ramo-beleza").click(); await p.waitForTimeout(1500); });
+await foto("x_ajuda", async () => { await p.getByTestId("botao-ajuda").click(); await p.getByTestId("ajuda-assuntos").waitFor(); });
+await foto("x_ajuda-estrategia", async () => { await p.getByTestId("ajuda-assunto-negocio").click(); });
+await p.goto(`${BASE}/app/team?aba=atendimento`);
+await foto("x_dias-de-atendimento", async () => { await p.getByRole("button", { name: /Editar horário|Horário/ }).first().click(); await p.getByTestId("atende-1").waitFor(); });
+await p.goto(`${BASE}/app/settings/tenant/agenda`);
+await foto("settings_tenant_agenda");
+await foto("x_intervalo", async () => { await p.getByRole("button", { name: "Novo tipo de agendamento" }).click(); await p.getByTestId("novo-tipo-intervalo").fill("10"); });
+await p.goto(`${BASE}/app/settings/agenda-externa`);
+await foto("settings_agenda-externa");
+await foto("x_agenda-externa", async () => {
+  await p.getByRole("button", { name: "Ligar uma plataforma" }).click();
+  await p.getByLabel("Nome da plataforma").fill("Minha agenda antiga");
+  await p.getByLabel("Link do calendário").fill("https://raw.githubusercontent.com/andrewsmorais/DeskcommCRM/manual/telas/scripts/telas/agenda.ics");
+  await p.getByRole("button", { name: "Testar leitura" }).click();
+  await p.getByTestId("resultado-do-teste").waitFor();
+  await p.getByTestId("resultado-do-teste").scrollIntoViewIfNeeded();
+});
+await foto("x_agenda-externa-ligada", async () => { await p.getByRole("button", { name: "Salvar", exact: true }).click(); await p.getByText("Funcionando").first().waitFor(); });
+await p.goto(`${BASE}/app/agenda`);
+await foto("x_agenda-com-outra", async () => { await p.getByText("Ocupado").first().waitFor(); });
+await p.setViewportSize({ width: 390, height: 844 });
+await p.goto(`${BASE}/app/settings/agenda-externa`);
+await foto("z_celular-externa", async () => { await p.getByRole("button", { name: "Editar", exact: true }).first().click(); });
 fs.writeFileSync("fotos/relatorio.json", JSON.stringify(rel, null, 1));
 await b.close();
