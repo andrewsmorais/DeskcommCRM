@@ -18,7 +18,7 @@
  */
 import { z } from "zod";
 
-import { IDS_DE_ASSUNTO } from "@/lib/ajuda/assuntos";
+import { IDS_DE_ASSUNTO, RAMOS } from "@/lib/ajuda/assuntos";
 import { MARCA_DE_ESCALAR } from "@/lib/ajuda/prompt";
 
 export const MODELO_FORTE = "claude-sonnet-5-6";
@@ -60,6 +60,8 @@ export const pedidoDeAjudaSchema = z
       .optional(),
     /** A porta escolhida; ausente = a pessoa só escreveu. */
     assunto: z.enum(IDS_DE_ASSUNTO).optional(),
+    /** O ramo que a pessoa tocou antes, guardado no navegador dela. */
+    ramo: z.enum(RAMOS).optional(),
     /** Rota em que a pessoa estava ao abrir a ajuda — só contexto. */
     tela: z
       .string()

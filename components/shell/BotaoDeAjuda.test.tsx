@@ -9,6 +9,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/app/inbox" }));
 const pedidos: Array<Record<string, unknown>> = [];
 beforeEach(() => {
   pedidos.length = 0;
+  window.localStorage.clear();
   Element.prototype.scrollIntoView = vi.fn();
   vi.stubGlobal("fetch", async (_u: string, init?: RequestInit) => {
     if (!init) return Response.json({ data: { contato: { email: "", whatsapp: "" }, chat: { disponivel: true, restantes: 9 } } });
@@ -18,6 +19,26 @@ beforeEach(() => {
 });
 
 describe("botão Ajuda com opções", () => {
+  it("lembra o ramo: ele volta primeiro e marcado, e vai junto em qualquer assunto", async () => {
+    render(<BotaoDeAjuda />);
+    fireEvent.click(screen.getByTestId("botao-ajuda"));
+    fireEvent.click(await screen.findByTestId("ajuda-assunto-negocio"));
+    fireEvent.click(screen.getByText("Pet shop"));
+    await screen.findByRole("link", { name: "abrir" });
+    expect(pedidos[0]).toMatchObject({ ramo: "Pet shop" });
+
+    fireEvent.click(screen.getByText("Escolher outro assunto"));
+    fireEvent.click(screen.getByTestId("ajuda-assunto-agente"));
+    const primeiro = screen.getByTestId("ajuda-sugestoes").querySelector("button")!;
+    expect(primeiro.textContent).toBe("Pet shop");
+    expect(primeiro.getAttribute("aria-current")).toBe("true");
+
+    fireEvent.click(screen.getByText("Escolher outro assunto"));
+    fireEvent.click(screen.getByTestId("ajuda-assunto-marketing"));
+    fireEvent.click(screen.getByText("Quero divulgar um produto"));
+    await waitFor(() => expect(pedidos.at(-1)).toMatchObject({ assunto: "marketing", ramo: "Pet shop" }));
+  });
+
   it("a cabeleireira escolhe estratégia, toca no ramo e recebe o atalho da tela", async () => {
     render(<BotaoDeAjuda />);
     fireEvent.click(screen.getByTestId("botao-ajuda"));

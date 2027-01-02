@@ -35,6 +35,7 @@ const TIPO: TipoRow = {
   location_kind: "in_person",
   location_details: null,
   default_owner_user_id: "user-1",
+  buffer_before_minutes: 0,
   requires_confirmation: false,
   is_active: true,
   default_price_cents: null,

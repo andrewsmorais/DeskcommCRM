@@ -46,6 +46,7 @@ const TIPO: TipoRow = {
   location_kind: "presencial",
   location_details: null,
   default_owner_user_id: null,
+  buffer_before_minutes: 0,
   requires_confirmation: false,
   is_active: true,
   reminder_enabled: false,

@@ -1247,3 +1247,12 @@ Pedido do dono: liberar o link só para quem segue a conta, no molde já validad
 **Entra na 2.14.0.** Os modelos só eram de clínica. `lib/followup/modelos/ramos.ts` traz 3 por ramo (salão, loja, delivery, serviços,
 curso, imobiliária, academia, pet); a galeria (`ModelosDialog.tsx`) pede o ramo antes de listar. Mesmas regras da clínica: sem variável,
 sem promessa de preço ou horário, nasce rascunho e a resposta cancela.
+
+## Menu da Ajuda revisto (02/01/2027)
+
+Pedido do dono. Portas: Montar meu atendimento (id `agente`, um passo por mensagem), Plano para o meu negócio (`negocio`), Divulgar um produto
+ou serviço (`marketing`), Tirar uma dúvida, Algo não está funcionando, Elogio. O ramo tocado fica no `localStorage` (`ajuda.ramo`) e vai no
+pedido (`ramo`). O manual da ajuda passou a explicar "Dias fora da rotina".
+- **Agenda:** horário do atendente virou semana com caixas por dia (`components/agenda/DiasDeAtendimento.tsx`). "Intervalo até o próximo" no
+  tipo grava `buffer_before_minutes` + `slot_interval_minutes = duração + intervalo` (só `buffer_after` não criava folga: a grade é fixa).
+  Google Planilhas não foi feito: a agenda é do próprio sistema e o Google Agenda já sincroniza.

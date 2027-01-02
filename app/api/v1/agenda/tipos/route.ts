@@ -73,6 +73,8 @@ const camposDoTipo = {
   requires_confirmation: z.boolean().optional(),
   buffer_before_minutes: z.number().int().min(0).max(720).optional(),
   buffer_after_minutes: z.number().int().min(0).max(720).optional(),
+  /** De quanto em quanto tempo os horários são oferecidos. Nulo = a própria duração. */
+  slot_interval_minutes: z.number().int().min(5).max(2160).nullish(),
   minimum_notice_minutes: z.number().int().min(0).max(43_200).optional(),
   booking_window_days: z.number().int().min(1).max(365).optional(),
   /**

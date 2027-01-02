@@ -34,7 +34,7 @@ import {
 } from "@/lib/billing/catalogo";
 import { NAV_CATALOG, NAV_GROUPS, type NavMetadata } from "@/lib/navigation/catalogo";
 import { GUIAS, MANUAL } from "@/lib/ajuda/manual";
-import type { Assunto } from "@/lib/ajuda/assuntos";
+import type { Assunto, Ramo } from "@/lib/ajuda/assuntos";
 import { NOVIDADES } from "@/lib/ajuda/novidades.gerado";
 
 /** Marcador que o modelo escreve quando o caso precisa de uma pessoa. */
@@ -209,15 +209,16 @@ const INSTRUCAO_DO_ASSUNTO: Record<Assunto, string> = {
   negocio:
     'A pessoa pediu uma ESTRATÉGIA para o negócio. Siga "Montar uma estratégia para o negócio".',
   agente:
-    "A pessoa quer CRIAR UM AGENTE OU CHATBOT. Diga em uma frase qual dos dois serve melhor para o caso. Faça no máximo três perguntas, uma por vez, e entregue as instruções completas entre três crases. Depois diga, em passos, onde colar, o que subir em Conhecimento, como testar e como publicar.",
+    "A pessoa quer MONTAR O ATENDIMENTO. Conduza um passo por mensagem e só avance quando ela disser que fez ou pedir o próximo: 1) o agente (Montar meu atendimento, se o ramo dela estiver lá; senão um agente novo, com as instruções completas entre três crases); 2) os serviços e preços em Conhecimento; 3) se ela atende com hora marcada, os tipos de agendamento (duração e intervalo entre um e outro), os dias da semana e horários de cada profissional, o almoço, os feriados e, se quiser, o Google Agenda (planilha não é necessária); 4) o teste de outro celular; 5) publicar e liberar para o público. Comece dizendo quantos passos são e faça o primeiro.",
   marketing:
-    "A pessoa quer AJUDA COM MARKETING. Se não souber o ramo, pergunte só isso. Entregue material pronto para usar (o texto do post, da oferta ou da mensagem) entre três crases, e diga como ligar aquilo ao sistema.",
+    "A pessoa quer DIVULGAR um produto ou serviço, ou outra ajuda de marketing. Se faltar, pergunte o que ela vende e o preço, numa pergunta só. Entregue material pronto para usar (o texto do post, da oferta ou da mensagem) entre três crases, e diga como ligar aquilo ao sistema.",
   duvida:
     "A pessoa quer saber COMO USAR o sistema. Responda curto, com o passo a passo e os nomes dos botões.",
   erro: `A pessoa está relatando um ERRO. Comece pela causa mais provável, olhando a situação da conta, e pelo conserto. Se for defeito do sistema, ou se o conserto já foi tentado, diga que o relato vai para a equipe, resuma o problema em uma frase e use ${MARCA_DE_ESCALAR}.`,
   elogio: "A pessoa quer elogiar ou sugerir. Agradeça em uma frase.",
 };
 
-export function parteDoAssunto(assunto: Assunto | undefined): string {
-  return assunto ? `\n\n# O que a pessoa escolheu ao abrir a ajuda\n\n${INSTRUCAO_DO_ASSUNTO[assunto]} Se ela mudar de assunto, acompanhe.` : "";
+export function parteDoAssunto(assunto: Assunto | undefined, ramo?: Ramo): string {
+  const doRamo = ramo ? `\n\nA empresa é do ramo "${ramo}" (escolhido antes nesta ajuda). Não pergunte o ramo de novo.` : "";
+  return doRamo + (assunto ? `\n\n# O que a pessoa escolheu ao abrir a ajuda\n\n${INSTRUCAO_DO_ASSUNTO[assunto]} Se ela mudar de assunto, acompanhe.` : "");
 }
