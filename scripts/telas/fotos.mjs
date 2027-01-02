@@ -51,8 +51,8 @@ await p.goto(`${BASE}/app/settings/agenda-externa`);
 await foto("settings_agenda-externa");
 await foto("x_agenda-externa", async () => {
   await p.getByRole("button", { name: "Ligar uma plataforma" }).click();
-  await p.getByLabel("Nome da plataforma").fill("Minha agenda antiga");
-  await p.getByLabel("Link do calendário").fill("https://raw.githubusercontent.com/andrewsmorais/DeskcommCRM/manual/telas/scripts/telas/agenda.ics");
+  await p.locator("form[data-testid=form-agenda-externa] input").first().fill("Minha agenda antiga");
+  await p.locator("input[placeholder*=ics]").fill("https://raw.githubusercontent.com/andrewsmorais/DeskcommCRM/manual/telas/scripts/telas/agenda.ics");
   await p.getByRole("button", { name: "Testar leitura" }).click();
   await p.getByTestId("resultado-do-teste").waitFor();
   await p.getByTestId("resultado-do-teste").scrollIntoViewIfNeeded();

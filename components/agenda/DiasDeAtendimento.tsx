@@ -70,7 +70,7 @@ export function DiasDeAtendimento({
                   <div key={i} className="flex items-center gap-2">
                     <Input
                       type="time"
-                      className="w-28"
+                      className="w-32"
                       value={w.start}
                       aria-label={`${t(d.nome)}: ${t("Início")}`}
                       onChange={(e) => mudar(w, "start", e.target.value)}
@@ -78,7 +78,7 @@ export function DiasDeAtendimento({
                     <span className="text-muted-foreground">{t("às")}</span>
                     <Input
                       type="time"
-                      className="w-28"
+                      className="w-32"
                       value={w.end}
                       aria-label={`${t(d.nome)}: ${t("Fim")}`}
                       onChange={(e) => mudar(w, "end", e.target.value)}
