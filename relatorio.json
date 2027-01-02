@@ -1,0 +1,52 @@
+[
+ {
+  "nome": "x_ajuda",
+  "url": "/app/inbox",
+  "titulo": ""
+ },
+ {
+  "nome": "x_ajuda-estrategia",
+  "url": "/app/inbox",
+  "titulo": ""
+ },
+ {
+  "nome": "x_dias-de-atendimento",
+  "url": "/app/team?aba=atendimento",
+  "titulo": "Equipe"
+ },
+ {
+  "nome": "settings_tenant_agenda",
+  "url": "/app/settings/tenant/agenda",
+  "titulo": "Tipos de agendamento"
+ },
+ {
+  "nome": "x_intervalo",
+  "url": "/app/settings/tenant/agenda",
+  "titulo": "Tipos de agendamento"
+ },
+ {
+  "nome": "settings_agenda-externa",
+  "url": "/app/settings/agenda-externa",
+  "titulo": "Agenda de outra plataforma"
+ },
+ {
+  "nome": "x_agenda-externa",
+  "url": "/app/settings/agenda-externa",
+  "titulo": "Agenda de outra plataforma"
+ },
+ {
+  "nome": "x_agenda-externa-ligada",
+  "url": "/app/settings/agenda-externa",
+  "titulo": "Agenda de outra plataforma"
+ },
+ {
+  "nome": "x_agenda-com-outra",
+  "url": "/app/agenda",
+  "titulo": "Agenda"
+ },
+ {
+  "nome": "z_celular-externa",
+  "url": "/app/settings/agenda-externa",
+  "titulo": "Agenda de outra plataforma"
+ }
+]
