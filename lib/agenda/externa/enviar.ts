@@ -11,6 +11,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { partesNoFuso } from "@/lib/agenda/fuso";
+import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { logger } from "@/lib/logger";
 import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
 
@@ -84,7 +85,7 @@ async function variaveis(admin: SupabaseClient, c: Compromisso, idExterno: strin
     duracao: String(Math.round((Date.parse(c.ends_at) - Date.parse(c.starts_at)) / 60_000)),
     servico: String((tipo?.data as { name?: string } | null)?.name ?? ""),
     profissional: nomes.get(c.owner_user_id) ?? "",
-    cliente_nome: ct?.name || ct?.display_name || "",
+    cliente_nome: (ct && nomeDoContato(ct)) ?? "",
     cliente_telefone: ct?.phone_number ?? "",
     cliente_email: ct?.email ?? "",
     agendamento_id: c.id,
@@ -101,23 +102,34 @@ async function gravar(admin: SupabaseClient, v: Vinculo, org: string, campos: Re
   if (error) logger.error("[agenda-externa] vínculo não gravado", { vinculo_id: v.id, error: error.message });
 }
 
-const O_QUE: Record<Exclude<Passo, "nada">, string> = {
-  marcar: "marcar",
-  remarcar: "remarcar",
-  cancelar: "cancelar",
-};
+/** O aviso não leva nome. De quem pediu para ser esquecido, não leva nem o vínculo. */
+async function avisar(admin: SupabaseClient, org: string, appointmentId: string, title: string, body: string) {
+  const { data } = await admin
+    .from("calendar_appointments")
+    .select("contacts(is_anonymized)")
+    .eq("organization_id", org)
+    .eq("id", appointmentId)
+    .maybeSingle();
+  const esquecido = (data as { contacts?: { is_anonymized?: boolean } | null } | null)?.contacts?.is_anonymized === true;
+  await admin.from("agent_inbox_items").insert({
+    organization_id: org,
+    kind: "other",
+    severity: "critical",
+    title,
+    body,
+    ...(esquecido ? {} : { ref_kind: "appointment", ref_id: appointmentId }),
+  });
+}
 
 async function avisarEquipe(admin: SupabaseClient, conexao: Conexao, c: Compromisso, passo: Exclude<Passo, "nada">, erro: string) {
   const p = partesNoFuso(new Date(c.starts_at), c.time_zone);
-  await admin.from("agent_inbox_items").insert({
-    organization_id: conexao.organization_id,
-    kind: "other",
-    severity: "critical",
-    title: `Não consegui ${O_QUE[passo]} um horário em "${conexao.nome}"`,
-    body: `O horário de ${dois(p.dia)}/${dois(p.mes)} às ${dois(p.hora)}:${dois(p.minuto)} está certo aqui, mas não chegou à outra plataforma. ${erro} Ajuste lá à mão, ou tente de novo em Configurações, Agenda de outra plataforma.`,
-    ref_kind: "appointment",
-    ref_id: c.id,
-  });
+  await avisar(
+    admin,
+    conexao.organization_id,
+    c.id,
+    `Não consegui ${passo} um horário em "${conexao.nome}"`,
+    `O horário de ${dois(p.dia)}/${dois(p.mes)} às ${dois(p.hora)}:${dois(p.minuto)} está certo aqui, mas não chegou à outra plataforma. ${erro} Ajuste lá à mão, ou tente de novo em Configurações, Agenda de outra plataforma.`,
+  );
 }
 
 function temIdNaUrlOuNoCorpo(ch: Chamada): boolean {
@@ -325,15 +337,13 @@ export async function enviarPendentes(admin: SupabaseClient, organizationId?: st
   if (organizationId) travados = travados.eq("organization_id", organizationId);
   const { data: presos } = await travados.select("organization_id, appointment_id");
   for (const p of presos ?? []) {
-    await admin.from("agent_inbox_items").insert({
-      organization_id: p.organization_id,
-      kind: "other",
-      severity: "critical",
-      title: "Confira um horário na outra plataforma de agenda",
-      body: "O envio foi interrompido no meio e não sei se chegou lá. Abra o compromisso e compare.",
-      ref_kind: "appointment",
-      ref_id: p.appointment_id,
-    });
+    await avisar(
+      admin,
+      p.organization_id,
+      p.appointment_id,
+      "Confira um horário na outra plataforma de agenda",
+      "O envio foi interrompido no meio e não sei se chegou lá. Abra o compromisso e compare.",
+    );
   }
   const { data, error } = await admin.rpc("fn_agenda_externa_pendentes", { p_org: organizationId ?? null });
   if (error) throw new Error(error.message);
