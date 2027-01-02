@@ -1,5 +1,6 @@
 "use client";
 
+import { DiasDeAtendimento } from "@/components/agenda/DiasDeAtendimento";
 import { useT } from "@/hooks/i18n/useT";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { useMemo, useState } from "react";
@@ -45,7 +46,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Clock, Plus, Trash } from "@/lib/ui/icons";
+import { Clock } from "@/lib/ui/icons";
 
 const DOW_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
@@ -196,14 +197,14 @@ function ScheduleDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {t("Horário de")} {attendant.name}
           </DialogTitle>
           <DialogDescription>
             {t(
-              "Sem janelas, o roteamento aceita conversa a qualquer hora — mas a Agenda não oferece NENHUM horário para marcar. Adicione janelas para publicar seus horários de atendimento.",
+              "A Agenda e o agente de IA só marcam nos dias e horários daqui. Sem nenhum dia marcado, não há horário para oferecer.",
             )}
           </DialogDescription>
         </DialogHeader>
@@ -229,70 +230,12 @@ function ScheduleDialog({
             </select>
           </div>
 
-          <div className="space-y-2">
-            {windows.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {t("Nenhuma janela publicada — ninguém consegue marcar com esta pessoa.")}
-              </p>
-            ) : null}
-            {windows.map((w, i) => (
-              <div key={i} className="flex items-center gap-2">
-                <Select
-                  value={String(w.dow)}
-                  onValueChange={(v) =>
-                    setWindows((ws) => ws.map((x, j) => (j === i ? { ...x, dow: Number(v) } : x)))
-                  }
-                >
-                  <SelectTrigger className="w-[90px]" aria-label="Dia da semana">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DOW_LABELS.map((d, idx) => (
-                      <SelectItem key={idx} value={String(idx)}>
-                        {d}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Input
-                  type="time"
-                  value={w.start}
-                  aria-label={t("Início")}
-                  onChange={(e) =>
-                    setWindows((ws) =>
-                      ws.map((x, j) => (j === i ? { ...x, start: e.target.value } : x)),
-                    )
-                  }
-                />
-                <span className="text-muted-foreground">–</span>
-                <Input
-                  type="time"
-                  value={w.end}
-                  aria-label="Fim"
-                  onChange={(e) =>
-                    setWindows((ws) =>
-                      ws.map((x, j) => (j === i ? { ...x, end: e.target.value } : x)),
-                    )
-                  }
-                />
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Remover janela"
-                  onClick={() => setWindows((ws) => ws.filter((_, j) => j !== i))}
-                >
-                  <Trash size={18} />
-                </Button>
-              </div>
-            ))}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setWindows((ws) => [...ws, { dow: 1, start: "08:00", end: "18:00" }])}
-            >
-              <Plus size={16} className="mr-1" /> Adicionar janela
-            </Button>
-          </div>
+          <DiasDeAtendimento windows={windows} onChange={setWindows} />
+          {windows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("Nenhum dia marcado: ninguém consegue marcar horário com esta pessoa.")}
+            </p>
+          ) : null}
         </div>
 
         <DialogFooter>

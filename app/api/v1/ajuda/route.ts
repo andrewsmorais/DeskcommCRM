@@ -194,7 +194,7 @@ export async function POST(request: Request): Promise<Response> {
     resposta = await perguntarAoAssistente({
       chave,
       sistemaFixo: parteFixa(marca.nome),
-      sistemaDoCliente: parteDoCliente(cliente) + parteDoAssunto(pedido.assunto),
+      sistemaDoCliente: parteDoCliente(cliente) + parteDoAssunto(pedido.assunto, pedido.ramo),
       pedido,
     });
   } catch (err) {

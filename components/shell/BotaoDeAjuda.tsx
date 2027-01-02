@@ -12,7 +12,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
-import { ASSUNTOS, IDS_DE_ASSUNTO, type Assunto } from "@/lib/ajuda/assuntos";
+import { ASSUNTOS, IDS_DE_ASSUNTO, RAMOS, type Assunto, type Ramo } from "@/lib/ajuda/assuntos";
 import { copyToClipboard } from "@/lib/clipboard";
 import {
   Sheet,
@@ -100,6 +100,19 @@ function Texto({ texto, aoAbrir }: { texto: string; aoAbrir: () => void }) {
   );
 }
 
+const CHAVE_DO_RAMO = "ajuda.ramo";
+const ehRamo = (v: string): v is Ramo => (RAMOS as readonly string[]).includes(v);
+
+/** O ramo é conforto deste navegador: sem armazenamento, o chat só pergunta de novo. */
+function ramoGuardado(): Ramo | null {
+  try {
+    const v = window.localStorage.getItem(CHAVE_DO_RAMO);
+    return v && ehRamo(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 export function BotaoDeAjuda() {
   const t = useT();
   const pathname = usePathname();
@@ -107,6 +120,7 @@ export function BotaoDeAjuda() {
   const [estado, setEstado] = useState<Estado | null>(null);
   const [turnos, setTurnos] = useState<Turno[]>([]);
   const [assunto, setAssunto] = useState<Assunto | null>(null);
+  const [ramo, setRamo] = useState<Ramo | null>(null);
   const [texto, setTexto] = useState("");
   const [imagem, setImagem] = useState<{ tipo: string; base64: string; url: string } | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -157,7 +171,13 @@ export function BotaoDeAjuda() {
     setErro(null);
   }
 
-  async function enviar(pronta?: string) {
+  function escolherAssunto(id: Assunto) {
+    // Lido no clique: no render do servidor não existe navegador.
+    setRamo(ramoGuardado());
+    setAssunto(id);
+  }
+
+  async function enviar(pronta?: string, doRamo?: Ramo) {
     const mensagem = (pronta ?? texto).trim();
     if (!mensagem || enviando) return;
     const historico = turnos.slice(-MAX_HISTORICO).map((x) => ({ papel: x.papel, texto: x.texto.slice(0, 24_000) }));
@@ -175,6 +195,7 @@ export function BotaoDeAjuda() {
           mensagem,
           historico,
           ...(assunto ? { assunto } : {}),
+          ...((doRamo ?? ramo ?? ramoGuardado()) ? { ramo: doRamo ?? ramo ?? ramoGuardado() } : {}),
           ...(img ? { imagem: { tipo: img.tipo, base64: img.base64 } } : {}),
           ...(pathname?.startsWith("/") ? { tela: pathname.slice(0, 200) } : {}),
         }),
@@ -282,7 +303,7 @@ export function BotaoDeAjuda() {
                         <li key={id}>
                           <button
                             type="button"
-                            onClick={() => setAssunto(id)}
+                            onClick={() => escolherAssunto(id)}
                             disabled={semMensagens}
                             data-testid={`ajuda-assunto-${id}`}
                             className="w-full px-3 py-2.5 text-left hover:bg-muted focus-visible:bg-muted disabled:opacity-50"
@@ -310,19 +331,36 @@ export function BotaoDeAjuda() {
                   <>
                     <p className="mr-4 rounded-lg bg-muted px-3 py-2">{t(ASSUNTOS[assunto].abertura)}</p>
                     <div className="flex flex-wrap gap-2" data-testid="ajuda-sugestoes">
-                      {ASSUNTOS[assunto].sugestoes.map((s, i) => (
-                        <button
-                          key={s}
-                          type="button"
-                          disabled={enviando || semMensagens}
-                          onClick={() =>
-                            void enviar((ASSUNTOS[assunto].modelo ?? "{}").replace("{}", s))
-                          }
-                          className="rounded-full border border-border px-3 py-1.5 hover:bg-muted disabled:opacity-50"
-                        >
-                          {t(ASSUNTOS[assunto].sugestoes[i]!)}
-                        </button>
-                      ))}
+                      {/* O ramo já escolhido vem primeiro e marcado. */}
+                      {ASSUNTOS[assunto].sugestoes
+                        .map((s, i) => ({ s, i }))
+                        .sort((a, b) => Number(b.s === ramo) - Number(a.s === ramo))
+                        .map(({ s, i }) => (
+                          <button
+                            key={s}
+                            type="button"
+                            disabled={enviando || semMensagens}
+                            aria-current={s === ramo ? "true" : undefined}
+                            onClick={() => {
+                              const escolhido = ehRamo(s) ? s : undefined;
+                              if (escolhido) {
+                                setRamo(escolhido);
+                                try {
+                                  window.localStorage.setItem(CHAVE_DO_RAMO, escolhido);
+                                } catch {
+                                  // sem armazenamento: vale só nesta conversa
+                                }
+                              }
+                              void enviar(
+                                (ASSUNTOS[assunto].modelo ?? "{}").replace("{}", s),
+                                escolhido,
+                              );
+                            }}
+                            className="rounded-full border border-border px-3 py-1.5 hover:bg-muted disabled:opacity-50 aria-[current=true]:border-primary aria-[current=true]:bg-primary aria-[current=true]:text-primary-foreground"
+                          >
+                            {t(ASSUNTOS[assunto].sugestoes[i]!)}
+                          </button>
+                        ))}
                     </div>
                   </>
                 ) : null}

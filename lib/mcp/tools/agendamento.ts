@@ -17,6 +17,7 @@
  * `ctx.organizationId` e filtra `organization_id` em toda query. Está escrito lá
  * dentro, e é o que separa esta chamada de um vazamento entre organizações.
  */
+import { atualizarAntesDeConsultar } from "@/lib/agenda/externa/sincronizar";
 import { z } from "zod";
 
 import {
@@ -333,6 +334,7 @@ export const crmFindFreeSlots: McpToolDefinition<typeof horariosLivresShape> = {
         ? new Date(de.getTime() + (input.dias_a_frente ?? DIAS_PADRAO) * 86_400_000)
         : janela.ate;
 
+    await atualizarAntesDeConsultar(ctx.organizationId, input.owner_user_id);
     const consulta = await horariosLivresDaOrg(ctx.supabase, ctx.organizationId, {
       eventTypeSlug: input.event_type_slug,
       ownerUserId: input.owner_user_id ?? null,
@@ -814,6 +816,7 @@ export const crmFindAndBookAppointment: McpToolDefinition<typeof consultarEMarca
     const agora = new Date();
     const { de, ate } = faixaAmplaDoDia(input.dia);
 
+    await atualizarAntesDeConsultar(ctx.organizationId, input.owner_user_id);
     const consulta = await horariosLivresDaOrg(ctx.supabase, ctx.organizationId, {
       eventTypeSlug: input.event_type_slug,
       ownerUserId: input.owner_user_id ?? null,

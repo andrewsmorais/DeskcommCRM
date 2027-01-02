@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [2.14.0] — 2027-01-01
+
+### Adicionado
+
+- **Follow-ups prontos para salão, loja, delivery, serviços, curso, imobiliária, academia e pet shop** Os modelos prontos de follow-up só falavam de clínica. Agora, em Follow-ups › Começar de um modelo, a pessoa escolhe o ramo e vê três retomadas com textos do seu negócio, como orçamento sem resposta, pagamento que não caiu ou convite para voltar. Continuam nascendo como rascunho: nada é enviado antes de revisar e publicar.
+
 ## [2.13.0] — 2027-01-01
 
 ### Adicionado
@@ -9847,7 +9853,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.13.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v2.14.0...HEAD
+[2.14.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.13.0...v2.14.0
 [2.13.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.12.0...v2.13.0
 [2.12.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.11.0...v2.12.0
 [2.11.0]: https://github.com/melgarafael/DeskcommCRM/compare/v2.10.0...v2.11.0

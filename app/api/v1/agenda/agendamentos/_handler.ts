@@ -1,3 +1,4 @@
+import { atualizarAntesDeConsultar } from "@/lib/agenda/externa/sincronizar";
 import { randomUUID } from "node:crypto";
 import { verificarRecursoDoPlano } from "@/lib/billing/acesso";
 import type { Json } from "@/lib/database.types";
@@ -1035,6 +1036,7 @@ async function exigeHorarioLivre(
     ignorarAgendamentoId?: string;
   },
 ): Promise<{ fusoDaRegra: string }> {
+  await atualizarAntesDeConsultar(ctx.organization_id, args.donoId);
   const consulta = await horariosLivresDaOrg(supabase, ctx.organization_id, {
     eventTypeId: args.eventTypeId,
     ownerUserId: args.donoId,

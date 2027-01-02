@@ -1052,6 +1052,15 @@ export const NAV_CATALOG = [
     minRole: "manager",
   },
   {
+    href: "/app/settings/agenda-externa",
+    label: "Agenda de outra plataforma",
+    description: "Ligue o sistema de agendamento que a empresa já usa, por link, API ou webhook.",
+    icon: "CalendarBlank",
+    group: "organizacao",
+    section: "Sua empresa",
+    minRole: "admin",
+  },
+  {
     // Setores de atendimento (migration 0496): grupos de atendentes. A conversa
     // posta num setor só é distribuída a membros dele. Mesmo papel e mesma
     // vizinhança da Distribuição de atendimento, que é a regra que o setor afina.
