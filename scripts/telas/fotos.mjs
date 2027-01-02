@@ -59,7 +59,7 @@ await foto("x_agenda-externa", async () => {
 });
 await foto("x_agenda-externa-ligada", async () => { await p.getByRole("button", { name: "Salvar", exact: true }).click(); await p.getByText("Funcionando").first().waitFor(); });
 await p.goto(`${BASE}/app/agenda`);
-await foto("x_agenda-com-outra", async () => { await p.getByText("Ocupado").first().waitFor(); });
+await foto("x_agenda-com-outra", async () => { await p.getByRole("button", { name: /próxim|seguinte|avançar/i }).first().click(); await p.waitForTimeout(4000); await p.getByText("Ocupado").first().scrollIntoViewIfNeeded(); await p.waitForTimeout(800); });
 await p.setViewportSize({ width: 390, height: 844 });
 await p.goto(`${BASE}/app/settings/agenda-externa`);
 await foto("z_celular-externa", async () => { await p.getByRole("button", { name: "Editar", exact: true }).first().click(); });
