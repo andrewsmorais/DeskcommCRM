@@ -407,6 +407,12 @@ export function TiposDeAgendamentoClient({
           {t("Escolher os dias e horários de atendimento")}
         </Link>
       </p>
+      <p className="rounded-lg border border-border p-4 text-sm">
+        {t("A empresa já marca horários em outro sistema?")}{" "}
+        <Link href="/app/settings/agenda-externa" className="font-medium text-primary underline underline-offset-2">
+          {t("Ligar a agenda de outra plataforma")}
+        </Link>
+      </p>
       <DiasBloqueados podeEditar={podeEditar}/>
       {podeEditar ? (
         <div>

@@ -245,6 +245,30 @@ export const MANUAL_ORGANIZACAO: ManualDoGrupo = {
     ],
   },
 
+  "/app/settings/agenda-externa": {
+    oQueE:
+      "Liga o sistema de agendamento que a empresa já usa (fora o Google Agenda). O agente deixa de oferecer horário ocupado lá e, se a plataforma tiver API, marca, remarca e cancela nos dois lugares.",
+    comoUsar: [
+      "Clique em “Ligar uma plataforma”, dê o nome e escolha “De quem é essa agenda”: de toda a empresa ou de um profissional. Se cada profissional tem a própria agenda lá, ligue uma para cada um.",
+      "Jeito mais fácil: “Pelo link do calendário”. Na outra plataforma, procure por “sincronizar calendário”, “exportar agenda” ou “iCal”, copie o link e cole em “Link do calendário”. Não precisa de chave.",
+      "“Pela API”: cole o endereço que lista os agendamentos, com {{de}} e {{ate}} no lugar das datas, e diga onde está a lista, o campo do código, do início, do fim e da situação. Data e hora em campos separados se juntam com +, assim: data+hora.",
+      "“Por aviso (webhook)”: preencha os mesmos campos, salve, copie o endereço que aparece no cartão e cole no webhook da plataforma.",
+      "Clique em “Testar leitura”: a tela mostra os próximos horários ocupados que ela entendeu. Compare com a outra plataforma antes de salvar.",
+      "Para marcar lá também, ligue “Mandar para lá o que for marcado aqui”, informe o método, o endereço e o corpo, e ligue “Cancelar lá também” e “Remarcar lá também” se a plataforma tiver.",
+      "Não sabe preencher? Copie aqui no chat o trecho da documentação da plataforma que fala em listar, criar e cancelar agendamento, sem a chave, que eu digo o que vai em cada campo.",
+    ],
+    cuidados: [
+      "Só administrador abre esta tela. Ligar uma plataforma é do plano Impulso em diante, como os Webhooks.",
+      "Os horários de lá são lidos a cada 5 minutos e também na hora em que alguém pergunta por horário livre. Ligações do tipo link dependem de quanto a outra plataforma demora para atualizar o link.",
+      "Nunca mande a chave de acesso no chat de ajuda. Ela só vai no campo “Chave de acesso da plataforma”, e não aparece de novo depois de salva.",
+      "Do outro sistema só se guarda o início e o fim de cada horário, nunca o nome do cliente.",
+      "“De toda a empresa” bloqueia o horário para todos os profissionais.",
+      "Se um agendamento não chegar lá, a Central de avisos mostra, e o cartão tem “Tentar de novo”. Agendamentos feitos antes de ligar não são enviados.",
+      "A plataforma sem link, sem API e sem webhook não dá para ligar. Nesse caso, use só a Agenda daqui.",
+      "O Google Agenda se liga pelo botão “Conectar Google”, na própria Agenda. Planilha não serve como agenda: ela não diz na hora se o horário ainda está livre.",
+    ],
+  },
+
   "/app/settings/variaveis": {
     oQueE:
       "Guarda uma vez o que se repete nas mensagens da empresa — endereço, chave Pix, horário de funcionamento, link do catálogo — para usar em qualquer chatbot ou resposta rápida.",

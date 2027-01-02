@@ -713,6 +713,10 @@ export const AUDIT_ACTIONS = [
   "agenda.google.conexao_desconectada",
   // Tipos de agendamento: mudar duração, categoria ou responsável muda o que a
   // IA oferece ao cliente, então é mutação de configuração e audita.
+  "agenda.outra_plataforma_ligada",
+  "agenda.outra_plataforma_alterada",
+  "agenda.outra_plataforma_removida",
+  "agenda.outra_plataforma_sincronizada",
   "agenda.tipo_criado",
   "agenda.tipo_alterado",
   "agenda.tipo_desativado",
